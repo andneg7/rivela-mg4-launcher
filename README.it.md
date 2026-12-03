@@ -1,0 +1,243 @@
+# Rivela MG4 Launcher
+
+Una schermata principale alternativa per l'infotainment della **MG4**, unità **SWI68** (software SAIC 1.0+, Android 9,
+schermo 1920 × 720). Sostituisce il launcher di serie con riquadri grandi e leggibili e mette in un solo posto le pagine
+di veicolo, energia, media e telefono, pensate per essere usate durante la guida.
+
+Scritto in Java con il solo SDK di Android 9 (API 28): niente Gradle, niente AndroidX, nessuna libreria grafica esterna.
+
+**Lingue:** [English](README.md) · Italiano
+
+> Le schermate sono prese da un emulatore Android (1920 × 720, 160 dpi) con la **modalità demo** del launcher:
+> i dati dell'auto, le stazioni radio, i brani e lo storico delle ricariche sono simulati. L'interfaccia è in inglese,
+> alcuni contenuti della demo restano in italiano. Sull'emulatore non ci sono la mappa di Android Auto, la radio online,
+> i dati OBD e le impostazioni audio. Nella foto di YouTube le miniature dei video sono sfocate; targa e città del meteo sono state tolte dalle immagini.
+
+---
+
+## In evidenza
+
+### Una home fatta di widget
+
+![Spostare e ridimensionare i widget](docs/img/home-widgets.gif)
+
+La home non è una pagina fissa: è una griglia di **widget** (8 colonne × 2 righe) da sistemare come si vuole.
+Tieni premuto per entrare in modifica, **trascina** un widget in una cella libera, **tira i bordi** per farlo più largo,
+più stretto, a piena o mezza altezza, toccalo per **toglierlo** e rimettilo dal modo modifica; *Reset* torna alla disposizione di serie. I widget restano
+esattamente dove li metti, anche con celle vuote.
+
+Widget disponibili: **Batteria**, **Meteo**, **Musica**, **Navigazione** (frecce o la mappa di Android Auto),
+**Auto** (3D, fino a 4 colonne) e **Gomme**. Alcune disposizioni possibili:
+
+| | |
+|---|---|
+| ![Navigazione a 4 colonne](docs/img/layout-1.webp) | ![Auto larga](docs/img/layout-2.webp) |
+| ![Musica a mezza altezza](docs/img/layout-3.webp) | ![Auto e navigazione affiancate](docs/img/layout-4.webp) |
+
+| | |
+|---|---|
+| ![Modifica: tocco su un widget](docs/img/edit-mode.webp) | ![Modifica: bordo tirato](docs/img/edit-resize.webp) |
+
+### La mappa di Android Auto nella home
+
+> 📷 **Foto in arrivo:** la mappa di Android Auto nel widget Navigazione (sull'emulatore non si può mostrare).
+
+Con **MG4Link** (Android Auto senza fili) la mappa extra di Android Auto (Google Maps, Waze) si vede dal vivo **dentro
+il widget Navigazione** della home, accanto a batteria, musica e auto, senza passare alla schermata intera di Android
+Auto. Frecce, numero dell'uscita nelle rotonde e cartelli di autostrada arrivano anche sul quadro strumenti.
+
+### I messaggi del telefono nella home
+
+> 📷 **Foto in arrivo:** i messaggi di WhatsApp, Telegram e SMS nella home.
+
+La radio da sola non legge i messaggi del telefono, quindi il launcher ha una piccola app da mettere sul telefono,
+**Rivela Notifiche**. Manda all'auto via Bluetooth le notifiche nuove di WhatsApp, Telegram e SMS, solo quando il
+telefono è collegato all'auto, e funziona insieme ad Android Auto e MG4Link.
+
+Il codice dell'app è in `sonda-notifiche/` e si compila come il launcher (vedi [sonda-notifiche/LEGGIMI.md](sonda-notifiche/LEGGIMI.md)); l'APK pronto arriverà con le Release di
+GitHub. È firmato con la chiave dell'autore, quindi uno compilato da sé non si aggiorna sopra di esso.
+
+- Accanto all'ora compare un'icona per ogni app con messaggi (bianca, colorata o nel cerchio).
+- Toccando l'icona si leggono mittente e testo degli ultimi messaggi; con uno swipe dall'alto si vedono tutti.
+- Con uno swipe di lato un messaggio si toglie dall'auto (sul telefono resta).
+- Sul quadro strumenti le pagine del joystick mostrano i tre messaggi più recenti.
+- Mittenti e testi restano solo in memoria: non vengono mai scritti su file né nei log.
+
+### YouTube
+
+![YouTube con SmartTube](docs/img/youtube.webp)
+
+YouTube si apre dalla pagina *App* con **SmartTube**, che il launcher installa da F-Droid (controllando la firma) e che
+usa un lettore nativo che funziona su questa radio. Il launcher aggiunge sopra un tasto *Indietro* e **blocca ogni app
+video appena l'auto esce da P**.
+
+---
+
+## Tutte le pagine
+
+### Home
+
+![Home](docs/img/home.webp)
+
+La home è una griglia di riquadri che si spostano e cambiano misura (tieni premuto, poi *Sposta*): **Batteria**
+(carica, autonomia, stato della ricarica con un anello che pulsa mentre carica), **Meteo**, **Musica** (in più misure,
+con il cambio sorgente), **Navigazione** (frecce svolta per svolta o la mappa di Android Auto tramite MG4Link),
+l'**Auto** in 3D con porte, gomme e temperature, e **Gomme** con le quattro pressioni. In alto l'ora, le icone dei
+messaggi (WhatsApp, Telegram, SMS con l'app del telefono) e il tasto per la foto dello schermo. La barra in basso ha
+sedili, volante, ventola, clima, musica, telecamera 360°, telefono e Android Auto; ogni tasto si può cambiare.
+
+### Tema giorno
+
+![Home col tema giorno](docs/img/home-day.webp)
+
+Temi automatico, giorno e notte. In automatico il launcher segue le luci dell'auto e l'ora del tramonto,
+e l'interfaccia dell'auto segue lo sfondo notte del launcher.
+
+### La tua MG4
+
+![La tua MG4](docs/img/my-mg4.webp)
+
+Tenendo premuta l'auto nella home si apre **La tua MG4**: carica, autonomia, pressione e temperatura delle gomme
+(treni estivo/invernale), promemoria del tagliando e libretto di uso e manutenzione.
+
+### Veicolo
+
+![Veicolo › Guida](docs/img/vehicle-drive.webp)
+
+**Guida:** modalità di guida, livello di recupero dell'energia, modalità Custom, One pedal e Auto Hold, con le
+spiegazioni del libretto. I tasti stella del volante possono comandare One pedal.
+
+![Veicolo › Sicurezza](docs/img/vehicle-safety.webp)
+
+**Sicurezza:** frenata d'emergenza e avviso di collisione, mantenimento di corsia, angolo cieco e traffico in
+retromarcia, disegnati sulla MG4 vista dall'alto.
+
+![Veicolo › Comfort](docs/img/vehicle-comfort.webp)
+
+**Comfort:** porte e specchietti, modo di sblocco e tasti stella del volante.
+
+![Tagliando](docs/img/service.webp)
+
+**Tagliando:** storico, officina e costo, con promemoria (a tagliando scaduto una chiave rossa lampeggia all'avvio).
+
+### Energia
+
+![Energia › Ricarica](docs/img/energy-charging.webp)
+
+**Ricarica:** stato del cavo, barra km/% con il limite di carica, ricarica programmata, corrente AC, sblocco della presa.
+Facoltativo: clima da remoto a fine ricarica di casa con la corrente della wallbox (spento di serie).
+
+![Energia › Consumi](docs/img/energy-consumption.webp)
+
+**Consumi:** grafico in kWh/100 km che si riempie guidando, con il clima da remoto separato dai consumi di guida,
+e lo storico dei viaggi.
+
+![Storico ricariche](docs/img/charge-history.webp)
+
+**Storico ricariche** per mese: energia, numero di ricariche, giorno, ora, percentuali, kWh e costo. Salvato in
+`Documenti/RivelaMG4`, quindi resta anche dopo una disinstallazione.
+
+![Curva DC](docs/img/dc-curve.webp)
+
+**Curva DC:** potenza per percentuale di batteria di ogni ricarica rapida, con la potenza di picco.
+
+![Scarica (V2L)](docs/img/v2l.webp)
+
+**Scarica (V2L):** corrente dall'auto verso apparecchi esterni, con lo sblocco della presa.
+
+La scheda **Batteria** legge celle e stato di salute da un dongle OBD Bluetooth LE (solo lettura).
+Durante una ricarica, un popup sul quadro strumenti mostra batteria, kW, kWh e tempo al limite.
+
+### Media
+
+![Media › Radio FM](docs/img/media-radio.webp)
+
+Radio FM e DAB+ con preferite e loghi delle stazioni, radio online (di serie solo col Wi-Fi), Bluetooth, USB,
+Spotify e Android Auto in un unico lettore.
+
+![Media › USB](docs/img/media-usb.webp)
+
+**USB:** album a carosello e brano in riproduzione. I video della chiavetta partono solo ad auto ferma.
+
+### Telefono
+
+![Telefono](docs/img/phone.webp)
+
+Chiamate in vivavoce, rubrica e chiamate recenti via Bluetooth, con l'abbinamento dentro il launcher.
+Funziona insieme ad Android Auto (MG4Link) e agli adattatori CarPlay.
+
+### Impostazioni
+
+![Impostazioni › Auto](docs/img/settings-car.webp)
+
+**Auto:** colore, tetto nero, cerchi e come si vede l'auto nella home.
+
+![Impostazioni › Display](docs/img/settings-display.webp)
+
+**Display:** tema automatico, giorno o notte e sfondi; lingua (italiano o inglese, oppure come l'auto).
+
+![Dati usati](docs/img/data-usage.webp)
+
+**Dati usati:** traffico per giorno e per app, il piano dati MG e, se si vuole, il blocco del 4G per le app scelte.
+
+![Impostazioni › Sistema › Voce](docs/img/settings-voice.webp)
+
+**Voce:** l'assistente vocale offline (*«Ciao MG»*, basato su Vosk), il tasto voce del volante, i comandi vocali
+e il collegamento con la telemetria in diretta di ABRP.
+
+---
+
+## Compatibilità
+
+| | |
+|---|---|
+| Auto | MG4 Electric (provato su Luxury MY23) |
+| Unità | SAIC **SWI68**, software 1.0 o successivo |
+| Android | 9 (API 28) |
+| Schermo | 1920 × 720, 160 dpi |
+| Lingue | italiano, inglese |
+
+Altre unità (per esempio SWI69) per ora non sono supportate.
+
+## Compilare
+
+Servono Linux (o WSL), JDK 17, Python 3, `curl` e `zip`.
+
+```
+bash tools/scarica-strumenti.sh     # android.jar, d8, apksig, aapt2 in tools/ (non nel repository)
+bash tools/scarica-vosk.sh          # facoltativo: librerie dell'assistente vocale
+KEYSTORE=/percorso/platform.p12 KEY_PASS=... KEY_ALIAS=... ./build.sh
+```
+
+L'APK esce in `build/`. Testi e traduzioni si generano da `tools/i18n.py` (`python3 tools/i18n.py`).
+Senza token l'APK non invia log e controlla gli aggiornamenti in modo anonimo dalle Release GitHub di questo repository.
+
+**Rapporti di diagnosi anonimi:** spenti di serie; al primo avvio il launcher chiede se mandarli (si cambia in Impostazioni › Sistema › Diagnostica e log). Se accesi, partono all'accensione e dopo un errore (al massimo 6 al giorno) con un codice casuale dell'installazione: versione, stato e errori del launcher, senza targa, telaio, posizione, nomi, numeri di telefono, reti Wi-Fi o Bluetooth, e senza logcat.
+
+## Firma e installazione
+
+APK pronto: [Release di GitHub](https://github.com/andneg7/rivela-mg4-launcher/releases). Passo per passo: [INSTALL.it.md](INSTALL.it.md).
+
+Il launcher gira come **app di sistema**, quindi va firmato con la chiave di piattaforma dell'unità:
+vedi [keys/LEGGIMI.md](keys/LEGGIMI.md). Per installare un APK sull'unità serve accedervi (per esempio dalle opzioni
+sviluppatore e con adb); questa procedura qui non è descritta. Dopo la prima installazione il launcher si aggiorna
+da solo dalle sue impostazioni.
+
+Per provarlo senza auto basta un emulatore Android 9 con schermo 1920 × 720 a 160 dpi
+(`adb shell wm density 160`): il launcher parte da solo in modalità demo.
+
+## Avvertenze
+
+- Si usa **a proprio rischio**, senza nessuna garanzia.
+- Alcune funzioni parlano con le centraline dell'auto (clima, ricarica, impostazioni di guida) e possono avere effetti
+  sull'auto. Non cambiare impostazioni durante la guida.
+- Il blocco dei video in marcia è una funzione del launcher, non una garanzia di rispetto del codice della strada.
+
+## Licenze
+
+- **Codice:** tutti i diritti riservati, vedi [LICENSE](LICENSE).
+- **Immagini dell'auto e modello 3D:** CC BY-NC-SA 4.0, modello di MattDoesBlender, vedi [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
+- **Componenti di terzi:** vedi [THIRD-PARTY.md](THIRD-PARTY.md).
+
+Progetto non ufficiale, non affiliato, approvato o sostenuto da SAIC Motor o MG Motor.
+MG, MG4 e il logo MG sono marchi dei rispettivi proprietari, usati solo per indicare la compatibilità.

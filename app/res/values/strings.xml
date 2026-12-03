@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- generato da tools/i18n.py: non modificare a mano -->
+<resources>
+    <string name="connecting_vehicle" formatted="false">Connecting to the car…</string>
+    <string name="on" formatted="false">On</string>
+    <string name="off" formatted="false">Off</string>
+    <string name="fog_rear" formatted="false">Rear fog light</string>
+    <string name="log_upload_on" formatted="false">Automatic logs</string>
+    <string name="log_upload_last">Last sent at %1$s · next after an error or within an hour</string>
+    <string name="log_upload_never" formatted="false">No log sent yet: the first goes as soon as the car answers</string>
+    <string name="log_upload_error">Log not sent (%1$s): trying again later</string>
+    <string name="log_upload_off" formatted="false">Automatic logs off: only Send now sends one</string>
+    <string name="log_upload_nokey" formatted="false">This version can\'t send logs</string>
+    <string name="anon_title" formatted="false">Send diagnostic reports (anonymous)</string>
+    <string name="anon_sub" formatted="false">Off by default. Launcher version, status and errors with a random code; no plate, location, names, numbers, Wi-Fi networks</string>
+    <string name="anon_ask_title" formatted="false">Anonymous diagnostic reports</string>
+    <string name="anon_ask_msg" formatted="false">Do you want to help improve the launcher? If you agree, an anonymous report is sent at power-on and after an error (at most 6 times a day): launcher version, status and errors, with a random code. It contains no plate, VIN, location, names, phone numbers, Wi-Fi or Bluetooth networks. You can change your mind in Settings › System › Diagnostics and logs.</string>
+    <string name="anon_ask_no" formatted="false">No, thanks</string>
+    <string name="anon_ask_yes" formatted="false">Yes, send</string>
+    <string name="btn_back" formatted="false">Back</string>
+    <string name="btn_check" formatted="false">Check now</string>
+    <string name="btn_install">Install %1$s</string>
+    <string name="btn_open" formatted="false">Open</string>
+    <string name="btn_save" formatted="false">Save</string>
+    <string name="diag_waiting" formatted="false">Waiting for the car services…</string>
+    <string name="log_saving" formatted="false">Writing the log…</string>
+    <string name="save_log_sub" formatted="false">A full log in the car\'s storage, and on the USB stick if plugged in</string>
+    <string name="set_black_roof" formatted="false">Black roof</string>
+    <string name="set_bodywork" formatted="false">BODYWORK</string>
+    <string name="tyre_title" formatted="false">TYRE CHANGES</string>
+    <string name="tyre_tile" formatted="false">TYRES  ›</string>
+    <string name="tyre_tile_none" formatted="false">Log</string>
+    <string name="tyre_tile_km" formatted="false">DRIVEN</string>
+    <string name="tyre_summer" formatted="false">Summer</string>
+    <string name="tyre_winter" formatted="false">Winter</string>
+    <string name="tyre_all_season" formatted="false">All-season</string>
+    <string name="tyre_new" formatted="false">NEW CHANGE</string>
+    <string name="tyre_date_hint" formatted="false">dd/mm/yyyy</string>
+    <string name="tyre_today" formatted="false">Today</string>
+    <string name="tyre_brand_hint" formatted="false">Brand and model (e.g. Michelin Alpin 6)</string>
+    <string name="tyre_notes_hint" formatted="false">Notes (e.g. tyre shop, size, storage)</string>
+    <string name="tyre_save" formatted="false">Save change</string>
+    <string name="tyre_history" formatted="false">CHANGE HISTORY</string>
+    <string name="tyre_empty" formatted="false">No change saved yet. Enter date and km, choose the type and press «Save change».</string>
+    <string name="tyre_summary">Fitted: %1$s since %2$s · %3$s driven</string>
+    <string name="tyre_summary_nokm">Fitted: %1$s since %2$s</string>
+    <string name="tyre_summary_none" formatted="false">Enter your last tyre change: the launcher counts the km driven by each set.</string>
+    <string name="tyre_in_use" formatted="false">IN USE</string>
+    <string name="tyre_at_km">fitted at %1$s</string>
+    <string name="tyre_remove" formatted="false">Remove</string>
+    <string name="tyre_confirm" formatted="false">Sure?</string>
+    <string name="tyre_bad_date" formatted="false">Invalid date: write it as dd/mm/yyyy (not in the future)</string>
+    <string name="tyre_bad_km" formatted="false">Invalid km</string>
+    <string name="tyre_bad_km_car">Invalid km (the car has %1$s)</string>
+    <string name="tyre_no_type" formatted="false">Choose the type: summer, winter or all-season</string>
+    <string name="tyre_km_order" formatted="false">The km don\'t match the dates of the other changes: check them</string>
+    <string name="tyre_saved" formatted="false">Tyre change saved</string>
+    <string name="rem_button" formatted="false">Reminders</string>
+    <string name="rem_new" formatted="false">NEW REMINDER</string>
+    <string name="rem_list" formatted="false">SAVED REMINDERS</string>
+    <string name="rem_time_hint" formatted="false">hh:mm</string>
+    <string name="rem_yearly" formatted="false">Every year</string>
+    <string name="rem_text_hint" formatted="false">Text (optional)</string>
+    <string name="rem_save" formatted="false">Save reminder</string>
+    <string name="rem_explain" formatted="false">At the chosen time a notice appears in the launcher (never over Android Auto, CarPlay or the reversing camera).</string>
+    <string name="rem_empty" formatted="false">No reminders yet. Choose date and time and press «Save reminder».</string>
+    <string name="rem_bad_date" formatted="false">Invalid date: write it as dd/mm/yyyy</string>
+    <string name="rem_bad_time" formatted="false">Invalid time: write it as hh:mm (e.g. 9:00)</string>
+    <string name="rem_past" formatted="false">That date and time have already passed: choose a future one</string>
+    <string name="rem_duplicate" formatted="false">This reminder is already saved</string>
+    <string name="rem_saved" formatted="false">Reminder saved</string>
+    <string name="rem_text_winter" formatted="false">Fit the winter tyres</string>
+    <string name="rem_text_summer" formatted="false">Fit the summer tyres</string>
+    <string name="rem_text_service" formatted="false">Book the car service</string>
+    <string name="rem_month_before" formatted="false">A month before</string>
+    <string name="rem_at_due" formatted="false">When due</string>
+    <string name="rem_in_month" formatted="false">In a month</string>
+    <string name="rem_popup_title" formatted="false">REMINDER</string>
+    <string name="rem_kind_tyres" formatted="false">TYRES</string>
+    <string name="rem_kind_service" formatted="false">SERVICE</string>
+    <string name="rem_default_tyres" formatted="false">Check the tyres</string>
+    <string name="rem_default_service" formatted="false">Car service</string>
+    <string name="rem_popup_when">Set for %1$s at %2$s</string>
+    <string name="svc_due_title" formatted="false">SERVICE OVERDUE</string>
+    <string name="svc_due_text" formatted="false">It\'s time for the car service</string>
+    <string name="svc_never" formatted="false">Don\'t show again</string>
+    <string name="rem_tile" formatted="false">CHANGE  ›</string>
+    <string name="rem_tomorrow" formatted="false">Tomorrow</string>
+    <string name="rem_ok" formatted="false">OK</string>
+    <string name="rem_now" formatted="false">NOW</string>
+    <string name="rem_snoozed" formatted="false">snoozed</string>
+    <string name="rem_today" formatted="false">today</string>
+    <string name="rem_tomorrow_short" formatted="false">tomorrow</string>
+    <string name="rem_in_days">in %1$d days</string>
+    <string name="set_diag_title" formatted="false">Car services status</string>
+    <string name="set_open_original" formatted="false">Open the original MG home</string>
+    <string name="set_original_label" formatted="false">ORIGINAL HOME</string>
+    <string name="set_original_sub" formatted="false">To use the features of the stock home</string>
+    <string name="set_updates" formatted="false">RIVELA UPDATES</string>
+    <string name="theme_auto" formatted="false">Automatic</string>
+    <string name="theme_day" formatted="false">Day</string>
+    <string name="theme_night" formatted="false">Night</string>
+    <string name="upd_current" formatted="false">You have the latest version</string>
+    <string name="upd_new">Version %1$s is ready to download</string>
+    <string name="upd_unknown" formatted="false">No check for new versions yet</string>
+    <string name="a11y_desc" formatted="false">Used only to see which app is in the foreground at power-on and start Rivela MG4 Launcher instead of the MG home. It does not read screen content.</string>
+    <string name="home_default_title" formatted="false">Use as default home</string>
+    <string name="home_default_sub" formatted="false">Rivela MG4 Launcher opens at power-on and with the Home button</string>
+    <string name="home_default_off_sub" formatted="false">Off: the original MG home is used</string>
+    <string name="officina_until_sub">Service mode until %1$s</string>
+    <string name="officina_title" formatted="false">Service mode</string>
+    <string name="officina_sub" formatted="false">For a few days the car uses the original MG home, then the launcher comes back by itself</string>
+    <string name="days_1" formatted="false">1 day</string>
+    <string name="days_3" formatted="false">3 days</string>
+    <string name="days_7" formatted="false">7 days</string>
+    <string name="btn_activate" formatted="false">Activate</string>
+    <string name="btn_deactivate" formatted="false">Turn off</string>
+    <string name="uninstall_title" formatted="false">Remove Rivela from the car</string>
+    <string name="btn_uninstall" formatted="false">Remove</string>
+    <string name="uninstall_confirm" formatted="false">Rivela goes away and the stock MG home comes back. To have it again you\'ll need to install it from scratch.</string>
+    <string name="uninstall_failed">Couldn\'t remove Rivela: %1$s</string>
+    <string name="btn_cancel" formatted="false">Cancel</string>
+    <string name="btn_turn_off" formatted="false">Turn off</string>
+    <string name="btn_keep" formatted="false">Keep it on</string>
+    <string name="confirm_home_off_title" formatted="false">Use the original MG home?</string>
+    <string name="confirm_home_off_msg" formatted="false">The MG home becomes the default, also at power-on. The MG home does not list Rivela MG4 Launcher among its apps: to come back you will need a computer (adb shell cmd package set-home-activity com.mg4.launcher/.MainActivity). If you only need it for a few days, use Service mode: the launcher comes back by itself.</string>
+    <string name="confirm_officina_title" formatted="false">Turn on service mode?</string>
+    <string name="confirm_officina_msg">Until %1$s the car will use the original MG home and updates will be paused. When it expires, Rivela MG4 Launcher comes back by itself, as before.</string>
+    <string name="officina_active_title" formatted="false">Service mode is on</string>
+    <string name="officina_active_msg">Service mode is on until %1$s. Do you want to turn it off?</string>
+    <string name="climate" formatted="false">Climate</string>
+    <string name="src_radio" formatted="false">Radio</string>
+    <string name="src_online" formatted="false">Online</string>
+    <string name="media_generic" formatted="false">Media</string>
+    <string name="next" formatted="false">Next</string>
+    <string name="no_track" formatted="false">No track</string>
+    <string name="plug_usb" formatted="false">Plug in a USB stick</string>
+    <string name="bt_music" formatted="false">Bluetooth music</string>
+    <string name="bt_start" formatted="false">Start playback on your phone</string>
+    <string name="online_music" formatted="false">Online music</string>
+    <string name="from_phone" formatted="false">from the phone</string>
+    <string name="apps_title" formatted="false">Apps</string>
+    <string name="edit" formatted="false">Edit</string>
+    <string name="done" formatted="false">Done</string>
+    <string name="edit_desc" formatted="false">Choose which installed apps to show</string>
+    <string name="section_car" formatted="false">CAR</string>
+    <string name="section_mine" formatted="false">OTHER APPS</string>
+    <string name="edit_note" formatted="false">tap to show or hide</string>
+    <string name="app_vehicle" formatted="false">Vehicle</string>
+    <string name="app_energy" formatted="false">Energy</string>
+    <string name="app_consumption" formatted="false">Consumption</string>
+    <string name="app_phone" formatted="false">Phone</string>
+    <string name="app_music" formatted="false">Music</string>
+    <string name="app_usb_video" formatted="false">USB video</string>
+    <string name="app_camera" formatted="false">360° camera</string>
+    <string name="app_settings" formatted="false">Settings</string>
+    <string name="app_navigator" formatted="false">Navigation</string>
+    <string name="app_weather" formatted="false">Weather</string>
+    <string name="app_weather_mg" formatted="false">MG Weather</string>
+    <string name="app_chargers" formatted="false">Chargers</string>
+    <string name="app_manual" formatted="false">Manual</string>
+    <string name="app_account" formatted="false">Account</string>
+    <string name="app_sos" formatted="false">SOS call</string>
+    <string name="app_android_settings" formatted="false">Android settings</string>
+    <string name="app_android_files" formatted="false">Android files</string>
+    <string name="settings_desc" formatted="false">Launcher settings</string>
+    <string name="theme" formatted="false">THEME</string>
+    <string name="lang_auto" formatted="false">Same as car</string>
+    <string name="auto" formatted="false">Automatic</string>
+    <string name="day" formatted="false">Day</string>
+    <string name="save_log" formatted="false">Write log to file</string>
+    <string name="close" formatted="false">Close</string>
+    <string name="log_failed" formatted="false">The log couldn\'t be written to any folder.</string>
+    <string name="log_saved_usb" formatted="false">Log written to the USB stick too:</string>
+    <string name="log_saved" formatted="false">Log written to:</string>
+    <string name="log_usb_hint" formatted="false">Want it on a USB stick? Plug one in and tap Write log again.</string>
+    <string name="backup_title" formatted="false">USB backup</string>
+    <string name="backup_row" formatted="false">Settings and records</string>
+    <string name="backup_sub" formatted="false">Copies settings, wallpapers, consumption, charging, tyres and logs to the USB stick. «Restore» puts them back after a reinstall</string>
+    <string name="btn_backup_save" formatted="false">Save to USB</string>
+    <string name="btn_backup_restore" formatted="false">Restore</string>
+    <string name="backup_saving" formatted="false">Saving to the USB stick…</string>
+    <string name="backup_saved">Saved on the USB stick in %1$s (%2$d settings, %3$d records, %4$d wallpapers and the logs)</string>
+    <string name="backup_no_stick" formatted="false">No USB stick: plug one in and try again</string>
+    <string name="backup_no_space" formatted="false">Not enough space on the USB stick</string>
+    <string name="backup_not_writable" formatted="false">The USB stick cannot be written (protected or read-only?)</string>
+    <string name="backup_failed">Backup failed (%1$s)</string>
+    <string name="backup_none" formatted="false">No backup found on the USB stick</string>
+    <string name="backup_pick_title" formatted="false">Restore from USB</string>
+    <string name="backup_pick_msg" formatted="false">Choose the backup to restore</string>
+    <string name="backup_confirm">Current settings and records will be replaced with those from %1$s. Then the launcher restarts.</string>
+    <string name="backup_bad" formatted="false">Backup damaged or incomplete: nothing was changed</string>
+    <string name="backup_restore_failed">Restore failed (%1$s)</string>
+    <string name="backup_restored" formatted="false">Restore done: the launcher is restarting…</string>
+    <string name="backup_restoring" formatted="false">Restoring…</string>
+    <string name="upd_checking" formatted="false">Looking for new versions…</string>
+    <string name="upd_no_apk">Version %s has no file to install</string>
+    <string name="upd_available">Version %s is ready to download</string>
+    <string name="upd_latest">You have the latest version (yours %1$s, newest %2$s)</string>
+    <string name="upd_no_connection">GitHub is not answering (%s)</string>
+    <string name="upd_downloading">Getting %s…</string>
+    <string name="upd_download_pct">Downloading %1$s · %2$d%%</string>
+    <string name="upd_download_failed">Download stopped: %s</string>
+    <string name="upd_invalid_apk">The file that arrived is damaged (%d bytes)</string>
+    <string name="upd_wrong_package" formatted="false">The file that arrived is not Rivela</string>
+    <string name="upd_installing">Putting in %s… Rivela reopens by itself</string>
+    <string name="upd_install_failed">Install stopped: %s</string>
+    <string name="upd_new_version" formatted="false">newer version</string>
+    <string name="upd_not_found">No versions on %s</string>
+    <string name="upd_token_invalid" formatted="false">The GitHub key no longer works</string>
+    <string name="upd_refused" formatted="false">GitHub said no (too many requests or a key without rights)</string>
+    <string name="upd_unexpected">Odd answer from GitHub (%d)</string>
+    <string name="upd_confirm" formatted="false">Tap Install in the Android window</string>
+    <string name="upd_installed" formatted="false">New version installed</string>
+    <string name="upd_error_code">code %d</string>
+    <string name="btn_ok" formatted="false">OK</string>
+    <string name="cb_start" formatted="false">Start</string>
+    <string name="cb_stop" formatted="false">Stop</string>
+    <string name="cb_preparing" formatted="false">Preparing…</string>
+    <string name="cb_charge_start_title" formatted="false">Start charging?</string>
+    <string name="cb_charge_start_msg" formatted="false">The command goes to the car as from the Charge management page.</string>
+    <string name="cb_charge_stop_title" formatted="false">Stop charging?</string>
+    <string name="cb_charge_stop_msg" formatted="false">Charging will stop. You can restart it from here or from the MG app.</string>
+    <string name="cb_v2l_start_title" formatted="false">Start V2L?</string>
+    <string name="cb_v2l_start_msg" formatted="false">The battery powers the external socket down to the set discharge limit.</string>
+    <string name="cb_v2l_stop_title" formatted="false">Stop V2L?</string>
+    <string name="cb_v2l_stop_msg" formatted="false">The external socket stops supplying power.</string>
+    <string name="cb_v2l_title" formatted="false">V2L not available</string>
+    <string name="cb_v2l_low">The discharge limit (%1$s) is above the current charge: V2L would not start. Change it in energy management.</string>
+    <string name="cb_open_energy" formatted="false">Open energy management</string>
+    <string name="unit_auto" formatted="false">Automatic</string>
+    <string name="fw_swi69_title" formatted="false">This version is for SWI68 firmware</string>
+    <string name="fw_swi69_msg" formatted="false">Your car has SWI69 firmware: the car services are different and this version cannot connect. Install MG4 Launcher for SWI69 from:</string>
+    <string name="fw_other_title" formatted="false">Car not recognised</string>
+    <string name="fw_other_msg" formatted="false">The MG apps of SWI68 firmware were not found: MG4 Launcher only works on the MG4 infotainment. For SWI69 firmware there is a dedicated version:</string>
+    <string name="fw_open_original" formatted="false">Open the original home</string>
+    <string name="radio_protected" formatted="false">This firmware\'s radio service does not answer the launcher: use the Radio app</string>
+    <string name="radio_waiting" formatted="false">Radio starting: tap to open the Radio app</string>
+    <string name="radio_repairing" formatted="false">Repairing the radio, wait a few minutes</string>
+    <string name="wheel_16" formatted="false">16″ black covers</string>
+    <string name="wheel_17" formatted="false">17″ Aero two-tone</string>
+    <string name="wheel_18_lux" formatted="false">18″ Luxury / Trophy</string>
+    <string name="wheel_18_xpower" formatted="false">18″ XPOWER</string>
+    <string name="set_safe_start" formatted="false">Reliable start</string>
+    <string name="set_safe_start_sub" formatted="false">The launcher becomes the system home: it always starts when the car turns on and with the Home button. Turn it off if you use another launcher</string>
+    <string name="set_safe_start_tripped" formatted="false">Paused: the launcher closed several times in a row and the MG home was turned back on. Turn it on again to retry</string>
+    <string name="set_other_launchers" formatted="false">Another launcher installed</string>
+    <string name="set_other_launchers_sub">%s: two launchers compete for the home screen and the wrong one may start. Uninstall one or turn off its home replacement</string>
+    <string name="data_tab" formatted="false">Data usage</string>
+    <string name="data_net_4g" formatted="false">Car 4G</string>
+    <string name="data_last30" formatted="false">Last 30 days</string>
+    <string name="data_month" formatted="false">This month</string>
+    <string name="data_warn_at">Warning at %1$s</string>
+    <string name="data_warn_off" formatted="false">No warning</string>
+    <string name="data_rx">%1$s received</string>
+    <string name="data_tx">%1$s sent</string>
+    <string name="data_today">Today %1$s</string>
+    <string name="data_of_warn">%1$s%% of the %2$s warning</string>
+    <string name="data_over">Over the %1$s warning</string>
+    <string name="data_per_app" formatted="false">By app</string>
+    <string name="data_per_day" formatted="false">Day by day</string>
+    <string name="data_loading" formatted="false">Reading data…</string>
+    <string name="data_none" formatted="false">No data in this period</string>
+    <string name="data_no_4g" formatted="false">The car\'s 4G can\'t be read</string>
+    <string name="data_no_apps" formatted="false">Per-app detail not available</string>
+    <string name="data_more">+ %1$d more apps: %2$s</string>
+    <string name="data_app_system" formatted="false">Android system</string>
+    <string name="data_app_removed" formatted="false">Removed apps</string>
+    <string name="data_app_hotspot" formatted="false">Hotspot</string>
+    <string name="data_plan" formatted="false">MG data plan · car SIM</string>
+    <string name="data_plan_read">read at %1$s</string>
+    <string name="data_plan_of">used of %1$s</string>
+    <string name="data_plan_left">%1$s left</string>
+    <string name="data_tbox_per_day" formatted="false">T-Box day by day · not the MG plan</string>
+    <string name="data_since">since %1$s</string>
+    <string name="data_tbox_per_app" formatted="false">T-Box by app · system services included</string>
+    <string name="data_apps_today" formatted="false">Today</string>
+    <string name="data_apps_yesterday" formatted="false">Yesterday</string>
+    <string name="data_plan_night" formatted="false">The MG plan updates overnight, one day behind</string>
+    <string name="net_block_off" formatted="false">4G block off</string>
+    <string name="net_block_on">4G block · %1$d apps</string>
+    <string name="net_block_consent" formatted="false">4G block: allow</string>
+    <string name="net_block_nodialog" formatted="false">4G block unavailable</string>
+    <string name="net_block_nodialog_msg" formatted="false">This radio does not allow the VPN consent: the 4G block cannot turn on.</string>
+    <string name="net_block_app" formatted="false">Block</string>
+    <string name="net_block_app_on" formatted="false">Blocked</string>
+    <string name="upd_checked_today">last check today at %1$s</string>
+    <string name="upd_checked_day">last check on %1$s at %2$s</string>
+    <string name="log_send_title" formatted="false">Send the log now</string>
+    <string name="log_send_sub" formatted="false">Even with automatic logs off</string>
+    <string name="log_send_now" formatted="false">Send now</string>
+    <string name="log_sending" formatted="false">Sending…</string>
+    <string name="log_sending_sub" formatted="false">Sending the log to GitHub…</string>
+    <string name="log_sent_btn" formatted="false">Sent ✓</string>
+    <string name="log_sent_at">Sent at %1$s</string>
+    <string name="log_queued_btn" formatted="false">Queued</string>
+    <string name="log_queued_sub" formatted="false">No network: it goes out as soon as the connection is back</string>
+    <string name="log_not_sent_btn" formatted="false">Not sent</string>
+    <string name="log_not_sent_sub">Not sent (%1$s): kept in the queue, trying again later</string>
+    <string name="set_dist_unit" formatted="false">Distance unit</string>
+    <string name="set_cam360" formatted="false">The 360 button opens</string>
+    <string name="cam360_original" formatted="false">Original 360</string>
+    <string name="cam360_mg4" formatted="false">MG4 360</string>
+    <string name="cam360_app" formatted="false">Another app</string>
+    <string name="cam360_hidden" formatted="false">Hidden</string>
+    <string name="cam360_pick_app" formatted="false">Choose the app</string>
+    <string name="set_nav_default" formatted="false">Default navigator</string>
+    <string name="set_nav_default_sub" formatted="false">What the map panel opens when you tap \"Go\"; with CarPlay/Android Auto connected it also appears as a choice</string>
+    <string name="nav_default_mg" formatted="false">MG navigator</string>
+    <string name="nav_default_phone" formatted="false">CarPlay / Android Auto</string>
+    <string name="cb_unlock" formatted="false">Unlock socket</string>
+    <string name="cb_unlock_title" formatted="false">Unlock the charging socket?</string>
+    <string name="cb_unlock_msg" formatted="false">The command goes to the car as from the button on the Charge management page.</string>
+    <string name="cb_unlock_wait" formatted="false">The car hasn\'t sent the socket status yet: try again shortly.</string>
+</resources>

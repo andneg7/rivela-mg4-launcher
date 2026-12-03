@@ -1,0 +1,244 @@
+package com.mg4.sondanotifiche;
+
+import android.app.Notification;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Parcelable;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+
+/**
+ * Legge le notifiche del telefono e conta i messaggi di WhatsApp, Telegram e SMS: quante notifiche (o quanti messaggi
+ * dentro una notifica di chat) ci sono per app. Quando i numeri cambiano, dopo 1 s di calma, li manda all'auto con
+ * {@link CarLink}. Dalla v6 (l'utente 01/12: «Mittente e testo») manda anche mittente, testo e ora degli ultimi
+ * {@link #TEXTS_PER_APP} messaggi di ogni app, per leggerli in home toccando l'icona. Restano solo in memoria.
+ */
+public final class MsgListener extends NotificationListenerService {
+    static final String[] WHATSAPP = {"com.whatsapp", "com.whatsapp.w4b"};
+    static final String[] TELEGRAM = {"org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram"};
+    static final String[] SMS = {"com.samsung.android.messaging", "com.google.android.apps.messaging", "com.android.mms"};
+
+    /** ultimi numeri letti (per la schermata dell'app) */
+    static volatile int whatsapp, telegram, sms;
+    /** ultimi messaggi da mandare all'auto (righe RIVELA-TXT già pronte), al massimo TEXTS_PER_APP per app */
+    static volatile java.util.List<String> textLines = java.util.Collections.emptyList();
+    static final int TEXTS_PER_APP = 3;
+    private static final int MAX_FROM = 60, MAX_BODY = 300;
+    static volatile boolean connected;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable recount = this::recount;
+    /** finché ci sono messaggi, i numeri si ripetono ogni 5 min: l'auto toglie le icone se non sente niente per 12 min.
+     *  Senza auto collegata il giro costa solo un controllo: CarLink non apre il Bluetooth. Non sveglia il telefono. */
+    private static final long REPEAT_MS = 5 * 60_000;
+    private final Runnable repeat = new Runnable() {
+        @Override public void run() {
+            if (whatsapp + telegram + sms == 0) return;
+            CarLink.send(MsgListener.this, "ripeto");
+            handler.postDelayed(this, REPEAT_MS);
+        }
+    };
+
+    @Override public void onListenerConnected() {
+        connected = true;
+        schedule();
+    }
+
+    @Override public void onListenerDisconnected() {
+        connected = false;
+        handler.removeCallbacks(recount);
+        handler.removeCallbacks(repeat);
+        // accesso tolto: l'app non vede più i messaggi, quindi all'auto si manda zero e le icone in home spariscono
+        // subito invece di aspettare 12 min. Se è solo l'ascolto staccato (Samsung) i numeri restano.
+        String list = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        boolean granted = list != null && list.contains(getPackageName());
+        if (!granted && whatsapp + telegram + sms > 0) {
+            whatsapp = 0;
+            telegram = 0;
+            sms = 0;
+            textLines = java.util.Collections.emptyList();
+            CarLink.send(this, "accesso tolto");
+        }
+    }
+
+    @Override public void onDestroy() {
+        handler.removeCallbacks(recount);
+        handler.removeCallbacks(repeat);
+        connected = false;
+        super.onDestroy();
+    }
+
+    @Override public void onNotificationPosted(StatusBarNotification sbn) {
+        if (watched(sbn.getPackageName())) schedule();
+    }
+
+    @Override public void onNotificationRemoved(StatusBarNotification sbn) {
+        if (watched(sbn.getPackageName())) schedule();
+    }
+
+    private void schedule() {
+        handler.removeCallbacks(recount);
+        handler.postDelayed(recount, 1000);
+    }
+
+    private void recount() {
+        int w = 0, t = 0, s = 0;
+        java.util.List<Msg> mw = new java.util.ArrayList<>(), mt = new java.util.ArrayList<>(), ms = new java.util.ArrayList<>();
+        StatusBarNotification[] all;
+        try {
+            all = getActiveNotifications();
+        } catch (RuntimeException e) {
+            CarLink.status = "notifiche non leggibili: " + e.getClass().getSimpleName();
+            return;
+        }
+        if (all != null) {
+            for (StatusBarNotification sbn : all) {
+                String pkg = sbn.getPackageName();
+                int n = count(sbn);
+                if (n == 0) continue;
+                if (in(pkg, WHATSAPP)) {
+                    w += n;
+                    collect(sbn, mw);
+                } else if (in(pkg, TELEGRAM)) {
+                    t += n;
+                    collect(sbn, mt);
+                } else if (in(pkg, SMS)) {
+                    s += n;
+                    collect(sbn, ms);
+                }
+            }
+        }
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        addLines(lines, "whatsapp", mw);
+        addLines(lines, "telegram", mt);
+        addLines(lines, "sms", ms);
+        boolean changed = w != whatsapp || t != telegram || s != sms || !lines.equals(textLines);
+        whatsapp = w;
+        telegram = t;
+        sms = s;
+        textLines = java.util.Collections.unmodifiableList(lines);
+        if (changed) CarLink.send(this, "cambio");
+        handler.removeCallbacks(repeat);
+        if (w + t + s > 0) handler.postDelayed(repeat, REPEAT_MS);
+    }
+
+    /**
+     * quanti messaggi vale una notifica: 0 per riepiloghi di gruppo e notifiche fisse (chiamate, servizi). Nelle chat
+     * (MessagingStyle) contano solo i messaggi ricevuti: dalla v7 quelli scritti da te non contano (l'utente 01/12).
+     */
+    private static int count(StatusBarNotification sbn) {
+        Notification n = sbn.getNotification();
+        if (n == null) return 0;
+        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return 0;
+        if ((n.flags & Notification.FLAG_ONGOING_EVENT) != 0) return 0;
+        Parcelable[] msgs = n.extras == null ? null : n.extras.getParcelableArray(Notification.EXTRA_MESSAGES);
+        if (msgs == null || msgs.length == 0) return 1;
+        java.util.List<Msg> in = new java.util.ArrayList<>();
+        collect(sbn, in);
+        return in.size();
+    }
+
+    /** un messaggio letto da una notifica */
+    private static final class Msg {
+        final String from, body;
+        final long time;
+
+        Msg(String from, String body, long time) {
+            this.from = from;
+            this.body = body;
+            this.time = time;
+        }
+    }
+
+    /**
+     * Mittente, testo e ora dei messaggi di una notifica. Nelle chat (MessagingStyle) ogni messaggio ha il suo mittente;
+     * quelli scritti da te (mittente vuoto, o con il tuo nome: {@link #isSelf}) si saltano. Nei gruppi il mittente diventa «Gruppo · Persona».
+     * Senza MessagingStyle (SMS di Samsung): titolo e testo della notifica.
+     */
+    private static void collect(StatusBarNotification sbn, java.util.List<Msg> out) {
+        Notification n = sbn.getNotification();
+        android.os.Bundle x = n == null ? null : n.extras;
+        if (x == null) return;
+        Parcelable[] msgs = x.getParcelableArray(Notification.EXTRA_MESSAGES);
+        CharSequence conv = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+        boolean group = conv != null && (android.os.Build.VERSION.SDK_INT < 28
+                || x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, true));
+        if (msgs != null && msgs.length > 0) {
+            for (Parcelable p : msgs) {
+                if (!(p instanceof android.os.Bundle)) continue;
+                android.os.Bundle b = (android.os.Bundle) p;
+                CharSequence text = b.getCharSequence("text");
+                CharSequence sender = b.getCharSequence("sender");
+                Parcelable person = android.os.Build.VERSION.SDK_INT >= 28 ? b.getParcelable("sender_person") : null;
+                if (sender == null && person instanceof android.app.Person) sender = ((android.app.Person) person).getName();
+                if (text == null || sender == null) continue;   // senza mittente è un messaggio tuo
+                if (isSelf(x, sender, person)) continue;   // v7: messaggio tuo con il tuo nome («Tu», «You»…)
+                String from = group ? conv + " · " + sender : sender.toString();
+                out.add(new Msg(from, text.toString(), b.getLong("time", n.when)));
+            }
+            return;
+        }
+        CharSequence title = x.getCharSequence(Notification.EXTRA_TITLE);
+        CharSequence text = x.getCharSequence(Notification.EXTRA_BIG_TEXT);
+        if (text == null) text = x.getCharSequence(Notification.EXTRA_TEXT);
+        if (title != null && text != null) out.add(new Msg(title.toString(), text.toString(), n.when));
+    }
+
+    /** nomi che WhatsApp e Telegram danno ai tuoi messaggi quando non dicono chi sei (it, en) */
+    private static final String[] SELF_NAMES = {"tu", "io", "you", "me"};
+
+    /**
+     * Messaggio scritto da te? (v7, l'utente 01/12: «I messaggi che invio io non metterli»). Quando rispondi, WhatsApp e
+     * Telegram lasciano nella notifica anche la tua risposta, con mittente «te stesso»: la persona dell'utente della
+     * chat ({@link Notification#EXTRA_MESSAGING_PERSON}, stessa chiave o stesso nome), il vecchio nome dell'utente
+     * ({@link Notification#EXTRA_SELF_DISPLAY_NAME}) o semplicemente «Tu»/«You».
+     */
+    private static boolean isSelf(android.os.Bundle x, CharSequence sender, Parcelable person) {
+        String name = sender.toString().trim();
+        if (name.isEmpty()) return true;
+        for (String s : SELF_NAMES) if (s.equalsIgnoreCase(name)) return true;
+        CharSequence selfName = x.getCharSequence(Notification.EXTRA_SELF_DISPLAY_NAME);
+        if (selfName != null && name.equalsIgnoreCase(selfName.toString().trim())) return true;
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            Parcelable me = x.getParcelable(Notification.EXTRA_MESSAGING_PERSON);
+            if (me instanceof android.app.Person) {
+                android.app.Person self = (android.app.Person) me;
+                if (person instanceof android.app.Person) {
+                    String k = ((android.app.Person) person).getKey(), sk = self.getKey();
+                    if (k != null && k.equals(sk)) return true;
+                }
+                if (self.getName() != null && name.equalsIgnoreCase(self.getName().toString().trim())) return true;
+            }
+        }
+        return false;
+    }
+
+    /** i più recenti per primi, al massimo TEXTS_PER_APP; righe {@code RIVELA-TXT 1 app=… t=… from=<base64> body=<base64>} */
+    private static void addLines(java.util.List<String> lines, String app, java.util.List<Msg> msgs) {
+        java.util.Collections.sort(msgs, (a, b) -> Long.compare(b.time, a.time));
+        for (int i = 0; i < msgs.size() && i < TEXTS_PER_APP; i++) {
+            Msg m = msgs.get(i);
+            lines.add("RIVELA-TXT 1 app=" + app + " t=" + m.time + " from=" + b64(cut(m.from, MAX_FROM))
+                    + " body=" + b64(cut(m.body, MAX_BODY)));
+        }
+    }
+
+    private static String cut(String s, int max) {
+        s = s.replace('\n', ' ').replace('\r', ' ').trim();
+        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    }
+
+    private static String b64(String s) {
+        return android.util.Base64.encodeToString(s.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                android.util.Base64.NO_WRAP);
+    }
+
+    private static boolean watched(String pkg) {
+        return in(pkg, WHATSAPP) || in(pkg, TELEGRAM) || in(pkg, SMS);
+    }
+
+    private static boolean in(String pkg, String[] list) {
+        for (String p : list) if (p.equals(pkg)) return true;
+        return false;
+    }
+}

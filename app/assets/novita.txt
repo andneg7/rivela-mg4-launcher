@@ -1,0 +1,5 @@
+# Novità mostrate nel popup al primo avvio dopo un aggiornamento.
+# Una sezione per versione («# numero»), una novità per riga («- testo»). Righe brevi: è un popup in auto.
+
+# 1.0.0
+- Prima versione pubblica del Rivela MG4 Launcher.

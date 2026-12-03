@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rivela Notifiche (Chat T, 30/11/2026; nata come «Rivela Sonda Notifiche»): app per il TELEFONO, non per l'auto.
+     Il package resta com.mg4.sondanotifiche: così si installa sopra la sonda e tiene permesso e auto scelta.
+     Conta le notifiche di WhatsApp, Telegram e SMS e manda all'auto, via Bluetooth (RFCOMM), solo quale app e quanti
+     messaggi; dalla v6 anche mittente e testo degli ultimi 3 messaggi per app (l'utente 01/12). Nessuna rete, nessun permesso Internet. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.mg4.sondanotifiche">
+
+    <!-- targetSdk 28: su Android 12+ bastano i permessi Bluetooth "vecchi", senza richiesta a schermo -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+
+    <application
+        android:label="Rivela Notifiche"
+        android:icon="@mipmap/ic_app"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        android:allowBackup="false">
+
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver android:name=".CarConnected" android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+            </intent-filter>
+        </receiver>
+
+        <service android:name=".MsgListener"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

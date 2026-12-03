@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- termometro (temperatura esterna nella striscia accanto ad Android Auto), disegno nostro: tratto bianco, estremi arrotondati -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M10,14 L10,5 A2,2 0 0 1 14,5 L14,14 A4,4 0 1 1 10,14 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M12,9 L12,16" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,15.7 A1.8,1.8 0 1 1 11.99,15.7 Z" />
+</vector>

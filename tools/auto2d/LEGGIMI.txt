@@ -1,0 +1,40 @@
+Immagini 2D dell'auto (app/assets/car2d) rese dal modello 3D (car3d.bin, modello di MattDoesBlender, vedi LICENSE-ASSETS.md).
+1. node -e "require('fs').writeFileSync('model.raw', require('zlib').inflateSync(require('fs').readFileSync('car3d.bin')))"
+2. npm install three@0.160.0 ; python3 -m http.server 8765 --bind 127.0.0.1
+3. node shot.js "$(cat jobs.json)"   (rende a 2x in out/)
+4. python3 ritaglio.py 90 : riduzione a metà, chiusura delle fessure del modello, ritaglio comune (con l'ombra sfumata ai bordi),
+   WebP + meta.json (cornice, ritaglio, angoli della targa). Le luci (luci_*.webp) vengono riposizionate nel nuovo ritaglio.
+Il numero di targa NON è nelle immagini: lo scrive Car3DView (Impostazioni › Auto › Targa).
+
+Correzioni del 12/11/2026 (index.html, NON ancora nelle immagini dell'app):
+- fondo dell'auto: il rettangolo piatto del modello (1600x3700 mm a 170 mm da terra) usciva come una punta nera sotto gli
+  angoli del paraurti; ora segue la sagoma vera della parte bassa (inviluppo convesso, rientrato di 40 mm).
+- passaruota interni scuri (mezzo guscio sopra ogni ruota + semidisco dietro) e fondo scuro dietro i cerchi: prima sopra
+  le gomme e tra cerchio e gomma si vedeva lo sfondo.
+- ombra a terra: parametro shadow=on (ombra di contatto calcolata dal modello); shadow=only per il solo livello.
+- assetto: parametro low=<mm> abbassa la carrozzeria (ruote ferme). Da scegliere: 0, 20, 35 o 50 (a 50 la gomma è quasi a filo).
+- i livelli delle luci (layer=head|tail|turnL|turnR) vanno rifatti con lo stesso low, altrimenti non combaciano.
+
+Aggiornamento 12/11/2026 sera (immagini dell'app rifatte, assetto di serie low=0, shadow=on):
+- canna scura dentro ogni ruota (r = 300 mm, dal filo esterno della gomma), chiusa in fondo: niente sfondo tra cerchio e gomma.
+- passaruota interno fino all'orizzontale del centro ruota (parametro linerA per andare più in basso: sporge sotto la carrozzeria).
+- fessure tra i pannelli (faro, griglia, tergicristallo, sportello di ricarica): chiuse in ritaglio.py come linee scure.
+- luci: con l'assetto di serie restano quelle del commit 1.0.1.111, solo spostate nel nuovo ritaglio.
+
+Versione fissata il 13/11/2026 alle 00:16 (immagini dell'app rifatte con questo index.html e jobs.json, shadow=on, low=0):
+- ruote posteriori portate a terra: nel modello erano 25 mm sopra il suolo (le anteriori lo toccano).
+- battistrada col raggio vero della gomma (351 mm): dietro usava la distanza del centro dal suolo e i tasselli finivano sul fianco.
+- passaruota interno fino a 12 mm sopra il fondo della carrozzeria, davanti e dietro a ogni ruota (calcolato dal modello):
+  niente luce tra gomma e bordo inferiore del parafango, niente pezzi fuori dalla sagoma (verificato confrontando le sagome).
+- fianco interno delle gomme (il modello non lo ha): le gomme del lato lontano, viste sotto l'auto, non sono più vuote.
+- jobs.json comprende le due maschere senza ombra (out/mask_home.png, out/mask_energia.png) che servono a ritaglio.py.
+
+Pacchetti delle 8 viste di «La tua MG4» per tutti i colori e cerchi (23/11/2026, chat B):
+- modello car3d-v10.bin (modello convertito, non nel repository) -> model.raw; cerchi X-Power: cerchi3d/xrims_estrai.py con
+  car3d-v12-xpower.bin e car3d-pub-v6-xpower.bin (modello convertito, non nel repository) -> xrims.raw (fuori dal repository).
+- 8 viste per colore: giro=1, 1600x800, pitch 11, fov 32, tz -480, yaw -38/-90/-142/180/142/90/38/0, parametri del
+  colore come home_<colore>_<tetto> di jobs.json; cerchi: rim=luxury18.png | rim=luxury17.png&rims=1.0389&
+  tyre=215/50 R17 95V | xrims=xrims.raw.
+- python3 pacchetto8.py releases/auto/1_1<suffisso>.zip <cartella 8 viste> releases/auto/<colore>_<tetto><suffisso>.zip
+  (luci e ritaglio dal pacchetto del nero con gli stessi cerchi; solo le 8 viste, ~0,6 MB).
+- Fatti: 18″ e 17″ colori 0, 2, 3, 5, 6, 7 con e senza tetto nero; X-Power anche il 4. Il nero usa sempre 1_1*.

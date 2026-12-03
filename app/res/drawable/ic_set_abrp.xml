@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Impostazioni, menu: ABRP (percorso con punto di partenza e arrivo + onde dei dati in diretta) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M6,20.5a2,2 0 1,0 0.01,0z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7"/>
+    <path android:pathData="M6,18.5V15a3,3 0 0,1 3,-3h6a3,3 0 0,0 3,-3V7.5" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M18,3.2a2,2 0 1,0 0.01,0z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7"/>
+    <path android:pathData="M3.5,7.5a5,5 0 0,1 5,-5M5.8,8.2a2.6,2.6 0 0,1 2.6,-2.6" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round"/>
+</vector>

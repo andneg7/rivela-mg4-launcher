@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.mg4.launcher">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- indicatori Bluetooth e Wi-Fi in alto a destra -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- versione privata: pannello rapido (Wi-Fi, Bluetooth, dati, luminosità, volumi) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- per leggere la password vecchia prima di cambiarla (Impostazioni › Wi-Fi, svc/WifiList); concesso dalla firma platform -->
+    <uses-permission android:name="android.permission.READ_WIFI_CREDENTIAL" />
+    <!-- 1.0.1.104: Wi-Fi rapido (reti salvate, ricerca e collegamento) -->
+    <uses-permission android:name="android.permission.NETWORK_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <!-- telefono: rubrica e registro sincronizzati dal telefono (PBAP), chiamate dal vivavoce (HFP) -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" />
+    <uses-permission android:name="android.permission.MODIFY_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- assistente vocale nostro: microfono (si concede da solo con la firma platform, svc/Voce) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- «Ciao MG»: canale hotword, che cede il microfono alle altre app (signature|privileged: c'è con la firma platform) -->
+    <uses-permission android:name="android.permission.CAPTURE_AUDIO_HOTWORD" />
+    <!-- CarService: pressione pneumatici (TPMS) e temperatura interna -->
+    <uses-permission android:name="android.car.permission.CAR_TIRES" />
+    <uses-permission android:name="android.car.permission.CAR_SPEED" />
+    <uses-permission android:name="android.car.permission.CAR_POWER" />
+    <uses-permission android:name="android.car.permission.CAR_ENGINE_DETAILED" />
+    <uses-permission android:name="android.car.permission.CAR_VENDOR_EXTENSION" />
+    <uses-permission android:name="android.car.permission.CONTROL_CAR_CLIMATE" />
+    <uses-permission android:name="android.car.permission.CAR_EXTERIOR_ENVIRONMENT" />
+    <uses-permission android:name="android.car.permission.CAR_INFO" />
+    <uses-permission android:name="android.car.permission.CAR_CONTROL_AUDIO_VOLUME" />
+    <!-- concessi automaticamente perché l'app è firmata con la chiave platform del sistema -->
+    <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL" />
+    <!-- 1.0.1.129: Attività › Sistema quando /proc e /sys sono chiusi: carico dei core e temperature dal sistema
+         (HardwarePropertiesManager, serve DEVICE_POWER) e CPU per processo dal servizio «cpuinfo» (serve DUMP) -->
+    <uses-permission android:name="android.permission.DEVICE_POWER" />
+    <uses-permission android:name="android.permission.DUMP" />
+    <!-- 1.0.1.132: il servizio «cpuinfo» controlla DUMP e anche le statistiche d'uso (checkDumpAndUsageStatsPermission):
+         senza questo rispondeva «Permission Denial» (log del 13/11 22:10) -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" />
+    <!-- 1.0.1.94: copertura delle app video in marcia (VideoGuard) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 21/11/2026: barra del volume Rivela sopra quella MG (finestra di sistema, permesso dalla firma platform) -->
+    <uses-permission android:name="android.permission.INTERNAL_SYSTEM_WINDOW" />
+    <!-- 01/12/2026 (chat N): notte di sistema se l'auto resta su giorno dopo il clima da remoto (firma platform) -->
+    <uses-permission android:name="android.permission.MODIFY_DAY_NIGHT_MODE" />
+    <!-- 1.0.1.97: tasto Indietro per SmartTube quando il servizio di accessibilità non è attivo -->
+    <uses-permission android:name="android.permission.INJECT_EVENTS" />
+    <!-- avvio all'accensione e riconferma della home predefinita -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SET_PREFERRED_APPLICATIONS" />
+    <!-- avvio sicuro: disattiva solo la schermata della home MG (firma platform) -->
+    <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE" />
+    <!-- attivazione permanente del servizio di accessibilità (concesso dalla firma platform) -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- aggiornamento da GitHub senza conferma (permesso di sistema, concesso dalla firma platform) -->
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- loghi radio dell'utente (cartella MG4Launcher/loghi su memoria o chiavetta): il permesso si concede da solo -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- 21/11/2026 (chat B): storico dei tagliandi in Documenti/RivelaMG4, resta dopo una disinstallazione -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.GRANT_RUNTIME_PERMISSIONS" />
+    <!-- nel log anche i crash dei servizi dell'auto (es. radio), per capirne la causa -->
+    <uses-permission android:name="android.permission.READ_LOGS" />
+    <!-- 0.8.2: riavvio del dongle CarPlay/AA (permesso USB e reset della porta, arresto del servizio Allgo) -->
+    <uses-permission android:name="android.permission.MANAGE_USB" />
+    <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES" />
+    <!-- Chat T 29/11: MG4Link 2.2.8-beta11 disegna Android Auto nel riquadro Navigazione della home (#82) -->
+    <uses-permission android:name="com.allgo.app.androidauto.permission.PROJECTION_TILE" />
+    <!-- 02/12/2026 (Chat T): MG4Link lascia libera la striscia della temperatura a destra (AaTempStrip) -->
+    <uses-permission android:name="com.allgo.app.androidauto.permission.RESERVE_MARGIN" />
+    <!-- 0.8.5: firmware SWI68 vecchi, cancella i dati del servizio radio quando crasha sul promemoria DAB rotto -->
+    <uses-permission android:name="android.permission.CLEAR_APP_USER_DATA" />
+    <!-- 0.8.6-beta: disinstallazione dalle impostazioni, senza computer -->
+    <uses-permission android:name="android.permission.DELETE_PACKAGES" />
+    <!-- 20/11/2026: la schermata di disinstallazione di Android, quando serve la conferma -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- 1.0.1.9: gli esiti di PackageInstaller (installazione OTA, disinstallazione) arrivano con un permesso di firma,
+         così nessun'altra app può inviarceli -->
+    <permission android:name="com.mg4.launcher.permission.INSTALL_RESULT" android:protectionLevel="signature" />
+    <uses-permission android:name="com.mg4.launcher.permission.INSTALL_RESULT" />
+
+    <application android:networkSecurityConfig="@xml/network_security_config"
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_launcher"
+        android:theme="@style/LauncherTheme"
+        android:supportsRtl="false"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true"
+        android:directBootAware="true"
+        android:defaultToDeviceProtectedStorage="true">
+
+        <!-- libreria del CarService (presente sull'auto; facoltativa altrove) -->
+        <uses-library android:name="android.car" android:required="false" />
+
+        <activity
+            android:name=".MainActivity"
+            android:directBootAware="false"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:clearTaskOnLaunch="true"
+            android:resumeWhilePausing="true"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 1.0.1.110: Meteo del launcher (al posto dell'app meteo MG) -->
+        <activity
+            android:name=".WeatherActivity"
+            android:label="Meteo"
+            android:taskAffinity="com.mg4.launcher.meteo"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
+            android:exported="false" />
+
+        <!-- 27/11/2026 (Chat E): miniapp «Colonnine», colonnine vicine da Open Charge Map -->
+        <activity
+            android:name=".EvRoutesActivity"
+            android:label="@string/app_chargers"
+            android:taskAffinity="com.mg4.launcher.evroutes"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
+            android:windowSoftInputMode="adjustNothing"
+            android:exported="false" />
+
+        <!-- 1.0.1.105: task manager («Attività») -->
+        <activity
+            android:name=".TaskManagerActivity"
+            android:label="Attività"
+            android:taskAffinity="com.mg4.launcher.attivita"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
+            android:exported="false" />
+
+        <!-- 1.0.1.100: Netflix e Prime Video (apre l'app o propone di installarla con Aurora Store) -->
+        <activity
+            android:name=".StreamingActivity"
+            android:taskAffinity="com.mg4.launcher.streaming"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
+            android:exported="false" />
+        <activity-alias android:name=".NetflixActivity" android:label="Netflix" android:targetActivity=".StreamingActivity" android:exported="false" />
+        <activity-alias android:name=".PrimeVideoActivity" android:label="Prime Video" android:targetActivity=".StreamingActivity" android:exported="false" />
+        <!-- 27/11/2026 (chat D): Metrolist, lettore di YouTube Music installato dall'APK ufficiale di GitHub (svc/Metrolist) -->
+        <activity-alias android:name=".MetrolistActivity" android:label="Metrolist" android:targetActivity=".StreamingActivity" android:exported="false" />
+        <!-- 01/12/2026 (chat N): MG4Link, installato sopra Android Auto di serie dall'APK ufficiale di GitHub (svc/Mg4Link) -->
+        <activity-alias android:name=".Mg4LinkActivity" android:label="MG4Link" android:targetActivity=".StreamingActivity" android:exported="false" />
+
+        <!-- Video della chiavetta USB (al posto dell'app Video USB di MG): video solo ad auto in P, vedi VideoUsbActivity -->
+        <activity
+            android:name=".VideoUsbActivity"
+            android:label="Video USB"
+            android:taskAffinity="com.mg4.launcher.videousb"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
+            android:exported="false" />
+
+        <!-- YouTube dentro il launcher (sito mobile in WebView): video solo ad auto in P, vedi YouTubeActivity -->
+        <activity
+            android:name=".YouTubeActivity"
+            android:label="YouTube"
+            android:taskAffinity="com.mg4.launcher.youtube"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+
+        <!-- avvio sicuro: home dei primi secondi prima dello sblocco (priorità -1, sotto il launcher vero) -->
+        <!-- 1.0.1.130: nome diverso, così in Impostazioni Android › App Home non compaiono due «Rivela MG4 Launcher» uguali -->
+        <activity
+            android:name=".BootSplashActivity"
+            android:label="Rivela (solo avvio, non sceglierla)"
+            android:directBootAware="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:exported="true">
+            <intent-filter android:priority="-1">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- all'accensione il firmware apre la home MG per nome: questo receiver riporta in primo piano il launcher -->
+        <receiver
+            android:name=".svc.BootWatcher"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter android:priority="1000">
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- dopo un aggiornamento: se la home non si disegna, si riapre il launcher e poi la home MG (HangGuard) -->
+        <receiver
+            android:name=".svc.UpdateWatcher"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- solo per sapere quale app passa in primo piano all'accensione (nessun contenuto dello schermo) -->
+        <service
+            android:name=".svc.BootAccessibility"
+            android:label="@string/app_name"
+            android:directBootAware="true"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_boot" />
+        </service>
+
+        <!-- blocco del 4G per le app scelte: VPN locale che contiene solo quelle app (chat N, 03/12/2026) -->
+        <service
+            android:name=".svc.AppNetBlock"
+            android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,13 @@
+Copyright (c) 2026 Andneg7. All rights reserved.
+
+No permission is granted to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of this software without explicit written
+permission from the copyright holder.
+
+Scope: this notice covers the source code and the other files of this
+repository, except:
+- the car images in app/assets/car2d and any file derived from the 3D model
+  "2025 MG MG4 (GLB)" by MattDoesBlender, which are licensed under
+  CC BY-NC-SA 4.0 (see LICENSE-ASSETS.md);
+- the third-party components listed in THIRD-PARTY.md, which keep their own
+  licenses.

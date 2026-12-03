@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- musica: note con le teste piene (disegno nostro, 13/11/2026) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M9.4,17.4V6.6L19,4.6V15.4" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M9.4,9.6L19,7.6" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M4.70,17.4a2.5,2.5 0 1,0 5.00,0a2.5,2.5 0 1,0 -5.00,0z" android:fillColor="#FFFFFFFF"/>
+    <path android:pathData="M14.30,15.4a2.5,2.5 0 1,0 5.00,0a2.5,2.5 0 1,0 -5.00,0z" android:fillColor="#FFFFFFFF"/>
+</vector>

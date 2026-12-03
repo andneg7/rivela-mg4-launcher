@@ -1,0 +1,6 @@
+Immagini dei cerchi per l'auto 2D (index.html, parametro rim=<file>, servite dalla cartella del render):
+- luxury18.png  cerchio di serie Luxury/Trophy 18″, rifatto in alta definizione con Gemini dall'utente (22/11/2026),
+                al posto dell'immagine dentro il modello 3D. In jobs.json è già nel parametro rim di tutte le viste.
+- luxury17.png  Luxury MY22 17″ dalla foto dell'utente (22/11/2026): rim=luxury17.png&rims=1.0389&tyre=215/50 R17 95V.
+I cerchi X-Power sono in 3D: vedi ../cerchi3d (xrims=xrims.raw).
+Non usare rim_aero17 / rim_luxury18 di app/res: vengono dal launcher di partenza (altro launcher).

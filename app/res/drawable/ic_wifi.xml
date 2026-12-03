@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wi-Fi (disegno nostro, 13/11/2026) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M9.17,15.67A4,4 0 0 1 14.83,15.67M6.34,12.84A8,8 0 0 1 17.66,12.84M3.51,10.01A12,12 0 0 1 20.49,10.01" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M10.65,18.7a1.35,1.35 0 1,0 2.7,0a1.35,1.35 0 1,0 -2.7,0z" android:fillColor="#FFFFFFFF"/>
+</vector>

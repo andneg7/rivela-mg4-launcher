@@ -1,0 +1,14 @@
+build/
+*.class
+*.apk
+tools/android.jar
+tools/d8.jar
+tools/apksig.jar
+tools/aapt2
+tools/lib/
+tools/*token*.txt
+tools/ocm-key.txt
+keys/*.p12
+keys/*.pem
+keys/*.pk8
+__pycache__/

@@ -1,0 +1,518 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<style>html,body{margin:0;background:transparent}</style></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const P = new URLSearchParams(location.search);
+// giro=1: immagini dell'auto girevole (tutte le angolazioni). Ritocchi che servono solo viste da dietro/di lato;
+// senza il parametro le immagini della home e di Energia restano identiche.
+const GIRO = P.get('giro') === '1';
+const W = +P.get('w'), H = +P.get('h');
+const yaw = +P.get('yaw'), pitch = +P.get('pitch'), fov = +P.get('fov'), zoom = +P.get('zoom') || 1, tz = +P.get('tz');
+const fixed = P.get('fixed') === '1';
+const paint = P.get('paint'), metal = +P.get('metal'), rough = +P.get('rough');
+const blackRoof = P.get('roof') === '1';
+const LAYER = P.get('layer') || '';   // '', head, tail, turnL, turnR: solo le luci accese, il resto fa solo da profondità
+const layerLit = { head: 1, tail: 2, turnL: 4, turnR: 8 }[LAYER] || 0;
+const DEPTH = new THREE.MeshBasicMaterial({ colorWrite: false });
+const LOW = +P.get('low') || 0;   // assetto: carrozzeria abbassata di LOW mm (ruote ferme)
+const SHADOW = P.get('shadow') || '';   // '' nessuna, 'on' ombra a terra nell'immagine, 'only' solo l'ombra (livello)
+const allTris = [];
+
+const buf = await (await fetch('model.raw')).arrayBuffer();
+const dv = new DataView(buf); let o = 4;
+const i32 = () => { const v = dv.getInt32(o, true); o += 4; return v; };
+const f32 = () => { const v = dv.getFloat32(o, true); o += 4; return v; };
+const ver = i32(), ng = i32();
+const groups = [];
+for (let i = 0; i < ng; i++) {
+  const g = { r: f32(), g: f32(), b: f32(), a: f32(), shin: f32() };
+  g.body = Math.abs(g.r - 0.035) < 0.003 && Math.abs(g.b - 0.04) < 0.003 && g.shin > 0.9;
+  const nv = i32(), ni = i32(); g.lit = 0; g.wheel = -1; g.hasOff = false;
+  if (ver >= 3) { const fl = i32(); if (fl & 256) { g.hasOff = true; g.or = f32(); g.og = f32(); g.ob = f32(); } const f8 = fl & 255; g.lit = f8 & 15; g.wheel = (f8 >> 4) - 1; }
+  g.v = new Float32Array(buf.slice(o, o + nv * 24)); o += nv * 24;
+  g.ix = new Uint16Array(buf.slice(o, o + ni * 2)); o += ni * 2;
+  groups.push(g);
+}
+let rimImg = null, disks = [];
+if (ver >= 2) {
+  const len = i32(); const png = buf.slice(o, o + len); o += len;
+  if (len > 0) rimImg = await createImageBitmap(new Blob([png], { type: 'image/png' }), { imageOrientation: 'none' });
+  // rim=<file>: immagine del cerchio al posto di quella del modello (prova cerchi XPOWER, 15/11/2026); senza, nulla cambia
+  if (P.get('rim')) { const rb = await (await fetch(P.get('rim'))).blob(); rimImg = await createImageBitmap(rb, { imageOrientation: 'none' }); }
+  const nd = i32(); for (let k = 0; k < nd; k++) disks.push([f32(), f32(), f32(), f32(), f32()]);
+}
+const NEWTYRE = P.get('tyre') !== 'model';   // gomma completa disegnata qui (18/11/2026); tyre=model: quella del modello
+const RIMS = +(P.get('rims') || 1.10);   // cerchio +10 % (spalla più bassa, scelta dell'utente 18/11/2026 07:46); rims=1 come il modello
+const wheels = [];
+if (ver >= 3 && o + 4 <= buf.byteLength) { const nw = i32(); for (let k = 0; k < nw; k++) wheels.push([f32(), f32(), f32(), f32()]); }
+// ruote: nel modello le posteriori sono 25 mm sopra il suolo (le anteriori lo toccano). Si portano tutte a terra; il raggio
+// vero della gomma (non la distanza del centro dal suolo) serve al battistrada e ai passaruota.
+wheels.forEach((w, k) => {
+  let zmin = 1e9, zmax = -1e9, xmin = 1e9, xmax = -1e9;
+  for (const g of groups) if (g.wheel === k) for (let i = 0; i < g.v.length / 6; i++) { const z = g.v[i * 6 + 2], x = g.v[i * 6]; zmin = Math.min(zmin, z); zmax = Math.max(zmax, z); xmin = Math.min(xmin, x); xmax = Math.max(xmax, x); }
+  if (zmax < -1e8) return;
+  const dz = -zmax;
+  if (Math.abs(dz) > 0.5) {
+    for (const g of groups) if (g.wheel === k) for (let i = 0; i < g.v.length / 6; i++) g.v[i * 6 + 2] += dz;
+    for (const d of disks) if (Math.sign(d[0]) === Math.sign(w[0]) && Math.abs(d[1] - w[1]) < 200) d[2] += dz;
+    w[2] += dz;
+  }
+  w.R = (zmax - zmin) / 2; w.inner = w[0] > 0 ? xmin : xmax; w.dz = dz;
+});
+window.__wheels = wheels.map(w => [Math.round(w[2]), Math.round(w.R), Math.round(w.inner), Math.round(w.dz)]);
+// fondo dell'auto: nel modello è un rettangolo piatto 1600 × 3700 mm a 170 mm da terra, con gli spigoli che uscivano dagli
+// angoli arrotondati dei paraurti. Si rifà con la sagoma vera della parte bassa (inviluppo convesso, rientrato di 40 mm).
+for (const g of groups) {
+  if (g.v.length !== 24 || g.ix.length !== 6) continue;
+  const zf = g.v[2]; let flat = true; for (let k = 0; k < 4; k++) if (Math.abs(g.v[k * 6 + 2] - zf) > 1) flat = false;
+  if (!flat) continue;
+  const pts = [];
+  for (const h of groups) {
+    if (h === g || h.wheel >= 0 || h.a < 0.99 || h.lit) continue;
+    for (let k = 0; k < h.v.length / 6; k++) { const z = h.v[k * 6 + 2]; if (z > zf - 260 && z < zf + 40) pts.push([h.v[k * 6], h.v[k * 6 + 1]]); }
+  }
+  if (pts.length < 100) continue;
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o2, a, b) => (a[0] - o2[0]) * (b[1] - o2[1]) - (a[1] - o2[1]) * (b[0] - o2[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+  let cx = 0, cy = 0; for (const p of hull) { cx += p[0] / hull.length; cy += p[1] / hull.length; }
+  const v = [cx, cy, zf, 0, 0, 1], ix = [];
+  // con giro=1 il fondo resta tra le facce interne delle gomme: da dietro e di tre quarti posteriore la parte che usciva
+  // nei passaruota si vedeva come un blocco scuro sotto il paraurti
+  let xmaxF = 1e9; if (GIRO) for (const w of wheels) if (w.inner !== undefined) xmaxF = Math.min(xmaxF, Math.abs(w.inner) - 30);
+  hull.forEach(([x, y], i) => { const d = Math.hypot(x - cx, y - cy) || 1, k = Math.max(0, d - 40) / d; v.push(Math.max(-xmaxF, Math.min(xmaxF, cx + (x - cx) * k)), cy + (y - cy) * k, zf, 0, 0, 1); ix.push(0, 1 + i, 1 + (i + 1) % hull.length); });
+  g.v = new Float32Array(v); g.ix = new Uint16Array(ix);
+  window.__floor = hull.length;
+}
+// tetto (come Car3DModel.findRoof)
+let roofG = null, roofIx = null, restIx = null;
+{
+  let best = null, top = 0;
+  for (const g of groups) {
+    if (g.a < 0.99 || g.lit || g.wheel >= 0 || g.body || g.hasOff || g.shin > 0.5) continue;
+    if (Math.max(g.r, g.g, g.b) > 0.02) continue;
+    for (let k = 0; k < g.v.length / 6; k++) if (g.v[k * 6 + 2] < top) { top = g.v[k * 6 + 2]; best = g; }
+  }
+  if (best && top <= -1300) {
+    const r = [], s = [];
+    for (let t = 0; t < best.ix.length / 3; t++) {
+      let cx = 0, cz = 0; for (let j = 0; j < 3; j++) { const k = best.ix[t * 3 + j]; cx += best.v[k * 6] / 3; cz += best.v[k * 6 + 2] / 3; }
+      const isR = cz < -1350 && Math.abs(cx) < 700; for (let j = 0; j < 3; j++) (isR ? r : s).push(best.ix[t * 3 + j]);
+    }
+    if (r.length >= 300) { roofG = best; roofIx = r; restIx = s; }
+  }
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +P.get("exp")||1.0;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+// studio scuro con pannelli luminosi (riflessi netti, il nero resta nero)
+function studio() {
+  const env = new THREE.Scene();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'varying vec3 p; void main(){ float u = clamp(-p.z*0.5+0.5,0.0,1.0); vec3 c = mix(vec3(0.015), vec3(0.11,0.115,0.125), pow(u,1.6)); gl_FragColor = vec4(c,1.0); }' }));
+  env.add(sky);
+  const box = (w, h, x, y, z, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };
+  box(30, 14, 0, 0, -30, +P.get('top') || 3.2);     // sopra
+  box(10, 26, -32, -6, -10, 1.6);                    // lato sinistro (camera)
+  box(10, 26, 30, 12, -10, 0.9);                     // lato destro
+  box(26, 6, 0, -34, -8, 1.2);                       // davanti
+  return env;
+}
+scene.environment = pmrem.fromScene(studio(), 0.02).texture;
+scene.environmentIntensity = 1.0;
+
+const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+const paintCol = new THREE.Color(paint);
+const bodyMat = new THREE.MeshPhysicalMaterial({ color: paintCol, metalness: metal, roughness: rough, clearcoat: 1, clearcoatRoughness: +P.get("ccr")||0.1, envMapIntensity: +P.get("env")||1,
+  // spec: riflesso dello strato sotto la vernice trasparente (1 = predefinito). Per il nero 0.3: con 1 il riflesso largo
+  // e sfumato dell'ambiente velava di grigio la carrozzeria (15/11/2026)
+  specularIntensity: P.get("spec") ? +P.get("spec") : 1 });
+// pneumatico con battistrada: scanalature lungo la circonferenza e intagli laterali, fianco con un anello in rilievo
+function tireMat(w) {
+  const m = new THREE.MeshStandardMaterial({ color: srgb(0.15, 0.15, 0.16), roughness: 0.62, metalness: 0, envMapIntensity: 1.6 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uC = { value: new THREE.Vector3(w[0], w[1], w[2]) };
+    sh.uniforms.uR = { value: w.R || Math.abs(w[2]) };
+    sh.vertexShader = 'varying vec3 vMP; varying vec3 vMN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vMP = position; vMN = normal;');
+    sh.fragmentShader = 'uniform vec3 uC; uniform float uR; varying vec3 vMP; varying vec3 vMN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 q = vMP - uC; float r = length(q.yz); float lx = q.x * sign(uC.x); float ang = atan(q.z, q.y);
+      vec3 nn = normalize(vMN);
+      float tread = smoothstep(0.87, 0.92, r / uR);
+      float deg = ang * 57.2958;
+      // battistrada estivo asimmetrico a blocchi grandi: 4 scanalature larghe
+      float grooves = 0.0;
+      for (int i = 0; i < 4; i++) { float c = -69.0 + float(i) * 46.0; grooves = max(grooves, 1.0 - smoothstep(6.5, 9.5, abs(lx - c))); }
+      // spalle: intagli trasversali larghi e radi, leggermente curvi
+      float shoulder = smoothstep(86.0, 94.0, abs(lx));
+      float ts = fract(deg / 6.5 + lx * lx * 0.00035);
+      float shoulderCut = (1.0 - smoothstep(0.08, 0.13, abs(ts - 0.5))) * shoulder;
+      // costole intermedie: tacche inclinate che partono dalla scanalatura e si fermano a metà
+      float mid = smoothstep(26.0, 30.0, abs(lx)) * (1.0 - smoothstep(60.0, 64.0, abs(lx)));
+      float tm = fract(deg / 6.5 + lx * 0.05);
+      float notch = (1.0 - smoothstep(0.05, 0.09, abs(tm - 0.5))) * mid * step(0.0, sin(lx * 0.07));
+      float cut = max(grooves, max(shoulderCut, notch)) * tread;
+      diffuseColor.rgb *= mix(1.0, 0.05, cut);
+      // fianco: anello in rilievo e leggero satinato
+      float side = 1.0 - smoothstep(0.88, 0.93, r / uR);
+      float ring = (1.0 - smoothstep(2.0, 6.0, abs(r - uR * 0.86))) * side;
+      diffuseColor.rgb *= 1.0 + ring * 1.4 - side * 0.25;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.95, 0.0);');
+  };
+  return m;
+}
+function matFor(g, col) {
+  const lum = Math.max(col.r, col.g, col.b);
+  if (g.a < 0.99) {
+    // coperture dei fari e dei fanali: vetro chiaro quasi invisibile, si vedono solo i riflessi (prima: guscio grigio)
+    const front = g.v[1] < 0;
+    return new THREE.MeshPhysicalMaterial({ color: front ? 0xffffff : col, transparent: true, opacity: front ? 0.06 : Math.min(0.35, g.a + 0.05),
+      roughness: 0.0, metalness: 0, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: front ? 2.4 : 1.6, specularIntensity: 1, depthWrite: false });
+  }
+  if (g.wheel >= 0) return tireMat(wheels[g.wheel] || [0, 0, -350, 0]);
+  // giro=1: diffusore del paraurti posteriore (grigio, ~17.000 triangoli di costoline fitte). Da dietro le costoline,
+  // più piccole di un pixel, facevano righine e puntini chiari che cambiavano da una vista all'altra: si rende come
+  // plastica opaca con normale unica (indietro e un po' in giù), stesso colore.
+  if (GIRO && g.v.length / 6 > 5000 && Math.abs(g.r - 0.587) < 0.01 && g.v[1] > 1900) {
+    const n = new THREE.Vector3(0, 1, 0.3).normalize();
+    for (let i = 0; i < g.v.length; i += 6) { g.v[i + 3] = n.x; g.v[i + 4] = n.y; g.v[i + 5] = n.z; }
+    return new THREE.MeshStandardMaterial({ color: col, roughness: 0.85, metalness: 0, envMapIntensity: 0.8 });
+  }
+  const shiny = g.shin;
+  return new THREE.MeshStandardMaterial({ color: col, roughness: Math.max(0.12, 0.9 - shiny * 0.75), metalness: lum > 0.5 && shiny > 0.6 ? 0.85 : 0.1, envMapIntensity: 1.0 });
+}
+function mesh(g, ix, mat) {
+  if (LAYER) {
+    if (mat.transparent) return null;                     // vetri: la luce si vede attraverso
+    if (layerLit && g.lit === layerLit) {
+      const col = layerLit === 1 ? new THREE.Color(1.0, 0.97, 0.9) : layerLit === 2 ? new THREE.Color(1.0, 0.06, 0.05) : new THREE.Color(1.0, 0.52, 0.02);
+      mat = new THREE.MeshBasicMaterial({ color: col, side: GIRO ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: GIRO, polygonOffsetFactor: GIRO ? -1 : 0, polygonOffsetUnits: GIRO ? -2 : 0 });
+    } else mat = DEPTH;
+  }
+  const geo = new THREE.BufferGeometry();
+  const ib = new THREE.InterleavedBuffer(g.v, 6);
+  geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
+  geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3));
+  geo.setIndex(new THREE.BufferAttribute(ix instanceof Uint16Array ? ix : new Uint16Array(ix), 1));
+  if (LOW && g.wheel < 0) geo.translate(0, 0, LOW);
+  allTris.push([g, ix, g.wheel >= 0 ? 0 : LOW]);
+  if (SHADOW === 'only') mat = DEPTH;
+  const m = new THREE.Mesh(geo, mat); m.renderOrder = mat.transparent ? 2 : 0; scene.add(m); return m;
+}
+// targa anteriore: quella del modello (gruppo bianco ±153 mm a y≈-2126) si sostituisce con una targa italiana 520×110
+let plateG = null;
+for (const g of groups) {
+  if (g.a < 0.99 || g.lit || g.body || g.wheel >= 0 || g.r < 0.85 || g.g < 0.85) continue;
+  let fx = 0, n = 0; for (let k = 0; k < g.v.length / 6; k++) if (g.v[k * 6 + 1] < -2100 && Math.abs(g.v[k * 6]) < 200) { n++; }
+  if (n > 50 && n < 400) plateG = g;
+}
+if (plateG) {
+  const keep = [];
+  for (let t = 0; t < plateG.ix.length / 3; t++) {
+    let front = true; for (let j = 0; j < 3; j++) if (plateG.v[plateG.ix[t * 3 + j] * 6 + 1] > -2100) front = false;
+    if (!front) for (let j = 0; j < 3; j++) keep.push(plateG.ix[t * 3 + j]);
+  }
+  // giro=1: anche la targa posteriore del modello (formato americano, quasi quadrata) diventa italiana 520×110
+  let rearPlate = null;
+  if (GIRO) {
+    const k2 = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, ym = -1e9;
+    for (let t = 0; t < keep.length / 3; t++) {
+      let rear = true; for (let j = 0; j < 3; j++) if (plateG.v[keep[t * 3 + j] * 6 + 1] < 1500) rear = false;
+      if (!rear) { for (let j = 0; j < 3; j++) k2.push(keep[t * 3 + j]); continue; }
+      for (let j = 0; j < 3; j++) { const b = keep[t * 3 + j] * 6; x0 = Math.min(x0, plateG.v[b]); x1 = Math.max(x1, plateG.v[b]); z0 = Math.min(z0, plateG.v[b + 2]); z1 = Math.max(z1, plateG.v[b + 2]); ym = Math.max(ym, plateG.v[b + 1]); }
+    }
+    if (ym > 1500) { rearPlate = { xc: (x0 + x1) / 2, zc: (z0 + z1) / 2, y: ym + 2 }; keep.length = 0; keep.push(...k2); window.__rearPlateOld = [Math.round(x1 - x0), Math.round(z1 - z0), Math.round(ym)]; }
+  }
+  plateG.ix = new Uint16Array(keep);
+  const cv = document.createElement('canvas'); cv.width = 1040; cv.height = 220; const x = cv.getContext('2d');
+  const rr = (X, Y, W, H, R) => { x.beginPath(); x.moveTo(X + R, Y); x.arcTo(X + W, Y, X + W, Y + H, R); x.arcTo(X + W, Y + H, X, Y + H, R); x.arcTo(X, Y + H, X, Y, R); x.arcTo(X, Y, X + W, Y, R); x.closePath(); };
+  x.fillStyle = '#f4f4f2'; rr(0, 0, 1040, 220, 18); x.fill();
+  x.save(); rr(0, 0, 1040, 220, 18); x.clip();
+  x.fillStyle = '#0d3a9e'; x.fillRect(0, 0, 92, 220); x.fillRect(948, 0, 92, 220);
+  x.restore();
+  // stelle europee
+  x.fillStyle = '#ffd400';
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; x.beginPath(); x.arc(46 + Math.cos(a) * 26, 62 + Math.sin(a) * 26, 4.2, 0, Math.PI * 2); x.fill(); }
+  x.fillStyle = '#fff'; x.font = 'bold 64px "DejaVu Sans", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('I', 46, 166);
+  // cerchio giallo a destra (anno)
+  x.strokeStyle = '#ffd400'; x.lineWidth = 6; x.beginPath(); x.arc(994, 62, 26, 0, Math.PI * 2); x.stroke();
+  // numero (inventato)
+  const ptxt = P.get('plate') || ''; if (ptxt) { x.fillStyle = '#111'; x.save(); x.translate(520, 116); x.scale(0.78, 1); x.font = 'bold 168px "DejaVu Sans", Arial, sans-serif'; x.fillText(ptxt, 0, 4); x.restore(); }
+  x.strokeStyle = '#222'; x.lineWidth = 4; rr(3, 3, 1034, 214, 16); x.stroke();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const W2 = 260, H2 = 55, Y = -2152, ZC = -463;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([W2, Y, ZC + H2, -W2, Y, ZC + H2, -W2, Y, ZC - H2, W2, Y, ZC - H2], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0], 3));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  if (LOW) geo.translate(0, 0, LOW);
+  scene.add(new THREE.Mesh(geo, LAYER || SHADOW === 'only' ? DEPTH : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0, side: THREE.DoubleSide })));
+  window.__plateCorners = [[W2, Y, ZC - H2], [-W2, Y, ZC - H2], [-W2, Y, ZC + H2], [W2, Y, ZC + H2]];   // alto-sx, alto-dx, basso-dx, basso-sx del testo
+  if (rearPlate) {
+    const { xc, zc, y } = rearPlate, g2 = new THREE.BufferGeometry();
+    g2.setAttribute('position', new THREE.Float32BufferAttribute([xc - W2, y, zc + H2, xc + W2, y, zc + H2, xc + W2, y, zc - H2, xc - W2, y, zc - H2], 3));
+    g2.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g2.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    g2.setIndex([0, 2, 1, 0, 3, 2]);
+    if (LOW) g2.translate(0, 0, LOW);
+    scene.add(new THREE.Mesh(g2, LAYER || SHADOW === 'only' ? DEPTH : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0, side: THREE.DoubleSide })));
+    window.__plateCornersRear = [[xc - W2, y, zc - H2], [xc + W2, y, zc - H2], [xc + W2, y, zc + H2], [xc - W2, y, zc + H2]];
+  }
+}
+// giro=1: nel modello la parte accesa del fanale posteriore destro è incompleta (manca la «C» verticale che il sinistro ha):
+// da dietro a destra il fanale restava spento. Si copia a specchio la parte sinistra (x < -100) sul lato destro.
+if (GIRO) for (const g of groups) {
+  if (g.lit !== 2 || g.hasOff) continue;
+  const nv = g.v.length / 6, add = [], idx = [];
+  const map = new Map();
+  for (let t = 0; t < g.ix.length; t += 3) {
+    const a = g.ix[t], b = g.ix[t + 1], c = g.ix[t + 2];
+    if (!(g.v[a * 6] < -100 && g.v[b * 6] < -100 && g.v[c * 6] < -100)) continue;
+    const tri = [a, c, b].map(k => {                                          // a, c, b: specchio = verso dei triangoli invertito
+      if (!map.has(k)) { map.set(k, nv + add.length / 6); add.push(-g.v[k * 6], g.v[k * 6 + 1], g.v[k * 6 + 2], -g.v[k * 6 + 3], g.v[k * 6 + 4], g.v[k * 6 + 5]); }
+      return map.get(k);
+    });
+    idx.push(...tri);
+  }
+  const v2 = new Float32Array(g.v.length + add.length); v2.set(g.v); v2.set(add, g.v.length); g.v = v2;
+  const ix2 = new Uint32Array(g.ix.length + idx.length); ix2.set(g.ix); ix2.set(idx, g.ix.length); g.ix = ix2;
+}
+for (const g of groups) {
+  if (g.lit && !g.hasOff && !(LAYER && g.lit === layerLit)) continue;      // luci spente: il pezzo originale sta sotto
+  if (NEWTYRE && g.wheel >= 0) continue;   // gomma nuova: quella del modello (senza fianco interno) non si disegna
+  if (g.body) { mesh(g, g.ix, bodyMat); continue; }
+  const col = g.lit && g.hasOff ? srgb(g.or, g.og, g.ob) : srgb(g.r, g.g, g.b);
+  if (g === roofG) {
+    mesh(g, roofIx, blackRoof ? new THREE.MeshPhysicalMaterial({ color: srgb(0.012, 0.012, 0.014), roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04, metalness: 0.2 }) : bodyMat);
+    mesh(g, restIx, matFor(g, col));
+  } else mesh(g, g.ix, matFor(g, col));
+}
+// passaruota interni (il modello non li ha: sopra le gomme si vedeva lo sfondo) e fondo scuro dietro i cerchi
+if (P.get('liner') !== '0' && wheels.length) {
+  const linerMat = LAYER || SHADOW === 'only' ? DEPTH : new THREE.MeshStandardMaterial({ color: srgb(0.018, 0.018, 0.02), roughness: 0.92, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.4 });
+  const backMat = LAYER || SHADOW === 'only' ? DEPTH : new THREE.MeshStandardMaterial({ color: srgb(0.01, 0.01, 0.012), roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.2 });
+  for (const w of wheels) {
+    const [cx, cy, cz] = w, R = w.R || Math.abs(cz), side = Math.sign(cx) || 1;
+    // fondo della carrozzeria subito davanti e subito dietro il passaruota (punto più basso nella fascia esterna)
+    const bottom = (yc) => { let zb = -1e9; for (const g of groups) { if (g.wheel >= 0 || g.a < 0.99 || g.v.length === 24) continue; for (let i = 0; i < g.v.length / 6; i++) { const x = Math.abs(g.v[i * 6]), y = g.v[i * 6 + 1]; if (x > 550 && x < 920 && Math.abs(y - yc) < 60) zb = Math.max(zb, g.v[i * 6 + 2]); } } return zb; };
+    const xin = cx - side * 220, xout = cx + side * 75;          // dall'interno della gomma quasi al filo esterno
+    // guscio: mezzo cilindro sopra la ruota, raggio R + 70, da 20° sotto l'orizzontale davanti a 20° dietro
+    const RL = R + 95, seg = 64;
+    // il guscio scende sotto l'orizzontale fino a 12 mm sopra il fondo della carrozzeria (davanti e dietro separatamente):
+    // copre la luce tra gomma e bordo inferiore del parafango senza mai uscire sotto l'auto
+    const lim = (zb) => GIRO ? 0 : Math.max(-35, Math.min(0, Math.asin(Math.max(-1, Math.min(1, (cz - (zb - 12)) / RL))) * 180 / Math.PI));
+    const aBack = lim(bottom(cy + R + 140)), aFront = lim(bottom(cy - R - 140));
+    const a0 = aBack * Math.PI / 180, a1 = Math.PI - aFront * Math.PI / 180;
+    window.__liner = (window.__liner || []).concat([[Math.round(cy), Math.round(aBack), Math.round(aFront)]]);
+    const pos = [], idx = [];
+    for (let k = 0; k <= seg; k++) {
+      const a = a0 + (a1 - a0) * k / seg, y = cy + Math.cos(a) * RL, z = cz - Math.sin(a) * RL;
+      pos.push(xin, y, z + LOW, xout, y, z + LOW);
+      if (k < seg) { const b = k * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    }
+    const g1 = new THREE.BufferGeometry(); g1.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g1.setIndex(idx); g1.computeVertexNormals();
+    scene.add(new THREE.Mesh(g1, linerMat));
+    // parete interna: disco scuro dietro la ruota (copre lo sfondo tra le razze e intorno alla gomma)
+    // semicerchio superiore (thetaStart/Length nel piano del disco): sotto il centro ruota non serve e sporgerebbe sotto l'auto
+    const disc = new THREE.CircleGeometry(RL + 10, 64, Math.PI / 2 - a1, a1 - a0); disc.rotateY(Math.PI / 2); disc.translate(xin, cy, cz);   // stesso arco del guscio
+    scene.add(new THREE.Mesh(disc, backMat));
+    // fondo intero dietro il cerchio, più piccolo della gomma (non sporge): copre lo spiraglio tra cerchio e gomma
+    const disc2 = new THREE.CircleGeometry(R - 25, 48); disc2.rotateY(Math.PI / 2); disc2.translate(cx - side * (NEWTYRE ? 90 : 120), cy, cz);
+    scene.add(new THREE.Mesh(disc2, backMat));
+    // canna scura dentro il cerchio (dal piano del cerchio all'interno della gomma), chiusa in fondo: guardando di sbieco
+    // attraverso il cerchio non si vede più lo sfondo (la gomma del modello non ha il fianco interno)
+    let rd = null; for (const d of disks) if (Math.sign(d[0]) === side && (!rd || Math.abs(d[1] - cy) < Math.abs(rd[1] - cy))) rd = d;
+    if (rd) {
+      const rr = R * 0.855, x0 = cx + side * (R * 0.34), x1 = NEWTYRE ? cx - side * 95 : GIRO && w.inner !== undefined ? w.inner + side * 5 : cx - side * 210, len = Math.abs(x1 - x0);   // r ≈ 300: dentro la gomma (245..351), dal filo esterno; con giro=1 finisce alla faccia interna della gomma (da dietro sporgeva)
+      const tube = new THREE.CylinderGeometry(rr, rr, len, 56, 1, true); tube.rotateZ(Math.PI / 2); tube.translate((x0 + x1) / 2, rd[1], rd[2] + LOW * 0);
+      scene.add(new THREE.Mesh(tube, backMat));
+      const cap = new THREE.CircleGeometry(rr, 56); cap.rotateY(Math.PI / 2); cap.translate(x1, rd[1], rd[2]);
+      scene.add(new THREE.Mesh(cap, backMat));
+    }
+  }
+}
+// fianco interno delle gomme: nel modello manca, e le gomme del lato lontano viste sotto l'auto mostravano l'interno vuoto
+if (!NEWTYRE && P.get('sidewall') !== '0') for (const w of wheels) {
+  if (!w.R) continue;
+  const ring = new THREE.RingGeometry(w.R * 0.62, w.R - 1, 72); ring.rotateY(Math.PI / 2); ring.translate(w.inner - Math.sign(w[0]) * 1, w[1], w[2]);
+  // battistrada pieno tra il fianco interno e la gomma del modello: senza, si vedevano due gomme staccate (giro=1 dal
+  // 15/11; home ed Energia dal 17/11, segnalazione dell'utente «la doppia gomma»)
+  {
+    const len = Math.abs(w[0] - w.inner), tread = new THREE.CylinderGeometry(w.R - 3, w.R - 3, len, 72, 1, true);
+    tread.rotateZ(Math.PI / 2); tread.translate((w[0] + w.inner) / 2, w[1], w[2]);
+    scene.add(new THREE.Mesh(tread, LAYER || SHADOW === 'only' ? DEPTH : new THREE.MeshStandardMaterial({ color: srgb(0.04, 0.04, 0.045), roughness: 0.75, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.7 })));
+  }
+  scene.add(new THREE.Mesh(ring, LAYER || SHADOW === 'only' ? DEPTH : new THREE.MeshStandardMaterial({ color: GIRO ? srgb(0.05, 0.05, 0.055) : srgb(0.13, 0.13, 0.14), roughness: 0.7, metalness: 0, side: THREE.DoubleSide, envMapIntensity: GIRO ? 0.7 : 1.2 })));
+}
+// disegno della gomma (18/11/2026, richiesta dell'utente): righe del battistrada e scritte sul fianco esterno, su una
+// texture avvolta intorno alla gomma (u = giro, v = punti della sezione: 0–8 fianco esterno, 9–19 spalla esterna,
+// 19–29 battistrada, 29–39 spalla interna, 40–47 fianco interno). Scritte generiche, senza marche.
+const tyreTex = {};
+function tyreMaterial(n, side) {
+  if (!tyreTex[side]) {
+    const W = 8192, H = 1024, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
+    const [cc, C] = mk(), [cb, B] = mk(), [cr, Rg] = mk();   // colore, rilievo, ruvidità
+    const y = v => (1 - v) * H, vi = i => y(i / (n - 1));
+    const band = (ctx, i0, i1, col) => { ctx.fillStyle = col; ctx.fillRect(0, vi(i1), W, vi(i0) - vi(i1)); };
+    // fondo: fianco satinato un po' più chiaro e liscio, battistrada più scuro e ruvido
+    band(C, 0, 47, '#2a2a2e'); band(B, 0, 47, '#808080'); band(Rg, 0, 47, '#a0a0a0');
+    band(C, 0, 9, '#303035'); band(Rg, 0, 9, '#8a8a8a');
+    band(C, 13, 35, '#232326'); band(Rg, 13, 35, '#e0e0e0');
+    // sfumatura di usura sul battistrada (più chiaro al centro delle costole)
+    const t0 = 19, t1 = 29, tv = f => vi(t0 + (t1 - t0) * f);
+    const ribs = [[0, 0.19], [0.19, 0.39], [0.39, 0.61], [0.61, 0.81], [0.81, 1]];
+    for (const [f0, f1] of ribs) { const g = C.createLinearGradient(0, tv(f0), 0, tv(f1)); g.addColorStop(0, '#1d1d20'); g.addColorStop(0.5, '#2c2c30'); g.addColorStop(1, '#1d1d20'); C.fillStyle = g; C.fillRect(0, tv(f1), W, tv(f0) - tv(f1)); }
+    // scanalature profonde
+    for (const f of [0.19, 0.39, 0.61, 0.81]) { C.fillStyle = '#070708'; C.fillRect(0, tv(f) - 11, W, 22); B.fillStyle = '#000'; B.fillRect(0, tv(f) - 11, W, 22); C.fillStyle = '#38383d'; C.fillRect(0, tv(f) - 13, W, 2); C.fillRect(0, tv(f) + 11, W, 2); }
+    // lamelle inclinate sfalsate
+    for (let u = 0; u < W; u += 58) for (const [f0, f1, dx] of [[0.22, 0.36, 26], [0.42, 0.58, -26], [0.64, 0.78, 26]]) {
+      for (const [ctx, col, lw] of [[C, '#0e0e10', 5], [B, '#202020', 5]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(u, tv(f0)); ctx.lineTo(u + dx, tv(f1)); ctx.stroke(); } }
+    // tasselli di spalla: scanalature trasversali che scendono sulla spalla
+    for (let u = 0; u < W; u += 52) for (const [i0, i1] of [[13, 19], [29, 35]]) {
+      const yy0 = vi(i1), hh = vi(i0) - vi(i1), off = i0 === 13 ? 0 : 26;
+      C.fillStyle = '#0d0d0f'; C.fillRect(u + off, yy0, 12, hh); B.fillStyle = '#101010'; B.fillRect(u + off, yy0, 12, hh); }
+    // fianco: microrighe radiali vicino al cerchio, filetti in rilievo, fascia zigrinata vicino alla spalla
+    for (let u = 0; u < W; u += 5) { C.fillStyle = '#2d2d31'; C.fillRect(u, vi(2.2), 2, vi(0.4) - vi(2.2)); B.fillStyle = '#747474'; B.fillRect(u, vi(2.2), 2, vi(0.4) - vi(2.2)); }   // microrighe fini
+    for (const i of [0.35, 2.35, 7.7]) { C.fillStyle = '#3c3c41'; C.fillRect(0, vi(i) - 3, W, 6); B.fillStyle = '#d0d0d0'; B.fillRect(0, vi(i) - 3, W, 6); }
+    for (let u = 0; u < W; u += 8) for (let k = 0; k < 2; k++) { const yy = vi(8.3 + k * 0.4); C.fillStyle = (u / 8 + k) % 2 ? '#2b2b2f' : '#303034'; C.fillRect(u, yy - 4, 8, 8); B.fillStyle = (u / 8 + k) % 2 ? '#787878' : '#8c8c8c'; B.fillRect(u, yy - 4, 8, 8); }   // zigrinatura fine e leggera
+    // scritte tecniche in rilievo (colore appena più chiaro, rilievo pieno), due gruppi per giro
+    const txt = (w, u, v, px, col) => { for (const [ctx, cl] of [[C, col], [B, '#ffffff'], [Rg, '#707070']]) { ctx.save(); ctx.translate(u, vi(v)); ctx.scale(1, 0.30); ctx.fillStyle = cl; ctx.textBaseline = 'middle'; ctx.font = px; ctx.fillText(w, 0, 0); ctx.restore(); } };
+    const big = 'bold 230px DejaVu Sans, Arial, sans-serif', mid = 'bold 96px DejaVu Sans, Arial, sans-serif', sm = '72px DejaVu Sans, Arial, sans-serif';
+    for (const o of [0, W / 2]) {
+      txt(P.get('tyre') || '235/45 R18 98W', o + 120, 5.0, big, '#46464b');   // tyre=: misura scritta (17": 215/50 R17 95V, 22/11/2026)
+      txt('EXTRA LOAD', o + 1900, 6.1, mid, '#3f3f44'); txt('RADIAL  TUBELESS', o + 1900, 3.8, mid, '#3f3f44');
+      txt('EV', o + 2800, 5.0, big, '#46464b');
+      txt('OUTSIDE', o + 3260, 6.1, mid, '#3f3f44'); txt('DOT  XXXX XX XX 2523', o + 3260, 3.8, sm, '#3c3c41');
+    }
+    const tex = (c, srgbSpace) => { const t = new THREE.CanvasTexture(c); if (srgbSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping;
+      if (side < 0) { t.repeat.set(1, -1); t.offset.set(0, 1); } else { t.repeat.set(-1, 1); t.offset.set(1, 0); } return t; };   // sezione rovesciata a sinistra; scritte non a specchio
+    tyreTex[side] = new THREE.MeshStandardMaterial({ map: tex(cc, true), bumpMap: tex(cb, false), bumpScale: 3, roughnessMap: tex(cr, false), roughness: 1, metalness: 0, envMapIntensity: 1.1, side: THREE.DoubleSide });
+  }
+  return tyreTex[side];
+}
+// gomma completa (18/11/2026): sezione chiusa con fianco esterno, spalle arrotondate, battistrada leggermente bombato,
+// fianco interno e tallone; stesse misure della gomma del modello (raggio, larghezza, centro). Il cerchio resta il disco con
+// l'immagine, davanti al tallone esterno.
+if (NEWTYRE) for (const w of wheels) {
+  if (!w.R) continue;
+  const side = Math.sign(w[0]) || 1, R = w.R, hw = Math.abs(w[0] - w.inner), rb = 238 * RIMS;   // mezza larghezza ≈ 123, tallone
+  const pts = [];   // (raggio, posizione lungo l'asse dal centro verso l'esterno)
+  const arc = (cr, ca, rad, t0, t1, n) => { for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; pts.push([cr + rad * Math.sin(t), ca + rad * Math.cos(t)]); } };
+  const sh = 34;                                  // raggio della spalla
+  pts.push([rb, hw - 16]);                        // tallone esterno (dietro il cerchio)
+  for (let i = 1; i <= 8; i++) { const t = i / 8; pts.push([rb + (R - sh - rb) * t, hw - 16 + 16 * Math.sin(t * Math.PI / 2)]); }   // fianco esterno che si allarga
+  arc(R - sh, hw - sh, sh, 0, Math.PI / 2, 10);   // spalla esterna: da (R−sh, hw) a (R, hw−sh)
+  for (let i = 1; i < 10; i++) { const a = (hw - sh) * (1 - 2 * i / 10); pts.push([R + 2 * (1 - Math.pow(a / (hw - sh), 2)), a]); }   // battistrada bombato di 2 mm
+  arc(R - sh, -(hw - sh), sh, Math.PI / 2, Math.PI, 10);   // spalla interna: da (R, −(hw−sh)) a (R−sh, −hw)
+  for (let i = 7; i >= 0; i--) { const t = i / 8; pts.push([rb + (R - sh - rb) * t, -(hw - 16 + 16 * Math.sin(t * Math.PI / 2))]); }   // fianco interno
+  const prof = pts.map(([r, a]) => new THREE.Vector2(r, side * a));
+  const geo = new THREE.LatheGeometry(side > 0 ? prof : prof.slice().reverse(), 128);
+  geo.rotateZ(-Math.PI / 2); geo.translate(w[0], w[1], w[2]);
+  const tyreMat = LAYER || SHADOW === 'only' ? DEPTH : tyreMaterial(pts.length, side);
+  scene.add(new THREE.Mesh(geo, tyreMat));
+  // tallone interno chiuso (dentro la gomma, si vede solo tra le razze)
+  const cap = new THREE.CircleGeometry(rb + 2, 64); cap.rotateY(Math.PI / 2); cap.translate(w[0] - side * (hw - 16), w[1], w[2]);
+  scene.add(new THREE.Mesh(cap, LAYER || SHADOW === 'only' ? DEPTH : new THREE.MeshStandardMaterial({ color: srgb(0.01, 0.01, 0.012), roughness: 1, metalness: 0, envMapIntensity: 0, side: THREE.DoubleSide })));
+}
+// xrims=<file>: cerchi XPOWER in 3D presi dal modello XPOWER (cerchi3d/xrims_estrai.py), stessa misura del cerchio di
+// serie (sede = tallone della gomma nuova), con le pinze arancioni; al posto dei dischi con l'immagine. Prova del 21/11/2026, di serie spento.
+const XRIMS = P.get('xrims');
+if (XRIMS) {
+  const xb = await (await fetch(XRIMS)).arrayBuffer(); const xv = new DataView(xb); let q = 4;
+  const n = xv.getInt32(q, true); q += 4;
+  for (let i = 0; i < n; i++) {
+    const k = xv.getInt32(q, true); q += 4;
+    const c = []; for (let j = 0; j < 5; j++) { c.push(xv.getFloat32(q, true)); q += 4; }
+    const nv = xv.getInt32(q, true), ni = xv.getInt32(q + 4, true); q += 8;
+    const v = new Float32Array(xb.slice(q, q + nv * 24)); q += nv * 24;
+    const ix = new Uint16Array(xb.slice(q, q + ni * 2)); q += ni * 2 + (ni % 2 ? 2 : 0);
+    const w = wheels[k]; if (w && w.dz) for (let t = 0; t < nv; t++) v[t * 6 + 2] += w.dz;   // ruote posteriori a terra come la gomma
+    const lum = c[0], orange = c[0] > 0.8 && c[2] < 0.2;   // pinze dei freni arancioni
+    // faccia argento: nel modello sta 5 mm dietro la superficie nera delle razze e non si vedeva; si porta 8 mm in fuori
+    if (lum > 0.9 && !orange && w) for (let t = 0; t < nv; t++) v[t * 6] += Math.sign(w[0]) * 8;
+    const mat = orange ? new THREE.MeshPhysicalMaterial({ color: srgb(0.95, 0.42, 0.06), metalness: 0.1, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.0, side: THREE.DoubleSide })   // pinze XPOWER
+      : lum > 0.9 ? new THREE.MeshPhysicalMaterial({ color: srgb(0.80, 0.81, 0.82), metalness: 0.45, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.5, side: THREE.DoubleSide })   // faccia argento diamantata
+      : lum > 0.6 ? new THREE.MeshStandardMaterial({ color: srgb(0.85, 0.85, 0.86), metalness: 1, roughness: 0.15, envMapIntensity: 1.6, side: THREE.DoubleSide })   // logo cromato
+      : lum > 0.2 ? new THREE.MeshStandardMaterial({ color: srgb(0.32, 0.32, 0.33), metalness: 0.5, roughness: 0.6, envMapIntensity: 0.6, side: THREE.DoubleSide })   // disco del freno
+      : new THREE.MeshPhysicalMaterial({ color: srgb(0.02, 0.02, 0.022), metalness: 0.3, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.0, side: THREE.DoubleSide });   // corpo nero lucido
+    mesh({ v, ix, wheel: k, a: 1, lit: 0, r: c[0], g: c[1], b: c[2] }, ix, mat);
+  }
+}
+// cerchi: dischi con l'immagine
+if (rimImg && disks.length && !XRIMS) {
+  const tex = new THREE.Texture(rimImg); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.needsUpdate = true;
+  const rimMat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, metalness: 0.15, roughness: 0.45, envMapIntensity: 1.6, side: THREE.DoubleSide });
+  const C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const [cx, cy, cz, R0, sd] of disks) {
+    const R = R0 * RIMS;   // cerchio più grande, stesso disegno (spalla più bassa, richiesta dell'utente 18/11/2026)
+    const pos = [], uv = [];
+    for (const c of C) { pos.push(cx, cy - sd * c[0] * R, cz + c[1] * R); uv.push((c[0] + 1) / 2, (c[1] + 1) / 2); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeVertexNormals();
+    scene.add(new THREE.Mesh(geo, LAYER || SHADOW === 'only' ? DEPTH : rimMat));
+  }
+}
+// luce principale (come la vista 3D: dall'alto, un po' di lato) + ombra a terra morbida
+const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(-1500, 2100, -6000); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(4000, -3000, -2500); scene.add(fill);
+if (SHADOW && !LAYER) {
+  let z0 = -1e9; for (const [g] of allTris) if (g.wheel >= 0) for (let k = 0; k < g.v.length / 6; k++) z0 = Math.max(z0, g.v[k * 6 + 2]);
+  if (z0 < -1e8) z0 = 0; window.__z0 = z0;
+  const X0 = 1500, Y0 = 3000, S = 5;   // ±1,5 m × ±3 m, 5 mm per pixel
+  const cw = 2 * X0 / S, ch = 2 * Y0 / S;
+  const mk = () => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, cw, ch); x.globalCompositeOperation = 'lighten'; return [c, x]; };
+  const [cA, xA] = mk(), [cC, xC] = mk();
+  const px = (X, Y) => [(X + X0) / S, (Y0 - Y) / S];
+  for (const [g, ix, dz] of allTris) {
+    if (g.a < 0.99) continue;
+    for (let t = 0; t < ix.length / 3; t++) {
+      let hmin = 1e9; const p = [];
+      for (let j = 0; j < 3; j++) { const k = ix[t * 3 + j]; const X = g.v[k * 6], Y = g.v[k * 6 + 1], Z = g.v[k * 6 + 2] + dz; hmin = Math.min(hmin, z0 - Z); p.push(px(X, Y)); }
+      const d = Math.pow(Math.max(0, Math.min(1, 1 - hmin / 450)), 2.0);
+      if (d <= 0.01) continue;
+      const v = Math.round(d * 255);
+      for (const [x, c, only] of [[xA, d, false], [xC, d, true]]) {
+        if (only && hmin > 60) continue;
+        x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.moveTo(p[0][0], p[0][1]); x.lineTo(p[1][0], p[1][1]); x.lineTo(p[2][0], p[2][1]); x.closePath(); x.fill();
+      }
+    }
+  }
+  const out = document.createElement('canvas'); out.width = cw; out.height = ch; const o2 = out.getContext('2d');
+  const blur = (src, r) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d'); x.filter = `blur(${r}px)`; x.drawImage(src, 0, 0); return x.getImageData(0, 0, cw, ch).data; };
+  const amb = blur(cA, +P.get('sb') || 44), con = blur(cC, 9);
+  const img = o2.createImageData(cw, ch);
+  const kA = +P.get('sa') || 0.5, kC = 0.55;
+  for (let i = 0; i < cw * ch; i++) { const a = Math.max(amb[i * 4] / 255 * kA, con[i * 4] / 255 * kC); img.data[i * 4 + 3] = Math.round(Math.min(1, a) * 255); }
+  o2.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(out);
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(2 * X0, 2 * Y0), new THREE.MeshBasicMaterial({ map: t, color: 0x000000, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  pl.position.set(0, 0, z0 - 1); pl.renderOrder = -1; scene.add(pl);
+}
+// camera come Car3DView.camera()
+const aspect = W / H, tf = Math.tan(fov / 2 * Math.PI / 180);
+let dist = Math.max(2350 / (tf * aspect), 1500 / tf); if (fixed) dist /= zoom;
+const cam = new THREE.PerspectiveCamera(fov, aspect, 300, 60000);
+const pr = pitch * Math.PI / 180, yr = yaw * Math.PI / 180, cp = Math.cos(pr);
+cam.position.set(dist * Math.sin(yr) * cp, -dist * Math.cos(yr) * cp, -dist * Math.sin(pr));
+cam.up.set(0, 0, -1); cam.lookAt(0, 0, tz);
+if (LAYER) { renderer.toneMapping = THREE.NoToneMapping; scene.environment = null; }
+renderer.render(scene, cam);
+if (GIRO) window.__wheelPx = wheels.map(w => { const side = Math.sign(w[0]) || 1, v = new THREE.Vector3(w[0] + side * 60, w[1], w[2] + LOW * 0).project(cam); return [Math.round((v.x + 1) / 2 * W), Math.round((1 - v.y) / 2 * H), Math.round(w[0]), Math.round(w[1])]; });
+if (window.__plateCornersRear) window.__plateR = window.__plateCornersRear.map(([X, Y2, Z]) => { const v = new THREE.Vector3(X, Y2, Z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; });
+if (window.__plateCorners) window.__plate = window.__plateCorners.map(([X, Y2, Z]) => { const v = new THREE.Vector3(X, Y2, Z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; });
+window.__done = true;
+</script></body></html>

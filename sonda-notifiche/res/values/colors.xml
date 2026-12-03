@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- blu notte, come l'icona del launcher -->
+    <color name="icon_bg">#0E1A2E</color>
+</resources>
