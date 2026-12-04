@@ -60,6 +60,56 @@ Con **MG4Link** (Android Auto senza fili) la mappa extra di Android Auto (Google
 il widget Navigazione** della home, accanto a batteria, musica e auto, senza passare alla schermata intera di Android
 Auto. Frecce, numero dell'uscita nelle rotonde e cartelli di autostrada arrivano anche sul quadro strumenti.
 
+### Navigazione sul quadro strumenti
+
+![Frecce di navigazione sul quadro strumenti](docs/img/cluster-nav.webp)
+
+*Disegno calcolato dal codice del launcher (il quadro è un secondo schermo 800 × 480 che l'emulatore non ha): non è una foto.*
+
+Le indicazioni di **MG4Link** (Android Auto) arrivano sul quadro strumenti del guidatore: frecce come Google Maps,
+distanza, via, numero dell'uscita nelle rotonde, disegno delle corsie per uscite e bivi e il cartello di autostrada o
+strada principale (verde o blu, col numero della strada). Si vedono anche ora di arrivo, km rimasti e batteria
+all'arrivo. Col joystick si cambia pagina del quadro e la scheda **Navigazione** può mostrare le frecce o la mappa.
+Tutto si accende e si spegne in *Impostazioni › Home › Quadro strumenti*.
+
+### Ricarica sul quadro strumenti
+
+![Popup di ricarica sul quadro strumenti](docs/img/cluster-charge-it.webp)
+
+*Disegno calcolato dal codice del launcher, non una foto.*
+
+Quando parte una ricarica, sul quadro si apre un popup con l'anello della batteria e il segno del limite, **AC** o
+**DC**, la potenza in kW, i kWh aggiunti e il tempo al limite. In ricarica rapida DC una seconda pagina, raggiunta con
+su/giù del joystick, disegna la **curva di ricarica** (kW per percentuale di batteria) con potenza di picco e media.
+Si chiude da solo a fine ricarica.
+
+### Riepilogo del viaggio
+
+![Popup di fine viaggio](docs/img/trip-popup-it.webp)
+
+*Disegno dal progetto grafico con numeri di esempio, non una foto.*
+
+Quando parcheggi (in P, dopo almeno 1 km) un popup riassume il viaggio: distanza, consumo, costo, energia, energia
+recuperata, velocità media e batteria. Il clima da remoto resta separato dai consumi di guida. Tutti i viaggi sono
+salvati in `Documenti/RivelaMG4` e elencati per mese in *Energia › Consumi › Viaggi*. Il popup è spento di serie e si
+accende in *Viaggi*.
+
+![Storico dei viaggi](docs/img/trips.webp)
+
+Lo storico dei viaggi come appare sull'emulatore con un viaggio della demo.
+
+### Colori e cerchi
+
+![Tutte le combinazioni di colori e cerchi](docs/img/car-colors-wheels.webp)
+
+*Schermate dall'emulatore, ritagliate sull'auto.*
+
+L'auto in 3D nella home, nelle pagine *Veicolo* e in *Energia* è uguale alla tua MG4: **8 colori della carrozzeria**
+(Dover White, Black Pearl, Camden Grey, Medal Silver, Hunter Green, Brighton Blue, Dynamic Red, Volcano Orange) e
+**3 serie di cerchi** (Luxury/Trophy 18", X-Power, Luxury MY22 17"), più l'interruttore del tetto nero. L'Hunter Green
+esiste solo con i cerchi X-Power e la X-Power ha sempre il tetto nero, quindi il launcher non lascia scegliere altre
+combinazioni. Si scelgono in *Impostazioni › Auto*.
+
 ### I messaggi del telefono nella home
 
 > 📷 **Foto in arrivo:** i messaggi di WhatsApp, Telegram e SMS nella home.

@@ -59,6 +59,56 @@ With **MG4Link** (wireless Android Auto), the extra map of Android Auto (Google 
 Navigation widget** of the home screen, next to battery, music and car: no need to switch to the full Android Auto
 screen. Turn-by-turn arrows, the exit number at roundabouts and motorway signs also go to the instrument cluster.
 
+### Navigation on the instrument cluster
+
+![Navigation arrows on the instrument cluster](docs/img/cluster-nav.webp)
+
+*Drawn from the launcher's code (the cluster is a second 800 × 480 screen that the emulator does not have): not a photo.*
+
+The turn-by-turn instructions of **MG4Link** (Android Auto) are sent to the driver's instrument cluster: Google Maps-style
+arrows, distance, street name, the exit number in roundabouts, lane drawing for exits and junctions, and the motorway or
+main-road sign (green or blue, with the road number). Arrival time, remaining km and battery at arrival are shown too.
+With the joystick you can change the cluster page, and the **Navigation** tab can show arrows or the map. Everything
+can be switched on or off in *Settings › Home › Instrument cluster*.
+
+### Charging on the instrument cluster
+
+![Charging pop-up on the instrument cluster](docs/img/cluster-charge-en.webp)
+
+*Drawn from the launcher's code, not a photo.*
+
+When a charge starts, a pop-up opens on the cluster with the battery ring and the charge limit mark, **AC** or **DC**,
+the power in kW, the energy added in kWh and the time to the limit. During a DC fast charge a second page, reached
+with the joystick up/down, draws the **charging curve** (kW by battery percentage) with peak and average power.
+It closes by itself when the charge ends.
+
+### Trip summary
+
+![Trip summary pop-up](docs/img/trip-popup-en.webp)
+
+*Drawn from the design with example numbers, not a photo.*
+
+When you park (in P, after at least 1 km) a pop-up summarises the trip: distance, consumption, cost, energy, regenerated
+energy, average speed and battery. Remote climate is kept apart from driving consumption. All trips are saved in
+`Documents/RivelaMG4` and listed by month in *Energy › Consumption › Trips*. The pop-up is off by default and is switched
+on in *Trips*.
+
+![Trip history](docs/img/trips.webp)
+
+The trip history, as it appears on the emulator with a demo trip.
+
+### Colours and wheels
+
+![All colour and wheel combinations](docs/img/car-colors-wheels.webp)
+
+*Screenshots from the emulator, cropped on the car.*
+
+The 3D car on the home screen, in the *Vehicle* pages and in *Energy* matches your MG4: **8 body colours** (Dover White,
+Black Pearl, Camden Grey, Medal Silver, Hunter Green, Brighton Blue, Dynamic Red, Volcano Orange) and **3 sets of
+wheels** (Luxury/Trophy 18", X-Power, Luxury MY22 17"), plus the black roof switch. Hunter Green exists only with the
+X-Power wheels, and the X-Power always has a black roof, so the launcher does not let you pick other combinations.
+Choose them in *Settings › Car*.
+
 ### Phone messages on the home screen
 
 > 📷 **Photo coming soon:** WhatsApp, Telegram and SMS messages on the home screen.
