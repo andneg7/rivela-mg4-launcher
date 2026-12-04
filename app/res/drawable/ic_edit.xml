@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- matita (24/11/2026, chat N): apre l'editor di uno sfondo personale; disegno nostro -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4,20 L4.6,16.2 L14.8,6 L18,9.2 L7.8,19.4 Z M16.2,4.6 L17.8,3 Q18.6,2.2 19.4,3 L21,4.6 Q21.8,5.4 21,6.2 L19.4,7.8 Z"/>
+</vector>

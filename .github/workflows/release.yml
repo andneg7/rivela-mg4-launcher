@@ -1,0 +1,97 @@
+# Compila l'APK pubblico, lo controlla e lo mette in una Release in BOZZA (mai pubblicata da sola).
+# Parte quando su main cambia version.properties, oppure a mano (Actions › Release in bozza › Run workflow).
+# Builds the public APK, checks it and attaches it to a DRAFT release (never published automatically).
+name: Release in bozza
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [version.properties]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Strumenti e librerie della voce (solo arm64-v8a)
+        run: |
+          MAVEN=https://maven-central.storage-download.googleapis.com/maven2 bash tools/scarica-strumenti.sh
+          bash tools/scarica-vosk.sh
+
+      - name: Chiave di piattaforma AOSP (pubblica, scaricata da android.googlesource.com)
+        run: |
+          K="$RUNNER_TEMP/chiave"; mkdir -p "$K"
+          for f in platform.pk8 platform.x509.pem; do
+            curl -sSfL "https://android.googlesource.com/platform/build/+/refs/heads/main/target/product/security/$f?format=TEXT" | base64 -d > "$K/$f"
+          done
+          fp=$(openssl x509 -in "$K/platform.x509.pem" -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')
+          test "$fp" = "C8A2E9BCCF597C2FB6DC66BEE293FC13F2FC47EC77BC6B2B0D52C11F51192AB8" || { echo "certificato inatteso"; exit 1; }
+          openssl pkcs8 -inform DER -nocrypt -in "$K/platform.pk8" -out "$K/platform.key.pem"
+          openssl pkcs12 -export -in "$K/platform.x509.pem" -inkey "$K/platform.key.pem" -name platform \
+            -out "$K/platform.p12" -passout pass:android
+          rm -f "$K/platform.key.pem" "$K/platform.pk8"
+
+      - name: Compila
+        run: KEYSTORE="$RUNNER_TEMP/chiave/platform.p12" KEY_PASS=android KEY_ALIAS=platform bash build.sh
+
+      - name: Controlli sull'APK
+        id: check
+        run: |
+          source version.properties
+          APK="build/RivelaMG4Launcher-$VERSION_NAME.apk"
+          tools/aapt2 dump badging "$APK" | head -1 | tee badging.txt
+          grep -q "name='com.mg4.launcher' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" badging.txt
+          keytool -printcert -jarfile "$APK" | grep -q "C8:A2:E9:BC:CF:59:7C:2F:B6:DC:66:BE:E2:93:FC:13:F2:FC:47:EC:77:BC:6B:2B:0D:52:C1:1F:51:19:2A:B8"
+          abis=$(unzip -Z1 "$APK" | grep '^lib/' | cut -d/ -f2 | sort -u | tr '\n' ' ')
+          echo "librerie: $abis"; test "$abis" = "arm64-v8a "
+          X=$(mktemp -d); unzip -q "$APK" -d "$X"
+          if grep -rEaq '(github_pat_|ghp_|gho_|ghs_)[A-Za-z0-9_]{20,}' "$X"; then echo "TOKEN NELL'APK"; exit 1; fi
+          if find "$X" -name '*.p12' -o -name '*.pk8' -o -name '*.jks' | grep -q .; then echo "CHIAVE NELL'APK"; exit 1; fi
+          echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+
+      - name: Release in bozza
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+          APK: ${{ steps.check.outputs.apk }}
+        run: |
+          TAG="v$VERSION"
+          # novità di questa versione: italiano da app/assets/novita.txt, inglese da tools/novita-en.txt
+          section() { awk -v v="# $VERSION" '$0==v{on=1;next} /^# [0-9]/{on=0} on && /^- /' "$1"; }
+          section app/assets/novita.txt > it.md
+          section tools/novita-en.txt > en.md
+          test -s it.md || { echo "manca la sezione # $VERSION in app/assets/novita.txt"; exit 1; }
+          test -s en.md || { echo "manca la sezione # $VERSION in tools/novita-en.txt"; exit 1; }
+          B="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main"
+          {
+            echo "### 🇮🇹 Italiano"; cat it.md
+            echo; echo "Istruzioni di installazione: [INSTALL.it.md]($B/INSTALL.it.md)"
+            echo; echo "### 🇬🇧 English"; cat en.md
+            echo; echo "Installation instructions: [INSTALL.md]($B/INSTALL.md)"
+          } > note.md
+          state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$state" = "false" ]; then
+            echo "La Release $TAG è già pubblicata: non la tocco."; exit 1
+          elif [ "$state" = "true" ]; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --notes-file note.md --target "$GITHUB_SHA"
+          else
+            gh release create "$TAG" "$APK" --draft --target "$GITHUB_SHA" \
+              --title "Rivela MG4 Launcher $VERSION" --notes-file note.md
+          fi
+          echo "Bozza pronta: $TAG (da pubblicare a mano)"

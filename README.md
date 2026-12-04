@@ -1,0 +1,264 @@
+🇬🇧 English | [🇮🇹 Italiano](README.it.md)
+
+<p align="center"><img src="docs/img/logo-en.svg" alt="Rivela MG4 Launcher" width="680"></p>
+
+# Rivela MG4 Launcher
+
+<p align="center">
+<a href="https://github.com/andneg7/rivela-mg4-launcher/releases/latest"><img alt="version" src="https://img.shields.io/github/v/release/andneg7/rivela-mg4-launcher?logo=github&label=version&color=1e6eeb"></a>
+<a href="https://github.com/andneg7/rivela-mg4-launcher/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/andneg7/rivela-mg4-launcher?logo=github&style=flat"></a>
+<img alt="Android" src="https://img.shields.io/badge/Android-9-3ddc84?logo=android&logoColor=white">
+<img alt="MG4" src="https://img.shields.io/badge/MG4-Electric-e4002b">
+<img alt="Freeware" src="https://img.shields.io/badge/Freeware-free-2ea44f">
+<a href="https://github.com/andneg7/rivela-mg4-launcher/issues"><img alt="Issues" src="https://img.shields.io/github/issues/andneg7/rivela-mg4-launcher?logo=github&label=issues"></a>
+<a href="https://github.com/andneg7/rivela-mg4-launcher/releases"><img alt="Download" src="https://img.shields.io/github/downloads/andneg7/rivela-mg4-launcher/total?logo=github&label=download"></a>
+</p>
+
+<p align="center"><a href="https://ko-fi.com/rivela360"><img alt="Buy me a coffee on Ko-fi" src="https://img.shields.io/badge/☕%20Buy%20me%20a%20coffee-Ko--fi-ff5e5b?logo=kofi&logoColor=white&style=for-the-badge"></a> <a href="https://www.paypal.me/anegri18"><img alt="Donate with PayPal" src="https://img.shields.io/badge/Donate-PayPal-0070ba?logo=paypal&logoColor=white&style=for-the-badge"></a><br><sub>Rivela MG4 Launcher is free and made by one person in his spare time. If you enjoy it, buy me a coffee ☕</sub></p>
+
+An alternative home screen for the **MG4** infotainment unit **SWI68** (SAIC software 1.0+, Android 9, 1920 × 720 screen).
+It replaces the stock launcher with large, readable tiles and brings vehicle, energy, media and phone pages
+into one place, designed to be used while driving.
+
+Written in plain Java with the Android 9 (API 28) SDK only: no Gradle, no AndroidX, no third-party UI libraries.
+
+> Screenshots were taken on an Android emulator (1920 × 720, 160 dpi) running the launcher's built-in **demo mode**:
+> the car data, radio stations, songs and charging history you see are simulated. Some demo content stays in Italian.
+> On the emulator the Android Auto map, online radio, OBD data and the audio settings are not available. Video thumbnails in the YouTube picture are blurred; the number plate and the weather city have been removed from the pictures.
+
+---
+
+## Highlights
+
+### A home screen made of widgets
+
+![Moving and resizing widgets](docs/img/home-widgets.gif)
+
+The home screen is not a fixed page: it is a grid of **widgets** (8 columns × 2 rows) that you arrange the way you like.
+Long press to enter edit mode, **drag** a widget to any free cell, **pull its edges** to make it wider, narrower,
+full or half height, tap it to **remove** it, and add it back from edit mode; *Reset* restores the default layout. Widgets stay exactly where you put them,
+empty cells included.
+
+Available widgets: **Battery**, **Weather**, **Music**, **Navigation** (arrows or the Android Auto map),
+**Car** (3D, up to 4 columns) and **Tyres**. A few of the layouts you can build:
+
+| | |
+|---|---|
+| ![Navigation 4 columns](docs/img/layout-1.webp) | ![Wide car](docs/img/layout-2.webp) |
+| ![Half-height music](docs/img/layout-3.webp) | ![Car and navigation side by side](docs/img/layout-4.webp) |
+
+| | |
+|---|---|
+| ![Edit mode: tap a widget](docs/img/edit-mode.webp) | ![Edit mode: pull an edge](docs/img/edit-resize.webp) |
+
+### Android Auto map on the home screen
+
+> 📷 **Photo coming soon:** the Android Auto map inside the Navigation widget (it cannot be shown on the emulator).
+
+With **MG4Link** (wireless Android Auto), the extra map of Android Auto (Google Maps, Waze) is shown live **inside the
+Navigation widget** of the home screen, next to battery, music and car: no need to switch to the full Android Auto
+screen. Turn-by-turn arrows, the exit number at roundabouts and motorway signs also go to the instrument cluster.
+
+### Phone messages on the home screen
+
+> 📷 **Photo coming soon:** WhatsApp, Telegram and SMS messages on the home screen.
+
+The head unit cannot read the phone's messages by itself, so the launcher comes with a small companion app for the
+phone, **Rivela Notifiche**. It sends the new WhatsApp, Telegram and SMS notifications to the car over Bluetooth, only
+while the phone is connected to the car, and works together with Android Auto and MG4Link.
+
+The app's source is in `sonda-notifiche/` and is built like the launcher (see [sonda-notifiche/LEGGIMI.md](sonda-notifiche/LEGGIMI.md)); a ready-made APK will be offered with the
+GitHub releases. It is signed with the author's own key, so a self-built one cannot update over it.
+
+- An icon for each app appears next to the clock when you have messages (white, coloured or in a circle).
+- Tap an icon to read sender and text of the latest messages; swipe down from the top to see them all.
+- Swipe a message sideways to dismiss it in the car (it stays on the phone).
+- On the instrument cluster the joystick pages show the three most recent messages.
+- Senders and texts are kept only in memory: they are never written to disk or to the logs.
+
+### YouTube
+
+![YouTube with SmartTube](docs/img/youtube.webp)
+
+YouTube opens from the *Apps* page through **SmartTube**, which the launcher installs from F-Droid (signature checked)
+and plays with a native player that works on this head unit. The launcher adds a *Back* button on top of it and
+**blocks every video app as soon as the car leaves P**.
+
+---
+
+## All pages
+
+### Home
+
+![Home](docs/img/home.webp)
+
+The home screen is a grid of tiles that you can move and resize (long press, then *Move*): **Battery** (state of charge,
+range, charging status with a ring that pulses while charging), **Weather**, **Music** (in several sizes, with source
+switching), **Navigation** (turn-by-turn arrows, or the Android Auto map through MG4Link), the **Car** in 3D with doors,
+tyres and temperatures, and **Tyres** with the four pressures. The top bar shows the time, message icons (WhatsApp,
+Telegram, SMS through the companion phone app) and a screenshot button. The bottom bar holds seats, steering wheel,
+fan, climate, music, 360° camera, phone and Android Auto; each button can be changed.
+
+### Day theme
+
+![Home with the day theme](docs/img/home-day.webp)
+
+Automatic, day and night themes. In automatic mode the launcher follows the car's lights and the sunset time,
+and the car's own UI follows the launcher's night background.
+
+### Your MG4
+
+![Your MG4](docs/img/my-mg4.webp)
+
+Long press the car on the home screen to open **Your MG4**: state of charge, range, tyre pressures and temperatures
+(summer/winter tyre sets), service reminder and the owner's manual.
+
+### Vehicle
+
+![Vehicle › Driving](docs/img/vehicle-drive.webp)
+
+**Driving:** drive modes, energy recovery level, Custom mode, One pedal and Auto Hold, with the explanations from the
+owner's manual. The steering wheel star buttons can be assigned to One pedal.
+
+![Vehicle › Safety](docs/img/vehicle-safety.webp)
+
+**Safety:** emergency braking and collision warning, lane keeping, blind spot detection and rear cross traffic alert,
+drawn on a top view of the MG4.
+
+![Vehicle › Comfort](docs/img/vehicle-comfort.webp)
+
+**Comfort:** doors and mirrors, unlocking behaviour and the steering wheel star buttons.
+
+![Service](docs/img/service.webp)
+
+**Service:** service history, workshop and cost, and a reminder (a red key blinks at start-up when the service is overdue).
+
+### Energy
+
+![Energy › Charging](docs/img/energy-charging.webp)
+
+**Charging:** cable status, range/percentage bar with the charge limit, scheduled charging, AC current, charge port unlock.
+Optional: remote climate at the end of a home charge using wallbox power (off by default).
+
+![Energy › Consumption](docs/img/energy-consumption.webp)
+
+**Consumption:** kWh/100 km chart that fills as you drive, with remote climate kept apart from driving consumption,
+and a trip history.
+
+![Charging history](docs/img/charge-history.webp)
+
+**Charging history** per month: energy, number of charges, day, time, percentages, kWh and cost. Stored in
+`Documents/RivelaMG4`, so it survives an uninstall.
+
+![DC charging curve](docs/img/dc-curve.webp)
+
+**DC curve:** power by battery percentage for each fast charge, with the peak power.
+
+![Discharge (V2L)](docs/img/v2l.webp)
+
+**Discharge (V2L):** vehicle-to-load (power from the car to external devices) with the charge port unlock.
+
+The **Battery** tab reads cell data and state of health from a Bluetooth LE OBD dongle (read only).
+During a charge, a pop-up on the instrument cluster shows battery, kW, kWh and time to the limit.
+
+### Media
+
+![Media › FM radio](docs/img/media-radio.webp)
+
+FM and DAB+ radio with favourites and station logos, online radio (Wi-Fi only by default), Bluetooth, USB,
+Spotify and Android Auto in a single player.
+
+![Media › USB](docs/img/media-usb.webp)
+
+**USB:** albums in a carousel and the current track. Videos from a USB stick play only when the car is parked.
+
+### Phone
+
+![Phone](docs/img/phone.webp)
+
+Hands-free calls, contacts and recent calls over Bluetooth, with pairing inside the launcher. Works alongside
+Android Auto (MG4Link) and CarPlay adapters.
+
+### Settings
+
+![Settings › Car](docs/img/settings-car.webp)
+
+**Car:** paint colour, black roof, rims and how the car is shown on the home screen.
+
+![Settings › Display](docs/img/settings-display.webp)
+
+**Display:** automatic, day or night theme and wallpapers; language (Italian or English, or the same as the car).
+
+![Data usage](docs/img/data-usage.webp)
+
+**Data usage:** data traffic per day and per app, the MG data plan, and an optional per-app 4G block.
+
+![Settings › System › Voice](docs/img/settings-voice.webp)
+
+**Voice:** the offline voice assistant (*"Ciao MG"*, based on Vosk), the steering wheel voice button,
+voice commands and the ABRP live telemetry link.
+
+---
+
+## Compatibility
+
+| | |
+|---|---|
+| Car | MG4 Electric (tested on Luxury MY23) |
+| Head unit | SAIC **SWI68**, software 1.0 or later |
+| Android | 9 (API 28) |
+| Screen | 1920 × 720, 160 dpi |
+| Languages | Italian, English |
+
+Other head units (for example SWI69) are not supported for now.
+
+## Build
+
+You need Linux (or WSL), JDK 17, Python 3, `curl` and `zip`.
+
+```
+bash tools/scarica-strumenti.sh     # android.jar, d8, apksig, aapt2 into tools/ (not in the repository)
+bash tools/scarica-vosk.sh          # optional: voice assistant libraries
+KEYSTORE=/path/platform.p12 KEY_PASS=... KEY_ALIAS=... ./build.sh
+```
+
+The APK is written to `build/`. Texts and translations are generated from `tools/i18n.py`
+(`python3 tools/i18n.py`). Without tokens the APK sends no logs and checks for updates anonymously
+on the GitHub releases of this repository.
+
+**Anonymous diagnostic reports:** off by default; on first start the launcher asks whether to send them (change it in Settings › System › Diagnostics and logs). When on, they are sent at power-on and after an error (at most 6 a day) with a random installation code: launcher version, status and errors, without plate, VIN, location, names, phone numbers, Wi-Fi or Bluetooth networks, and without logcat.
+
+## Signing and installation
+
+Ready-made APK: [GitHub releases](https://github.com/andneg7/rivela-mg4-launcher/releases). Step by step: [INSTALL.md](INSTALL.md).
+
+The launcher runs as a **system app**, so it must be signed with the head unit's platform key:
+see [keys/LEGGIMI.md](keys/LEGGIMI.md). Installing an APK on the head unit requires access to the unit
+(for example through its developer settings and adb); that procedure is not covered here.
+After the first installation the launcher can update itself from its settings.
+
+To try it without a car, install the APK on an Android 9 emulator with a 1920 × 720 screen at 160 dpi
+(`adb shell wm density 160`): the launcher starts its demo mode automatically.
+
+## Disclaimer
+
+- Use **at your own risk**, with no warranty of any kind.
+- Some features talk to the car's control units (climate, charging, drive settings) and may affect the car.
+  Do not change settings while driving.
+- Blocking video while driving is a launcher feature, not a guarantee of compliance with traffic laws.
+
+## Freeware and donations
+
+**Rivela MG4 Launcher is freeware**: free to download and use, with no ads, no paid features and no sign-up. The source code is published so you can read and build it, but all rights are reserved (see [LICENSE](LICENSE)).
+If it is useful to you and you want to support the work, you can **buy me a coffee** on Ko-fi (or via PayPal): it is a free, optional donation. It entitles you to nothing extra: no extra features, no guaranteed support, no priority.
+
+<p align="center"><a href="https://ko-fi.com/rivela360"><img alt="Buy me a coffee on Ko-fi" src="https://img.shields.io/badge/☕%20Buy%20me%20a%20coffee-Ko--fi-ff5e5b?logo=kofi&logoColor=white&style=for-the-badge"></a> <a href="https://www.paypal.me/anegri18"><img alt="Donate with PayPal" src="https://img.shields.io/badge/Donate-PayPal-0070ba?logo=paypal&logoColor=white&style=for-the-badge"></a></p>
+
+## Licenses
+
+- **Code:** all rights reserved, see [LICENSE](LICENSE).
+- **Car images and 3D model:** CC BY-NC-SA 4.0, model by MattDoesBlender, see [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
+- **Third-party components:** see [THIRD-PARTY.md](THIRD-PARTY.md).
+
+Unofficial project, not affiliated with, endorsed or supported by SAIC Motor or MG Motor.
+MG, MG4 and the MG logo are trademarks of their respective owners, used only to describe compatibility.

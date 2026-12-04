@@ -1,0 +1,69 @@
+name: Segnalazione di un problema / Bug report
+description: Qualcosa non funziona nel launcher / Something does not work in the launcher
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie! Più dettagli dai, più è facile capire il problema. **Non scrivere dati personali** (targa, telaio, indirizzi, numeri di telefono). Non scrivere mentre guidi.
+        Thanks! The more details you give, the easier it is to understand. **Do not include personal data** (plate, VIN, addresses, phone numbers). Do not write while driving.
+  - type: input
+    id: versione
+    attributes:
+      label: Versione del launcher / Launcher version
+      description: La trovi nelle Impostazioni, alla voce degli aggiornamenti / You find it in Settings, under updates
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: auto
+    attributes:
+      label: Auto e firmware / Car and firmware
+      description: Modello, allestimento, unità e firmware / Model, trim, head unit and firmware
+      placeholder: MG4 Electric Luxury MY23, SWI68 R67
+    validations:
+      required: true
+  - type: dropdown
+    id: sezione
+    attributes:
+      label: Dove / Where
+      options:
+        - Home e widget / Home and widgets
+        - Veicolo / Vehicle
+        - Energia e ricarica / Energy and charging
+        - Media e radio / Media and radio
+        - Telefono, Android Auto, CarPlay / Phone, Android Auto, CarPlay
+        - Assistente vocale / Voice assistant
+        - Impostazioni / Settings
+        - Aggiornamenti e installazione / Updates and installation
+        - Rivela Notifiche (app del telefono / phone app)
+        - Altro / Other
+    validations:
+      required: true
+  - type: textarea
+    id: successo
+    attributes:
+      label: Cosa è successo / What happened
+    validations:
+      required: true
+  - type: textarea
+    id: atteso
+    attributes:
+      label: Cosa ti aspettavi / What you expected
+  - type: textarea
+    id: passi
+    attributes:
+      label: Come si riproduce / How to reproduce
+      description: Cosa stavi facendo, con l'auto accesa o in ricarica, con Android Auto o CarPlay collegati / What you were doing, car on or charging, with Android Auto or CarPlay connected
+  - type: textarea
+    id: extra
+    attributes:
+      label: Foto o schermate / Photos or screenshots
+      description: Trascina qui i file, coprendo targa e dati personali / Drag files here, covering plate and personal data
+  - type: checkboxes
+    id: sicurezza
+    attributes:
+      label: Sicurezza / Safety
+      options:
+        - label: Non sto guidando mentre scrivo questa segnalazione / I am not driving while writing this report
+          required: true

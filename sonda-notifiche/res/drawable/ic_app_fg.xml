@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 108x108, disegno dentro la zona sicura centrale di 66 (21..87) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- fumetto -->
+    <path android:pathData="M38,33 L70,33 Q79,33 79,42 L79,60 Q79,69 70,69 L50,69 L39,78 L41,69 L38,69 Q29,69 29,60 L29,42 Q29,33 38,33 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="29" android:startY="33" android:endX="79" android:endY="78">
+                <item android:offset="0" android:color="#FFFFB547" />
+                <item android:offset="0.55" android:color="#FFFF7A3D" />
+                <item android:offset="1" android:color="#FFE0456E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- tre puntini -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M43,51 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 M54,51 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 M65,51 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <!-- pallino del messaggio nuovo -->
+    <path android:fillColor="#FF0E1A2E" android:pathData="M78,34 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+    <path android:fillColor="#FF38D39F" android:pathData="M78,34 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+</vector>

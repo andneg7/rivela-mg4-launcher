@@ -1,0 +1,24 @@
+name: Idea o richiesta / Feature request
+description: Una funzione nuova o un miglioramento / A new feature or an improvement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie per l'idea! Il launcher è un progetto fatto nel tempo libero: non tutte le richieste potranno essere realizzate.
+        Thanks for the idea! The launcher is a spare-time project: not every request can be done.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Cosa vorresti / What you would like
+    validations:
+      required: true
+  - type: textarea
+    id: perche
+    attributes:
+      label: A cosa ti servirebbe / Why it would help
+  - type: input
+    id: auto
+    attributes:
+      label: Auto e firmware / Car and firmware
+      placeholder: MG4 Electric Luxury MY23, SWI68 R67

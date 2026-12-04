@@ -1,0 +1,19 @@
+Cerchio XPOWER in 3D - prova del 15/11/2026 (chat B), lasciata in sospeso dall'utente.
+
+Non usato dal launcher. Stato: struttura giusta (5 razze a Y con faccia argento su corpo nero con spessore, conca,
+disco e pinza arancione XPOWER veri dietro le razze, mozzo con logo), ma forma non ancora fedele: razze piu' sottili
+del vero, bordi frastagliati, finestre troppo grandi, argento piatto, dadi non visibili.
+Prossimo passo se si riprende: disegnare a mano UNA razza con curve pulite (foto solo come guida) e ripeterla 5 volte,
+invece di ricavare la forma dai pixel della foto.
+
+File:
+  foto_cerchio.png  foto frontale del cerchio XPOWER mandata dall'utente, ritagliata (1024x1024, centro = mozzo)
+  mk2.py            maschera dell'argento: una razza pulita (settore tra due finestre) ripetuta 5 volte -> face.npy
+  mk.py             contorni (shape.json): facce argento e corpi neri delle razze, logo.png del tappo
+  index.html        pagina three.js: cerchio 3D da solo (param yaw, pitch, w, h, tyre=0, only=face)
+Uso (da tools/auto2d, server http come per index.html):
+  cd cerchi3d && python3 mk2.py && python3 mk.py
+  node shot.js '[{"w":1000,"h":1000,"page":"cerchi3d/index.html","out":"/tmp/c.png","q":{"w":1000,"h":1000,"yaw":-30,"pitch":8}}]'
+
+Cerchio piatto (usato per lo sfondo del PC con i cerchi XPOWER): ../cerchio_xpower.png, con il parametro
+rim=cerchio_xpower.png di index.html (sostituisce l'immagine del cerchio del modello; senza il parametro nulla cambia).

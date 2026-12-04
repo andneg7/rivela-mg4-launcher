@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app: quattro riquadri (disegno nostro, 13/11/2026) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M5.8,4h2.9999999999999996a1.8,1.8 0 0 1 1.8,1.8v2.9999999999999996a1.8,1.8 0 0 1 -1.8,1.8h-2.9999999999999996a1.8,1.8 0 0 1 -1.8,-1.8v-2.9999999999999996a1.8,1.8 0 0 1 1.8,-1.8z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M15.200000000000001,4h2.9999999999999996a1.8,1.8 0 0 1 1.8,1.8v2.9999999999999996a1.8,1.8 0 0 1 -1.8,1.8h-2.9999999999999996a1.8,1.8 0 0 1 -1.8,-1.8v-2.9999999999999996a1.8,1.8 0 0 1 1.8,-1.8z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M5.8,13.4h2.9999999999999996a1.8,1.8 0 0 1 1.8,1.8v2.9999999999999996a1.8,1.8 0 0 1 -1.8,1.8h-2.9999999999999996a1.8,1.8 0 0 1 -1.8,-1.8v-2.9999999999999996a1.8,1.8 0 0 1 1.8,-1.8z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M15.200000000000001,13.4h2.9999999999999996a1.8,1.8 0 0 1 1.8,1.8v2.9999999999999996a1.8,1.8 0 0 1 -1.8,1.8h-2.9999999999999996a1.8,1.8 0 0 1 -1.8,-1.8v-2.9999999999999996a1.8,1.8 0 0 1 1.8,-1.8z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

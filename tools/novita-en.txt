@@ -1,0 +1,5 @@
+# English release notes for the GitHub Releases (the app's popup uses app/assets/novita.txt, in Italian).
+# One section per version («# number»), one item per line («- text»), same order as app/assets/novita.txt.
+
+# 1.0.0
+- First public release of Rivela MG4 Launcher.

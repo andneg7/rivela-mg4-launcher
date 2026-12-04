@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- versione privata: anche i tasti (solo per registrarli in Diagnostica, non vengono bloccati).
+     cambi di finestra (quale app è in primo piano), elenco delle finestre per il pannello clima di sistema e, dalla
+     1.0.0, il tocco sulla casetta del dock di sistema (punto 1): nessun contenuto letto oltre a questo, nessun gesto -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeViewClicked"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents"
+    android:canRequestFilterKeyEvents="true"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="100"
+    android:description="@string/a11y_desc" />

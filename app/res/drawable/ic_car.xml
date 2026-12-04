@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Veicolo (pagina App): MG4 di fronte, fari sottili e presa d'aria bassa (scelta dell'utente 20/11/2026, proposta B) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M4.4,10.4L6.4,6.2Q6.8,5.4 7.8,5.4H16.2Q17.2,5.4 17.6,6.2L19.6,10.4Q20.6,11 20.6,12.3V16.4Q20.6,17.2 19.8,17.2H17.6Q16.9,17.2 16.9,16.5V16H7.1V16.5Q7.1,17.2 6.4,17.2H4.2Q3.4,17.2 3.4,16.4V12.3Q3.4,11 4.4,10.4Z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M4.6,10.4H19.4M9.6,14.6H14.4" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M5.4,12.6L8.8,13.2M18.6,12.6L15.2,13.2" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

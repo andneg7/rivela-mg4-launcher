@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SMS nella riga in alto della home (disegno nostro, 30/11/2026): fumetto squadrato con tre puntini -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M5,4.5h14a2,2 0 0 1 2,2v9a2,2 0 0 1 -2,2h-9l-4.5,3.5v-3.5h-0.5a2,2 0 0 1 -2,-2v-9a2,2 0 0 1 2,-2z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineJoin="round"/>
+    <path android:pathData="M6.8,11a1.2,1.2 0 1,0 2.4,0a1.2,1.2 0 1,0 -2.4,0zM10.8,11a1.2,1.2 0 1,0 2.4,0a1.2,1.2 0 1,0 -2.4,0zM14.8,11a1.2,1.2 0 1,0 2.4,0a1.2,1.2 0 1,0 -2.4,0z" android:fillColor="#FFFFFFFF"/>
+</vector>

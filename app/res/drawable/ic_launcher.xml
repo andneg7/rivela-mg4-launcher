@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.0.1.113: icona «Notte» – blu notte come la home di sera, anello di carica nei colori del tramonto e la R di Rivela -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:pathData="M256 8C440 8 504 72 504 256S440 504 256 504 8 440 8 256 72 8 256 8Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="512" android:endY="512"
+                android:startColor="#FF1D2E66" android:endColor="#FF0A1028" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M106 256A150 150 0 1 1 406 256A150 150 0 1 1 106 256"
+        android:fillColor="#00000000" android:strokeColor="#1AFFFFFF" android:strokeWidth="30" />
+    <path android:pathData="M126.1 331A150 150 0 1 1 337.7 381.8"
+        android:fillColor="#00000000" android:strokeWidth="30" android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="106" android:startY="106" android:endX="406" android:endY="406"
+                android:startColor="#FFB79CFF" android:centerColor="#FFF08FB5" android:endColor="#FFFFC98A" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M218.06 300H237.62V259.94H257.98L279.44 300H301.34L277.68 256.64C290.57 251.51 297.31 240.6 297.31 225.81C297.31 205 283.98 190.87 258.86 190.87H218.06ZM237.62 243.75V207.28H255.85C270.72 207.28 277.31 214.16 277.31 225.81C277.31 237.38 270.72 243.75 256 243.75Z" />
+</vector>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Audio › Arkamys 3D: tutti (chat D 24/11/2026) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M9.5,12a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8"/>
+    <path android:pathData="M7.5,7.5a6.4,6.4 0 0,0 0,9M16.5,7.5a6.4,6.4 0 0,1 0,9M4.6,4.6a10.5,10.5 0 0,0 0,14.8M19.4,4.6a10.5,10.5 0 0,1 0,14.8" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round"/>
+</vector>

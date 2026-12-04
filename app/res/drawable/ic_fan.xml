@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ventola a tre pale con il mozzo (disegno nostro, 26/11/2026) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12 9.8C10.2 7.2 10.6 3.6 13.2 3.1C15.8 3.6 15.6 7.6 13.9 10.6M13.91 13.1C17.06 12.84 19.97 14.99 19.11 17.49C17.37 19.49 14.01 17.32 12.26 14.35M10.09 13.1C8.74 15.96 5.43 17.41 3.69 15.41C2.83 12.91 6.39 11.08 9.84 11.05" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M12 10a2 2 0 1 0 0.01 0z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

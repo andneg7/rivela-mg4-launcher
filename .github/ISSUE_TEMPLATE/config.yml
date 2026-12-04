@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Installazione / Installation
+    url: https://github.com/andneg7/rivela-mg4-launcher/blob/main/INSTALL.it.md
+    about: Come installare il launcher sull'unità / How to install the launcher on the head unit (INSTALL.md in English)
