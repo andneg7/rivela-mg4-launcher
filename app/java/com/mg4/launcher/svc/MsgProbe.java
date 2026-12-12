@@ -46,11 +46,14 @@ public final class MsgProbe {
     public static final class Msg {
         public final String from, body;
         public final long time;
+        /** identificativo della notifica sul telefono (app v8, 8 cifre esadecimali); null dalle app più vecchie */
+        final String id;
 
-        Msg(String from, String body, long time) {
+        Msg(String from, String body, long time, String id) {
             this.from = from;
             this.body = body;
             this.time = time;
+            this.id = id;
         }
     }
 
@@ -115,6 +118,47 @@ public final class MsgProbe {
         }
         Diag.putQuiet("notifiche.cancellati", ++dismissedCount);   // nel log solo quanti, mai mittente né testo
         notifyListeners();
+    }
+
+    /**
+     * Chiusura sul telefono (l'utente 06/12: tasto centrale sul quadro). Il telefono apre lui il collegamento e l'auto
+     * non può chiamarlo: gli identificativi aspettano qui e vanno nella prossima risposta «OK N del=id1,id2» (app v8;
+     * dall'app v8 il telefono ripete ogni minuto). Solo identificativi, mai mittente né testo.
+     */
+    private static final java.util.LinkedHashSet<String> phoneDel = new java.util.LinkedHashSet<>();
+    private static final int MAX_PHONE_DEL = 12;
+    private static int phoneDelCount;
+
+    /** dal thread principale: oltre a {@link #dismiss}, chiede al telefono di chiudere la notifica di quel messaggio */
+    public static void dismissOnPhone(Msg m) {
+        if (m == null) return;
+        if (m.id == null) {
+            Diag.put("notifiche.telefono", "app del telefono senza identificativi (serve la v8): notifica non chiusa");
+            return;
+        }
+        synchronized (phoneDel) {
+            phoneDel.add(m.id);
+            while (phoneDel.size() > MAX_PHONE_DEL) {
+                java.util.Iterator<String> it = phoneDel.iterator();
+                it.next();
+                it.remove();
+            }
+        }
+        Diag.put("notifiche.telefono", "chiusura chiesta, parte alla prossima risposta al telefono (" + phoneDel.size() + " in attesa)");
+    }
+
+    private static java.util.List<String> pendingPhoneDel() {
+        synchronized (phoneDel) {
+            return new java.util.ArrayList<>(phoneDel);
+        }
+    }
+
+    private static void phoneDelSent(java.util.List<String> sent) {
+        synchronized (phoneDel) {
+            phoneDel.removeAll(sent);
+        }
+        phoneDelCount += sent.size();
+        Diag.put("notifiche.telefono", "chiusure mandate al telefono: " + sent.size() + " (in tutto " + phoneDelCount + ")");
     }
 
     /** i messaggi non cancellati con lo swipe */
@@ -283,8 +327,11 @@ public final class MsgProbe {
                         batch = null;
                     }
                     if (!l.startsWith(MAGIC_TXT)) ok++;
-                    out.write((reply + "\n").getBytes(StandardCharsets.UTF_8));
+                    java.util.List<String> del = pendingPhoneDel();   // chiusure di notifiche chieste col tasto centrale
+                    out.write((reply + (del.isEmpty() ? "" : " del=" + android.text.TextUtils.join(",", del)) + "\n")
+                            .getBytes(StandardCharsets.UTF_8));
                     out.flush();
+                    if (!del.isEmpty()) phoneDelSent(del);
                 } else if (line.length() < MAX_LINE) {
                     line.append((char) ch);
                 }
@@ -317,7 +364,7 @@ public final class MsgProbe {
         /** {@code RIVELA-TXT 1 app=… t=… from=<base64> body=<base64>}; righe rovinate si saltano */
         void add(String line) {
             read++;
-            String app = null, from = null, body = null;
+            String app = null, from = null, body = null, id = null;
             long time = 0;
             for (String p : line.split(" ")) {
                 int eq = p.indexOf('=');
@@ -327,10 +374,11 @@ public final class MsgProbe {
                 else if ("t".equals(k)) time = parseLong(v);
                 else if ("from".equals(k)) from = unb64(v);
                 else if ("body".equals(k)) body = unb64(v);
+                else if ("id".equals(k) && v.matches("[0-9a-f]{8}")) id = v;
             }
             int i = java.util.Arrays.asList(APPS).indexOf(app);
             if (i < 0 || from == null || body == null || byApp.get(i).size() >= TEXTS_PER_APP) return;
-            byApp.get(i).add(new Msg(from, body, time));
+            byApp.get(i).add(new Msg(from, body, time, id));
         }
     }
 

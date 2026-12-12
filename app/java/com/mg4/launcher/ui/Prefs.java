@@ -203,6 +203,8 @@ public final class Prefs {
         setFlag("auto3dHome", b);
     }
 
+    // 07/12/2026 (l'utente): spia ( P ) e riscaldamento batteria sulla scheda Auto sempre attivi; le vecchie scelte "spiaP" e "risc" non contano più.
+
     /** Auto › AUTO 3D IN HOME: fari e frecce dell'auto 3D come sull'auto vera.
      *  26/11/2026: sempre attivi (interruttore tolto); la vecchia scelta "auto3dLuci" non conta più. */
     public boolean car3dLights() {
@@ -473,6 +475,15 @@ public final class Prefs {
         storeFlag("bloccoVideo", b);
     }
 
+    /** Impostazioni › Media › «Copertina e avanzamento dal box»: usa il brano che manda Rivela Ponte Box; di serie sì (senza il ponte non cambia niente). */
+    public boolean boxMedia() {
+        return flag("boxMedia", true);
+    }
+
+    public void setBoxMedia(boolean b) {
+        storeFlag("boxMedia", b);
+    }
+
     /** Impostazioni › Sistema › «Video solo con Wi-Fi» (VideoGuard); di serie sì. */
     public boolean videoWifiOnly() {
         return flag("videoSoloWifi", true);
@@ -551,6 +562,15 @@ public final class Prefs {
 
     public void setShowAltitude(boolean b) {
         setFlag("mostraAltitudine", b);
+    }
+
+    /** 07/12/2026 (l'utente, Chat T): icona e banner «telefono in carica» sul caricatore wireless; di serie acceso. */
+    public boolean showPhoneCharge() {
+        return flag("telefonoInCarica", true);
+    }
+
+    public void setShowPhoneCharge(boolean b) {
+        setFlag("telefonoInCarica", b);
     }
 
     /** 29/11/2026 (l'utente): pulsante «cattura schermo» nella riga in alto della home (Sistema › Avanzate); di serie spento. */

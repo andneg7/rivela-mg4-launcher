@@ -175,7 +175,6 @@ final class WebRadioView extends LinearLayout implements WebRadio.Listener {
         lf.addView(listMsg, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         findPage.addView(lf, Ui.margins(new LayoutParams(-1, 0, 1f), 0, dp(10), 0, 0));
         left.addView(findPage, new FrameLayout.LayoutParams(-1, -1));
-        addView(left, Ui.lpWeight(0, -1, 1));
 
         // ---------------- destra: in onda
         LinearLayout now = Ui.column(c);
@@ -231,7 +230,9 @@ final class WebRadioView extends LinearLayout implements WebRadio.Listener {
         ctl.addView(roundBtn(c, R.drawable.ic_next, false, v -> media.skip(true)), new LayoutParams(dp(76), dp(76)));
         ctl.addView(new View(c), new LayoutParams(dp(64 + 16), 1));   // bilancia la stella a sinistra
         now.addView(ctl, new LayoutParams(-1, dp(92)));
-        addView(now, Ui.margins(new LayoutParams(dp(480), -1), dp(14), 0, 0, 0));
+        // chat D 11/12: player a sinistra, preferiti e «Scopri» a destra
+        addView(now, Ui.margins(new LayoutParams(dp(480), -1), 0, 0, dp(14), 0));
+        addView(left, Ui.lpWeight(0, -1, 1));
 
         // si apre su Scopri se non c'è ancora nessun preferito
         page = web.favorites().isEmpty() ? PAGE_FIND : PAGE_FAVS;

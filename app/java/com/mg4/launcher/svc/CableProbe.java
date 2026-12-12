@@ -52,6 +52,7 @@ public final class CableProbe {
         thread.start();
         MsgProbe.start();   // chat T 30/11/2026: sonda notifiche messaggi (Bluetooth), solo log
         BtPairing.watch(c);   // chat T 01/12/2026: richiesta di abbinamento nella finestra del launcher
+        NotifProbe.sync(c);   // chat T 06/12/2026: sonda notifiche di sistema, solo se l'interruttore è acceso
     }
 
     /** dal thread principale, accanto ad {@link AaNav#stop} */
@@ -70,7 +71,7 @@ public final class CableProbe {
         String lastSend = null;
         int netLogs = 0, received = 0, seq = 0;
         long nextSend = 0;
-        byte[] buf = new byte[16384];   // le indicazioni del box portano la freccia (PNG piccolo)
+        byte[] buf = new byte[32768];   // le indicazioni del box portano la freccia (PNG piccolo); la copertina del brano al massimo circa 14 KB
         long lastNavAt = 0;
         boolean navActive = false;
         int navCount = 0;
@@ -115,6 +116,7 @@ public final class CableProbe {
                     continue;   // nessun messaggio in questo secondo: normale
                 }
                 String msg = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8);
+                if (BoxMedia.onMessage(msg)) continue;   // brano, posizione e copertina dal box (11/12, chat D)
                 if (msg.startsWith(NAV_MAGIC)) {   // indicazione vera dal box (Rivela Ponte Box)
                     Bundle b = navBundle(msg);
                     navCount++;

@@ -31,7 +31,7 @@ import java.util.Set;
  * Lo stato si aggiorna ogni secondo solo mentre la schermata è aperta.
  */
 public final class MainActivity extends Activity {
-    static final int VERSION = 7;
+    static final int VERSION = 10;
 
     private static final int BG = 0xFF0E1A2E;
     private static final int CARD = 0xFF17263F;
@@ -47,6 +47,8 @@ public final class MainActivity extends Activity {
     private TextView carName;
     private Button carChange;
     private LinearLayout carList;
+    private android.widget.Switch ecoSwitch;
+    private TextView ecoState;
     private TextView countWhatsapp, countTelegram, countSms, lastSend;
     /** l'elenco dei dispositivi abbinati si vede solo se l'auto non è ancora scelta o dopo «Cambia» */
     private boolean choosing;
@@ -115,6 +117,23 @@ public final class MainActivity extends Activity {
         lastSend = text("", 14, DIM);
         lastSend.setPadding(0, dp(10), 0, 0);
         msgs.addView(lastSend);
+
+        // 4. ponte OBD (v10): il telefono tiene il dongle e gira i comandi all'auto; interruttore + ultimo esito
+        LinearLayout eco = card(root, "Ponte OBD");
+        ecoSwitch = new android.widget.Switch(this);
+        ecoSwitch.setText("Collega il dongle OBD per l'auto");
+        ecoSwitch.setTextColor(TEXT);
+        ecoSwitch.setChecked(ObdBridge.enabled(this));
+        ecoSwitch.setOnCheckedChangeListener((v, on) -> {
+            ObdBridge.setEnabled(this, on);
+            // la posizione serve solo alla breve ricerca del dongle prima del collegamento (senza, si prova con l'indirizzo)
+            if (on && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+        });
+        eco.addView(ecoSwitch);
+        ecoState = text("", 14, DIM);
+        ecoState.setPadding(0, dp(8), 0, 0);
+        eco.addView(ecoState);
 
         TextView privacy = text("All'auto arrivano i numeri e, degli ultimi 3 messaggi per app, mittente e testo, solo via Bluetooth. Nessun accesso a Internet.", 13, DIM);
         privacy.setPadding(dp(4), dp(18), dp(4), 0);
@@ -204,6 +223,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showState() {
+        ecoState.setText(ObdBridge.status);
         boolean granted = accessGranted();
         if (!granted) {
             accessState.setText("Da dare: senza accesso l'app non vede i messaggi");

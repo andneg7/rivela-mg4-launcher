@@ -43,7 +43,7 @@ public final class MyCarScreen extends FrameLayout {
     private CarTurnView turn;          // non più usata dal 18/11/2026 (resta per la colonna di destra: null = tutte le gomme)
     private CarViewsView views;
     private Car3DView still;
-    private final TextView[] left = new TextView[4];
+    private final TextView[] left = new TextView[3];
     /** 22/11/2026 (utente, proposta A): salute della batteria (SOH dal dongle OBD) accanto alla carica (SOC). */
     private TextView sohTv;
     private final TyresTopView tyres;
@@ -89,22 +89,23 @@ public final class MyCarScreen extends FrameLayout {
         chips = new ChipLayer(c);
         addView(chips, new LayoutParams(-1, -1));
 
-        String[] lk = {tr("BATTERIA", "BATTERY"), tr("AUTONOMIA", "RANGE"), tr("TOTALE", "ODOMETER"), tr("ESTERNA", "OUTSIDE")};
-        addView(column(c, lk, left, false), colParams(Gravity.START));
+        String[] lk = {tr("BATTERIA", "BATTERY"), tr("AUTONOMIA", "RANGE"), tr("TOTALE", "ODOMETER")};   // 11/12/2026 (l'utente): tolta la temperatura esterna
+        LinearLayout leftCol = column(c, lk, left, false);
+        addView(leftCol, colParams(Gravity.START));
         // 19/11/2026: colonna di destra = le 4 gomme attorno alla sagoma dall'alto (20/11: tolto il clima, richiesta dell'utente)
         LinearLayout rc = new LinearLayout(c);
         rc.setOrientation(LinearLayout.VERTICAL);
         rc.setGravity(Gravity.END);
         tyres = new TyresTopView(c);
-        rc.addView(tyres, new LinearLayout.LayoutParams(dp(420), dp(300)));
+        rc.addView(tyres, new LinearLayout.LayoutParams(dp(420), dp(370)));   // 300 + 70 per il pulsante «GOMME ›» sopra il muso
         tyreLog = new TyreLog(c);
         tyres.setOnClickListener(v -> openTyreLog());
         showTyreLog();
         tagliando = new Tagliando(c);
         LinearLayout sc = new LinearLayout(c);
         sc.setOrientation(LinearLayout.VERTICAL);
-        sc.setGravity(Gravity.END);
-        sc.setPadding(dp(16), dp(8), dp(4), dp(8));
+        sc.setGravity(Gravity.START);
+        sc.setPadding(0, 0, dp(4), 0);   // senza spazio sopra e sotto: sta nei ~96 px di ESTERNA
         TextView sk = Ui.text(c, tr("TAGLIANDO  ›", "SERVICE  ›"), 15, SOFT, semi(c));
         sk.setLetterSpacing(0.2f);
         sc.addView(sk, new LinearLayout.LayoutParams(-2, -2));
@@ -113,13 +114,13 @@ public final class MyCarScreen extends FrameLayout {
         serviceDue = Ui.text(c, "", 16, SOFT, medium(c));
         sc.addView(serviceDue, new LinearLayout.LayoutParams(-2, -2));
         sc.setOnClickListener(v -> openService());
+        // 11/12/2026 (l'utente): il tagliando passa nella colonna di sinistra, dove c'era la temperatura esterna
         LinearLayout.LayoutParams scl = new LinearLayout.LayoutParams(-2, -2);
         scl.topMargin = dp(6);
-        scl.rightMargin = dp(16);
-        rc.addView(sc, scl);
+        leftCol.addView(sc, scl);
         showService();
         LayoutParams rl = new LayoutParams(-2, -1, Gravity.END | Gravity.TOP);
-        rl.setMargins(0, dp(80), dp(20), dp(40));
+        rl.setMargins(0, dp(10), dp(20), dp(40));   // 80 → 10: la vista cresce di 70 in alto, il fondo resta dov'era
         addView(rc, rl);
 
         // 23/11/2026 (chat B, richiesta dell'utente): manuale di uso e manutenzione, tocco = pannello ManualView. In basso a
@@ -140,6 +141,14 @@ public final class MyCarScreen extends FrameLayout {
         mkl.leftMargin = dp(32);
         mkl.bottomMargin = dp(12);
         addView(mk, mkl);
+
+        // 11/12/2026 (l'utente): badge «MG4» (sfondo trasparente) in basso a destra (280×62, +100%), nell'angolo ora libero
+        android.widget.ImageView badge = new android.widget.ImageView(c);
+        badge.setImageResource(com.mg4.launcher.R.drawable.mg4_badge);
+        badge.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        LayoutParams bgl = new LayoutParams(dp(280), dp(62), Gravity.BOTTOM | Gravity.END);
+        bgl.setMargins(0, 0, dp(32), dp(16));
+        addView(badge, bgl);
 
         hint = Ui.text(c, tr("‹   TRASCINA PER GIRARE L'AUTO   ›", "‹   DRAG TO TURN THE CAR   ›"), 15, 0x99FFFFFF, semi(c));
         hint.setLetterSpacing(0.14f);
@@ -377,7 +386,6 @@ public final class MyCarScreen extends FrameLayout {
         Same.text(left[1], s.rangeKm >= 0 ? num(String.valueOf(Units.range(s.rangeKm, mi)), mi ? "mi" : "km") : "—");
         int odo = EnergyMonitor.odometerKm();
         Same.text(left[2], odo > 0 ? num(String.format(Locale.ITALY, "%,d", mi ? Math.round(odo * Units.KM_TO_MI) : odo), mi ? "mi" : "km") : "—");
-        Same.text(left[3], s.outsideTemp > -100f ? num(String.valueOf(Math.round(s.outsideTemp)), "°C") : "—");
         // gomme: tutte e 4 insieme attorno alla sagoma dall'alto
         tyres.set(s.tireBar, s.tireTemp);
         showTyreLog();

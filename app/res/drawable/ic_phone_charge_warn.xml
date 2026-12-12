@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Telefono sul caricatore wireless, con punto esclamativo: oggetto estraneo sull'area (disegno nostro, 07/12/2026) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M7.5,2.5H16.5A1.5,1.5 0 0 1 18,4V20A1.5,1.5 0 0 1 16.5,21.5H7.5A1.5,1.5 0 0 1 6,20V4A1.5,1.5 0 0 1 7.5,2.5Z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineJoin="round"/>
+    <path android:pathData="M11,6.5H13V13.5H11Z" android:fillColor="#FFFFFFFF"/>
+    <path android:pathData="M12,14.9A1.2,1.2 0 1 1 12,17.3A1.2,1.2 0 1 1 12,14.9Z" android:fillColor="#FFFFFFFF"/>
+</vector>

@@ -14,6 +14,8 @@ import android.widget.Toast;
 
 import com.mg4.launcher.L;
 import com.mg4.launcher.R;
+import com.mg4.launcher.svc.EnergyMonitor;
+import com.mg4.launcher.svc.KmReminder;
 import com.mg4.launcher.svc.Reminders;
 import com.mg4.launcher.svc.Tagliando;
 
@@ -54,6 +56,9 @@ final class ReminderEditor extends LinearLayout {
     private final LinearLayout list;
     private final Runnable onChange;
     private boolean yearly;
+    // 11/12 (l'utente): promemoria a km (inversione gomme), solo nel pannello Cambio gomme
+    private EditText kmEvery, kmFrom;
+    private TextView kmStatus, kmDone, kmOff;
     /** promemoria su cui si è toccato «Togli» una volta: il secondo tocco lo toglie */
     private long armedId = -1;
 
@@ -106,8 +111,88 @@ final class ReminderEditor extends LinearLayout {
         sv.addView(list, new ScrollView.LayoutParams(-1, -2));
         right.addView(sv, Ui.margins(Ui.lpWeight(-1, 0, 1), 0, dp(8), 0, 0));
 
+        if (Reminders.KIND_TYRES.equals(kind)) buildKm(c, right);
         reset();
         fill();
+    }
+
+    /** blocco «Promemoria km» sotto l'elenco: ogni N km da un certo km, stato, «Fatto» e «Togli» */
+    private void buildKm(Context c, LinearLayout right) {
+        right.addView(label(c, L.s(R.string.rem_km_title)), Ui.margins(Ui.lp(-2, -2), 0, dp(10), 0, 0));
+        LinearLayout row = Ui.row(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        kmEvery = field(c, L.s(R.string.rem_km_every_hint), InputType.TYPE_CLASS_NUMBER, 6);
+        row.addView(kmEvery, new LayoutParams(dp(190), dp(54)));
+        kmFrom = field(c, L.s(R.string.rem_km_from_hint), InputType.TYPE_CLASS_NUMBER, 7);
+        row.addView(kmFrom, Ui.margins(new LayoutParams(dp(230), dp(54)), dp(12), 0, 0, 0));
+        TextView save = button(c, L.s(R.string.rem_km_save), true);
+        save.setOnClickListener(v -> saveKm());
+        row.addView(save, Ui.margins(new LayoutParams(-2, dp(54)), dp(12), 0, 0, 0));
+        right.addView(row, Ui.margins(Ui.lp(-2, -2), 0, dp(8), 0, 0));
+        LinearLayout st = Ui.row(c);
+        st.setGravity(Gravity.CENTER_VERTICAL);
+        kmStatus = Ui.oneLine(Ui.text(c, "", 19, SOFT, Ui.REGULAR));
+        st.addView(kmStatus, Ui.lpWeight(0, -2, 1));
+        kmDone = button(c, L.s(R.string.rem_km_done), true);
+        kmDone.setOnClickListener(v -> {
+            KmReminder.get(getContext()).done(EnergyMonitor.odometerKm());
+            toast(L.s(R.string.rem_km_done_toast));
+            fillKm();
+        });
+        st.addView(kmDone, Ui.margins(new LayoutParams(-2, dp(46)), dp(12), 0, 0, 0));
+        kmOff = button(c, L.s(R.string.tyre_remove), false);
+        kmOff.setOnClickListener(v -> {
+            KmReminder.get(getContext()).clear();
+            fillKm();
+        });
+        st.addView(kmOff, Ui.margins(new LayoutParams(-2, dp(46)), dp(12), 0, 0, 0));
+        right.addView(st, Ui.margins(Ui.lp(-1, -2), 0, dp(8), 0, 0));
+        fillKm();
+    }
+
+    private void saveKm() {
+        int every = parseKm(kmEvery.getText().toString());
+        if (every < 500) {
+            toast(L.s(R.string.rem_km_bad_every));
+            return;
+        }
+        int odo = EnergyMonitor.odometerKm();
+        int from = parseKm(kmFrom.getText().toString());
+        if (from < 0) from = odo;   // vuoto: si parte dai km di oggi
+        if (from <= 0) {
+            toast(L.s(R.string.rem_km_bad_from));
+            return;
+        }
+        KmReminder.get(getContext()).set(every, from);
+        hideKeyboard();
+        toast(L.s(R.string.rem_saved));
+        fillKm();
+    }
+
+    /** «10000», «10.000», «10 000» → km; -1 se vuoto o non si capisce */
+    private static int parseKm(String s) {
+        String d = s.replaceAll("[^0-9]", "");
+        if (d.isEmpty() || d.length() > 7) return -1;
+        return Integer.parseInt(d);
+    }
+
+    /** aggiorna i campi e la riga di stato: «Prossima a 52.300 km · mancano 8.400 km» */
+    private void fillKm() {
+        KmReminder k = KmReminder.get(getContext());
+        int odo = EnergyMonitor.odometerKm();
+        boolean on = k.active();
+        kmEvery.setText(String.valueOf(on ? k.interval() : KmReminder.DEFAULT_INTERVAL));
+        kmFrom.setText(on ? String.valueOf(k.base()) : odo > 0 ? String.valueOf(odo) : "");
+        kmDone.setVisibility(on ? VISIBLE : GONE);
+        kmOff.setVisibility(on ? VISIBLE : GONE);
+        if (!on) {
+            kmStatus.setText(L.s(R.string.rem_km_off));
+            return;
+        }
+        int left = k.remaining(odo);
+        String s = L.f(R.string.rem_km_next, Tagliando.km(k.dueKm()));
+        if (left != Integer.MIN_VALUE) s += " · " + (left <= 0 ? L.s(R.string.rem_km_over) : L.f(R.string.rem_km_left, Tagliando.km(left)));
+        kmStatus.setText(s);
     }
 
     /** promemoria di questo tipo, il prossimo per primo */

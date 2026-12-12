@@ -118,6 +118,18 @@ public final class CarProps {
         }
     }
 
+    /** chiude il collegamento al CarService (la sonda carica wireless lo apre solo per 10 minuti) */
+    public synchronized void disconnect() {
+        Object c = car;
+        forget();
+        if (c == null) return;
+        try {
+            c.getClass().getMethod("disconnect").invoke(c);
+        } catch (Throwable e) {
+            error("scollegamento", e);
+        }
+    }
+
     private synchronized void forget() {
         connected = false;
         car = null;
@@ -179,6 +191,36 @@ public final class CarProps {
         Object m = manager();
         if (m == null) return null;
         return m.getClass().getMethod("get" + kind + "Property", int.class, int.class).invoke(m, prop, areaFor(prop));
+    }
+
+    /**
+     * Chat T 07/12/2026 (sonda carica wireless, solo lettura): tutte le proprietà dell'elenco dell'auto che si lasciano
+     * leggere, come testo («id → valore»). Il tipo si ricava dai bit alti dell'ID (stringa, booleano, intero, decimale);
+     * vettori e byte si saltano. Una proprietà che rifiuta la lettura (permesso, area) si salta senza errore nel log:
+     * sull'auto sono molte e non servono qui.
+     */
+    public synchronized java.util.Map<Integer, String> dumpAll() {
+        java.util.Map<Integer, String> out = new java.util.TreeMap<>();
+        try {
+            readList();
+            Object m = manager();
+            if (m == null) return out;
+            for (Map.Entry<Integer, Integer> e : new HashMap<>(areaOf).entrySet()) {
+                int id = e.getKey(), type = id & 0x00FF0000;
+                String kind = type == 0x00100000 ? "String" : type == 0x00200000 ? "Boolean"
+                        : type == 0x00400000 ? "Int" : type == 0x00600000 ? "Float" : null;
+                if (kind == null) continue;
+                try {
+                    Object v = m.getClass().getMethod("get" + kind + "Property", int.class, int.class).invoke(m, id, e.getValue());
+                    out.put(id, String.valueOf(v));
+                } catch (Throwable ignored) {
+                    // proprietà non leggibile per questo launcher: prevista per molte, si salta
+                }
+            }
+        } catch (Throwable t) {
+            error("lettura completa", t);
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ letture e scritture

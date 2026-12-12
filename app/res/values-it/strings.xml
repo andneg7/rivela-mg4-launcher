@@ -26,6 +26,10 @@
     <string name="log_saving" formatted="false">Scrivo il log…</string>
     <string name="save_log_sub" formatted="false">Un log intero nella memoria dell\'auto, e sulla chiavetta se c\'è</string>
     <string name="set_black_roof" formatted="false">Tetto nero</string>
+    <string name="set_trim_title" formatted="false">Allestimento</string>
+    <string name="set_trim_18" formatted="false">cerchi 18″</string>
+    <string name="set_trim_18xp" formatted="false">cerchi 18″ · pinze arancioni</string>
+    <string name="set_trim_17" formatted="false">cerchi 17″</string>
     <string name="set_bodywork" formatted="false">CARROZZERIA</string>
     <string name="tyre_title" formatted="false">CAMBIO GOMME</string>
     <string name="tyre_tile" formatted="false">GOMME  ›</string>
@@ -75,6 +79,21 @@
     <string name="rem_month_before" formatted="false">Un mese prima</string>
     <string name="rem_at_due" formatted="false">Alla scadenza</string>
     <string name="rem_in_month" formatted="false">Tra un mese</string>
+    <string name="rem_km_title" formatted="false">PROMEMORIA KM · INVERSIONE GOMME</string>
+    <string name="rem_km_every_hint" formatted="false">Ogni (km)</string>
+    <string name="rem_km_from_hint" formatted="false">Ultima a (km)</string>
+    <string name="rem_km_save" formatted="false">Salva km</string>
+    <string name="rem_km_done" formatted="false">Fatto</string>
+    <string name="rem_km_done_toast" formatted="false">Segnato: si riparte dai km di oggi</string>
+    <string name="rem_km_off" formatted="false">Spento. Scrivi ogni quanti km e premi «Salva km».</string>
+    <string name="rem_km_next">Prossima a %1$s</string>
+    <string name="rem_km_left">mancano %1$s</string>
+    <string name="rem_km_over" formatted="false">SCADUTA</string>
+    <string name="rem_km_bad_every" formatted="false">Scrivi ogni quanti km (almeno 500)</string>
+    <string name="rem_km_bad_from" formatted="false">Km dell\'auto non noti: scrivi a che km è stata l\'ultima inversione</string>
+    <string name="rem_km_popup" formatted="false">Inversione dei pneumatici</string>
+    <string name="rem_km_popup_when">Promemoria ogni %1$s · scadenza a %2$s</string>
+    <string name="rem_km_later" formatted="false">Più tardi</string>
     <string name="rem_popup_title" formatted="false">PROMEMORIA</string>
     <string name="rem_kind_tyres" formatted="false">GOMME</string>
     <string name="rem_kind_service" formatted="false">TAGLIANDO</string>

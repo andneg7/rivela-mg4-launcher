@@ -93,7 +93,6 @@ public final class AppCatalog {
             new Known("@src_radio", "com.saicmotor.hmi.radio", "com.saicmotor.hmi.radio.app.RadioHomeActivity", "radio"),
             new Known("@app_music", "com.saicmotor.hmi.music", "com.saicmotor.hmi.music.ui.activity.MusicActivity", "music"),
             new Known("YouTube", OWN, OWN + ".YouTubeActivity", "play"),          // sito mobile, video solo in P
-            new Known("Netflix", OWN, OWN + ".NetflixActivity", "play"),          // apre l'app o propone Aurora Store
             new Known("Prime Video", OWN, OWN + ".PrimeVideoActivity", "play"),
             new Known("Metrolist", OWN, OWN + ".MetrolistActivity", "music"),     // 27/11/2026: apre Metrolist o la installa da GitHub
             new Known("MG4Link", OWN, OWN + ".Mg4LinkActivity", "projection"), // 01/12/2026 Chat N: versione e installazione di MG4Link
@@ -234,7 +233,7 @@ public final class AppCatalog {
         for (ResolveInfo ri : pm.queryIntentActivities(launcher, 0)) {
             String pkg = ri.activityInfo.packageName;
             if (pkg.equals(app.getPackageName()) || systemPackage(pkg)) continue;
-            // quelle che hanno già la loro tessera nel gruppo Rivela (YouTube → SmartTube, Netflix, Prime Video)
+            // quelle che hanno già la loro tessera nel gruppo Rivela (YouTube → SmartTube, Prime Video)
             if (hasOwnTile(pkg)) continue;
             if (!seen.add(pkg + "/" + ri.activityInfo.name)) continue;
             String name = String.valueOf(ri.loadLabel(pm));
@@ -253,7 +252,7 @@ public final class AppCatalog {
     }
 
     private static boolean hasOwnTile(String pkg) {
-        return "com.netflix.mediaclient".equals(pkg) || "com.amazon.avod.thirdpartyclient".equals(pkg) || SmartTube.is(pkg)
+        return "com.amazon.avod.thirdpartyclient".equals(pkg) || SmartTube.is(pkg)
                 || com.mg4.launcher.svc.Metrolist.PKG.equals(pkg);
     }
 
@@ -357,6 +356,11 @@ public final class AppCatalog {
     }
 
     public Drawable originalIcon(App a) {
+        if (com.mg4.launcher.svc.Mg4Link.PKG.equals(a.packageName)) {
+            // Android Auto: icona dell'APK AllGo originale, non quella di MG4Link (null = tiene quella di prima)
+            Drawable allgo = com.mg4.launcher.svc.AllgoIcon.get(app);
+            if (allgo != null) return allgo;
+        }
         try {
             return a.component != null ? pm.getActivityIcon(a.component) : pm.getApplicationIcon(a.packageName);
         } catch (Exception e) {

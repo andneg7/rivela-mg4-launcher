@@ -25,12 +25,15 @@ public final class MsgListener extends NotificationListenerService {
     static final int TEXTS_PER_APP = 3;
     private static final int MAX_FROM = 60, MAX_BODY = 300;
     static volatile boolean connected;
+    /** v8: identificativo (8 cifre esadecimali dalla chiave della notifica) → chiave, per chiudere la notifica chiesta dall'auto */
+    private static volatile java.util.Map<String, String> keyById = java.util.Collections.emptyMap();
+    private static volatile MsgListener instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable recount = this::recount;
-    /** finché ci sono messaggi, i numeri si ripetono ogni 5 min: l'auto toglie le icone se non sente niente per 12 min.
+    /** finché ci sono messaggi, i numeri si ripetono ogni minuto (v8; prima 5 min): l'auto toglie le icone se non sente niente per 12 min.
      *  Senza auto collegata il giro costa solo un controllo: CarLink non apre il Bluetooth. Non sveglia il telefono. */
-    private static final long REPEAT_MS = 5 * 60_000;
+    private static final long REPEAT_MS = 60_000;   // v8: ogni minuto, così le chiusure chieste dall'auto arrivano presto
     private final Runnable repeat = new Runnable() {
         @Override public void run() {
             if (whatsapp + telegram + sms == 0) return;
@@ -39,13 +42,37 @@ public final class MsgListener extends NotificationListenerService {
         }
     };
 
+    /** v8: l'auto ha risposto «OK N del=id1,id2»: chiude le notifiche di quei messaggi (ogni chat si chiude intera) */
+    static void dismissIds(String[] ids) {
+        final MsgListener l = instance;
+        if (l == null || !connected) return;
+        final java.util.Map<String, String> map = keyById;
+        l.handler.post(() -> {
+            for (String id : ids) {
+                String key = map.get(id);
+                if (key == null) continue;   // già chiusa o non più tra le notifiche
+                try {
+                    l.cancelNotification(key);
+                } catch (RuntimeException e) {
+                    CarLink.status = "notifica non chiusa: " + e.getClass().getSimpleName();
+                }
+            }
+        });
+    }
+
+    private static String idOf(StatusBarNotification sbn) {
+        return String.format(java.util.Locale.US, "%08x", sbn.getKey().hashCode());
+    }
+
     @Override public void onListenerConnected() {
+        instance = this;
         connected = true;
         schedule();
     }
 
     @Override public void onListenerDisconnected() {
         connected = false;
+        if (instance == this) instance = null;
         handler.removeCallbacks(recount);
         handler.removeCallbacks(repeat);
         // accesso tolto: l'app non vede più i messaggi, quindi all'auto si manda zero e le icone in home spariscono
@@ -62,9 +89,11 @@ public final class MsgListener extends NotificationListenerService {
     }
 
     @Override public void onDestroy() {
+        ObdBridge.stop();
         handler.removeCallbacks(recount);
         handler.removeCallbacks(repeat);
         connected = false;
+        if (instance == this) instance = null;
         super.onDestroy();
     }
 
@@ -84,6 +113,7 @@ public final class MsgListener extends NotificationListenerService {
     private void recount() {
         int w = 0, t = 0, s = 0;
         java.util.List<Msg> mw = new java.util.ArrayList<>(), mt = new java.util.ArrayList<>(), ms = new java.util.ArrayList<>();
+        java.util.Map<String, String> ids = new java.util.HashMap<>();
         StatusBarNotification[] all;
         try {
             all = getActiveNotifications();
@@ -96,6 +126,7 @@ public final class MsgListener extends NotificationListenerService {
                 String pkg = sbn.getPackageName();
                 int n = count(sbn);
                 if (n == 0) continue;
+                ids.put(idOf(sbn), sbn.getKey());
                 if (in(pkg, WHATSAPP)) {
                     w += n;
                     collect(sbn, mw);
@@ -117,6 +148,7 @@ public final class MsgListener extends NotificationListenerService {
         telegram = t;
         sms = s;
         textLines = java.util.Collections.unmodifiableList(lines);
+        keyById = ids;
         if (changed) CarLink.send(this, "cambio");
         handler.removeCallbacks(repeat);
         if (w + t + s > 0) handler.postDelayed(repeat, REPEAT_MS);
@@ -142,11 +174,13 @@ public final class MsgListener extends NotificationListenerService {
     private static final class Msg {
         final String from, body;
         final long time;
+        final String id;
 
-        Msg(String from, String body, long time) {
+        Msg(String from, String body, long time, String id) {
             this.from = from;
             this.body = body;
             this.time = time;
+            this.id = id;
         }
     }
 
@@ -174,14 +208,14 @@ public final class MsgListener extends NotificationListenerService {
                 if (text == null || sender == null) continue;   // senza mittente è un messaggio tuo
                 if (isSelf(x, sender, person)) continue;   // v7: messaggio tuo con il tuo nome («Tu», «You»…)
                 String from = group ? conv + " · " + sender : sender.toString();
-                out.add(new Msg(from, text.toString(), b.getLong("time", n.when)));
+                out.add(new Msg(from, text.toString(), b.getLong("time", n.when), idOf(sbn)));
             }
             return;
         }
         CharSequence title = x.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence text = x.getCharSequence(Notification.EXTRA_BIG_TEXT);
         if (text == null) text = x.getCharSequence(Notification.EXTRA_TEXT);
-        if (title != null && text != null) out.add(new Msg(title.toString(), text.toString(), n.when));
+        if (title != null && text != null) out.add(new Msg(title.toString(), text.toString(), n.when, idOf(sbn)));
     }
 
     /** nomi che WhatsApp e Telegram danno ai tuoi messaggi quando non dicono chi sei (it, en) */
@@ -219,7 +253,7 @@ public final class MsgListener extends NotificationListenerService {
         for (int i = 0; i < msgs.size() && i < TEXTS_PER_APP; i++) {
             Msg m = msgs.get(i);
             lines.add("RIVELA-TXT 1 app=" + app + " t=" + m.time + " from=" + b64(cut(m.from, MAX_FROM))
-                    + " body=" + b64(cut(m.body, MAX_BODY)));
+                    + " body=" + b64(cut(m.body, MAX_BODY)) + " id=" + m.id);
         }
     }
 

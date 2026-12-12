@@ -70,6 +70,8 @@ final class ConsumiView extends LinearLayout {
     private final TextView splitDrive, splitAcc, splitCar;
     /** 01/12/2026 (l'utente): clima acceso da remoto, contato a parte e fuori dai consumi */
     private final TextView remoteTv;
+    /** riga del clima da remoto: solo testo (il tasto «Tabella» è passato in «Clima remoto» nell'intestazione, 11/12/2026) */
+    private final LinearLayout remoteRow;
     private final Chart chart;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -83,6 +85,11 @@ final class ConsumiView extends LinearLayout {
     private Runnable onTrips;
 
     void setOnTrips(Runnable r) { onTrips = r; }
+
+    /** 05/12/2026: apre la tabella del clima da remoto (la dà EnergyScreen) */
+    private Runnable onClimate;
+
+    void setOnClimate(Runnable r) { onClimate = r; }
 
     ConsumiView(Context c, Theme t, FrameLayout confirmRoot) {
         this(c, t, confirmRoot, false, null);
@@ -276,6 +283,14 @@ final class ConsumiView extends LinearLayout {
         head.addView(titleTv, Ui.lpWeight(0, -2, 1));
         // 02/12/2026 (l'utente, «Riepilogo viaggi»): tasto «Viaggi» per lo Storico viaggi (TripsView, aperto da EnergyScreen)
         if (!chargesOnly) {
+            // 11/12/2026 (l'utente): sezione «Clima remoto» prima di «Viaggi» (apre la tabella dei precondizionamenti)
+            TextView climate = Ui.oneLine(Ui.text(c, it ? "Clima remoto" : "Remote climate", 20, WHITE, Ui.REGULAR));
+            climate.setGravity(Gravity.CENTER);
+            climate.setPadding(dp(22), 0, dp(22), 0);
+            climate.setBackground(NewHomeView.pressChip(c, 0x2EFFFFFF, 22, t));
+            climate.setClickable(true);
+            climate.setOnClickListener(v -> { if (onClimate != null) onClimate.run(); });
+            head.addView(climate, Ui.margins(new LayoutParams(-2, dp(44)), 0, 0, dp(10), 0));
             TextView trips = Ui.oneLine(Ui.text(c, it ? "Viaggi" : "Trips", 20, WHITE, Ui.REGULAR));
             trips.setGravity(Gravity.CENTER);
             trips.setPadding(dp(22), 0, dp(22), 0);
@@ -306,8 +321,11 @@ final class ConsumiView extends LinearLayout {
         right.addView(head);
         right.addView(splitBox, Ui.margins(new LayoutParams(-1, -2), 0, dp(16), 0, 0));
         remoteTv = Ui.oneLine(Ui.text(c, "", 16, DIM, Ui.REGULAR));
-        remoteTv.setVisibility(GONE);
-        right.addView(remoteTv, Ui.margins(new LayoutParams(-1, -2), 0, dp(10), 0, 0));
+        remoteRow = Ui.row(c);
+        remoteRow.setGravity(Gravity.CENTER_VERTICAL);
+        remoteRow.addView(remoteTv, Ui.lpWeight(0, -2, 1));
+        remoteRow.setVisibility(GONE);
+        right.addView(remoteRow, Ui.margins(new LayoutParams(-1, -2), 0, dp(8), 0, 0));
         FrameLayout cf = new FrameLayout(c);
         chart = new Chart(c);
         cf.addView(chart, new FrameLayout.LayoutParams(-1, -1));
@@ -922,7 +940,7 @@ final class ConsumiView extends LinearLayout {
      */
     private void showRemote(boolean it) {
         com.mg4.launcher.svc.RemoteClimate.Session s = com.mg4.launcher.svc.RemoteClimate.last();
-        if (s == null) { remoteTv.setVisibility(GONE); return; }
+        if (s == null) { remoteRow.setVisibility(GONE); return; }
         boolean on = com.mg4.launcher.svc.RemoteClimate.running();
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder("● ");
         b.setSpan(new android.text.style.ForegroundColorSpan(SplitBar.COLORS[1]), 0, b.length(), 0);
@@ -939,7 +957,7 @@ final class ConsumiView extends LinearLayout {
         if (day[1] >= 2) b.append(it ? " · oggi " : " · today ").append(String.format(L.locale(), "%.2f kWh (%.1f%%)", day[0],
                 com.mg4.launcher.svc.RemoteClimate.percent(day[0])));
         Same.text(remoteTv, b);
-        remoteTv.setVisibility(VISIBLE);
+        remoteRow.setVisibility(VISIBLE);
     }
 
     private android.text.SpannableStringBuilder legend(int color, String name, float kwh, float tot, boolean first) {

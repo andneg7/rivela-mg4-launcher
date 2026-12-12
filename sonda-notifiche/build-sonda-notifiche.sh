@@ -14,8 +14,8 @@ KEYSTORE="${KEYSTORE:-$ROOT/keys/telefono.p12}"
 KEY_PASS="${KEY_PASS:-android}"
 KEY_ALIAS="${KEY_ALIAS:-telefono}"
 # deve restare uguale a MainActivity.VERSION
-VERSION_CODE=7
-VERSION_NAME=7
+VERSION_CODE=10
+VERSION_NAME=10
 
 rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/tools" "$OUT/res" "$OUT/gen"

@@ -375,7 +375,8 @@ final class BatteriaView extends FrameLayout {
         if (Obd.busy()) return;
         readBtn.setEnabled(false);
         readBtn.setAlpha(0.5f);
-        if (!com.mg4.launcher.svc.PhoneCalls.phoneConnected()) {
+        // ponte OBD acceso (11/12/2026): il dongle passa dal telefono, che quindi resta collegato all'auto
+        if (Obd.viaPhone(getContext()) || !com.mg4.launcher.svc.PhoneCalls.phoneConnected()) {
             runRead(false);
             return;
         }

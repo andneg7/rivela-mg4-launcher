@@ -13,8 +13,8 @@ public final class CarRims {
     private CarRims() {}
 
     public static final int LUX18 = 0, XPOWER = 1, LUX17 = 2;
-    /** Nomi da mostrare nelle impostazioni, nello stesso ordine. */
-    public static final String[] NAMES = {"Luxury/Trophy 18″", "X-Power", "Luxury MY22 17″"};
+    /** Allestimenti da mostrare nelle impostazioni, nello stesso ordine (0, 1, 2 come salvato). */
+    public static final String[] NAMES = {"Luxury / Trophy", "X-Power", "Luxury MY22"};   // 07/12/2026: allestimenti (prima con la misura dei cerchi); la chiave salvata non cambia
     private static final String[] SUFFIX = {"", "_xp", "_17"};
 
     public static final String KEY = "cerchi";

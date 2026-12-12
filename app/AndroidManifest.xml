@@ -160,7 +160,7 @@
             android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
             android:exported="false" />
 
-        <!-- 1.0.1.100: Netflix e Prime Video (apre l'app o propone di installarla con Aurora Store) -->
+        <!-- 1.0.1.100: Prime Video (apre l'app o propone di installarla con Aurora Store) -->
         <activity
             android:name=".StreamingActivity"
             android:taskAffinity="com.mg4.launcher.streaming"
@@ -169,7 +169,6 @@
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:configChanges="uiMode|orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|locale|layoutDirection|density|fontScale"
             android:exported="false" />
-        <activity-alias android:name=".NetflixActivity" android:label="Netflix" android:targetActivity=".StreamingActivity" android:exported="false" />
         <activity-alias android:name=".PrimeVideoActivity" android:label="Prime Video" android:targetActivity=".StreamingActivity" android:exported="false" />
         <!-- 27/11/2026 (chat D): Metrolist, lettore di YouTube Music installato dall'APK ufficiale di GitHub (svc/Metrolist) -->
         <activity-alias android:name=".MetrolistActivity" android:label="Metrolist" android:targetActivity=".StreamingActivity" android:exported="false" />
@@ -260,6 +259,16 @@
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+        <!-- Chat T 06/12/2026: sonda solo log delle notifiche di sistema (telefono in carica wireless); spenta di serie -->
+        <service
+            android:name=".svc.NotifProbe"
+            android:label="@string/app_name"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
     </application>

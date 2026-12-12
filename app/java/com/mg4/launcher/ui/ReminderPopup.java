@@ -12,6 +12,8 @@ import android.widget.TextView;
 import com.mg4.launcher.L;
 import com.mg4.launcher.R;
 import com.mg4.launcher.svc.Diag;
+import com.mg4.launcher.svc.EnergyMonitor;
+import com.mg4.launcher.svc.KmReminder;
 import com.mg4.launcher.svc.Reminders;
 import com.mg4.launcher.svc.Tagliando;
 import com.mg4.launcher.svc.VehicleClient;
@@ -41,6 +43,8 @@ public final class ReminderPopup {
 
     // 28/11 (l'utente): tagliando scaduto = avviso con suono; «OK» lo zittisce fino al prossimo avvio del launcher,
     // «Non mostrare più» fino al prossimo tagliando salvato (Tagliando.muteAlert)
+    // 11/12 (l'utente): promemoria a km delle gomme: «Più tardi» lo zittisce fino al prossimo avvio, «Fatto» riparte dai km di oggi
+    private static boolean kmAnswered;
     private static boolean serviceAnswered;
     private static Tagliando serviceData;
     // 28/11 (l'utente): al posto del doppio bip il jingle «Campanella» (app/assets/tagliando, creato da
@@ -91,7 +95,8 @@ public final class ReminderPopup {
             Tagliando t = serviceData;
             if (t.homeLevel() == Tagliando.LEVEL_DUE && !t.alertMuted()) service = t;
         }
-        if (e == null && service == null) return;
+        boolean km = !kmAnswered && KmReminder.get(root.getContext()).due(EnergyMonitor.odometerKm());
+        if (e == null && service == null && !km) return;
         String wait = null;
         if (!root.isAttachedToWindow() || !root.hasWindowFocus()) wait = "launcher senza fuoco (altra finestra davanti)";
         else {
@@ -106,7 +111,8 @@ public final class ReminderPopup {
         }
         lastWait = "";
         if (service != null) showService(root, service);
-        else show(root, data, e);
+        else if (e != null) show(root, data, e);
+        else showKm(root, KmReminder.get(root.getContext()));
     }
 
     /** tagliando scaduto: avviso con suono, «Non mostrare più» e «OK» */
@@ -146,6 +152,38 @@ public final class ReminderPopup {
         veil.addView(card, new FrameLayout.LayoutParams(Ui.dp(c, 980), -2, Gravity.CENTER));
         root.addView(veil, new FrameLayout.LayoutParams(-1, -1));
         startBeep();
+    }
+
+    /** inversione gomme (o altro intervallo a km) scaduta: «Più tardi» e «Fatto» */
+    private static void showKm(FrameLayout root, KmReminder k) {
+        Context c = root.getContext();
+        int odo = EnergyMonitor.odometerKm();
+        Diag.put("promemoria.km", "avviso mostrato · scadenza " + k.dueKm() + " km, odometro " + odo);
+        FrameLayout veil = new FrameLayout(c);
+        veil.setTag(TAG);
+        veil.setBackgroundColor(SCRIM);
+        veil.setClickable(true);
+        LinearLayout card = card(c);
+        TextView label = Ui.text(c, L.s(R.string.rem_popup_title) + " · " + L.s(R.string.rem_kind_tyres), 17, SOFT, MyCarScreen.semi(c));
+        label.setLetterSpacing(0.2f);
+        card.addView(label);
+        TextView text = Ui.text(c, L.s(R.string.rem_km_popup), 30, WHITE, Ui.MEDIUM);
+        text.setMaxLines(3);
+        text.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(text, Ui.margins(Ui.lp(-1, -2), 0, Ui.dp(c, 12), 0, 0));
+        TextView sum = Ui.text(c, L.f(R.string.rem_km_popup_when, Tagliando.km(k.interval()), Tagliando.km(k.dueKm())), 20, SOFT, Ui.REGULAR);
+        sum.setMaxLines(2);
+        card.addView(sum, Ui.margins(Ui.lp(-1, -2), 0, Ui.dp(c, 10), 0, 0));
+        LinearLayout bar = Ui.row(c);
+        bar.setGravity(Gravity.END);
+        card.addView(bar, Ui.margins(Ui.lp(-1, -2), 0, Ui.dp(c, 28), 0, 0));
+        addButton(c, bar, veil, L.s(R.string.rem_km_later), false, () -> {
+            kmAnswered = true;   // fino al prossimo avvio del launcher
+            Diag.put("promemoria.km", "Più tardi");
+        });
+        addButton(c, bar, veil, L.s(R.string.rem_km_done), true, () -> k.done(EnergyMonitor.odometerKm()));
+        veil.addView(card, new FrameLayout.LayoutParams(Ui.dp(c, 980), -2, Gravity.CENTER));
+        root.addView(veil, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private static LinearLayout card(Context c) {

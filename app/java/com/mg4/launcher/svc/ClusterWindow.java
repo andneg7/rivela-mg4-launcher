@@ -38,7 +38,7 @@ import com.mg4.launcher.ui.ClusterPageTest;
  * {@code quadro.pagina}, {@code quadro.schermi}.
  */
 public final class ClusterWindow {
-    static final int PAGE_PROP = 0x21407b18, PAGE_NAVI = 1;
+    static final int PAGE_PROP = 0x21407b18, PAGE_NAVI = 1, PAGE_MEDIA = 2;
     /**
      * Chat T 30/11/2026 (l'utente): pagine della finestra con il joystick destro, come i moduli di MG4Control. Col tasto
      * «due finestre» l'auto porta il joystick sul quadro (modo {@link #SWC_CLUSTER} di VehicleClient.swcNow); allora
@@ -82,7 +82,7 @@ public final class ClusterWindow {
      * serie frecce e pagine accese. La scelta della navigazione sta nelle preferenze del launcher ({@code mg4launcher}),
      * le stesse del riquadro della home: con la mappa sul quadro il riquadro la lascia (MapCardView ascolta la chiave).
      */
-    private static final String PREFS = "quadro_pagine", KEY_PAGES = "pagine";
+    private static final String PREFS = "quadro_pagine", KEY_PAGES = "pagine";   // «letto» e «lettoTelefono»: ignorate (11/12/2026, sempre attivi)
     public static final String LAUNCHER_PREFS = "mg4launcher", KEY_NAV = "quadroNavigazione";
     public static final int NAV_OFF = 0, NAV_ARROWS = 1, NAV_MAP = 2;
 
@@ -99,6 +99,7 @@ public final class ClusterWindow {
         Diag.put("quadro.impostazioni", "navigazione " + (v == NAV_OFF ? "spenta" : v == NAV_MAP ? "mappa" : "frecce"));
     }
 
+    /** l'utente 11/12/2026: pagine Messaggi del quadro (e tasto centrale «letto») acceso di serie, con interruttore */
     public static boolean pagesOn(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAGES, true);
     }
@@ -107,13 +108,14 @@ public final class ClusterWindow {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAGES, on).apply();
         Diag.put("quadro.impostazioni", "pagine del joystick " + (on ? "accese" : "spente"));
     }
+
     /**
      * Chat E 02/12/2026 (l'utente: «popup di ricarica sul quadro»): quando parte una ricarica la finestra mostra la pagina
      * Ricarica (e in DC la curva) e resta aperta finché la ricarica dura. Impostazioni › Home › Quadro strumenti:
-     * acceso/spento (di serie acceso) e dove compare (solo scheda Navigazione, di serie, oppure ogni scheda).
+     * acceso/spento (di serie acceso) e dove compare (solo scheda Navigazione, di serie, solo Media oppure ogni scheda).
      */
     private static final String KEY_CHARGE = "caricaPopup", KEY_CHARGE_WHERE = "caricaDove";
-    public static final int CHARGE_ON_NAVI = 0, CHARGE_ON_ALL = 1;
+    public static final int CHARGE_ON_NAVI = 0, CHARGE_ON_ALL = 1, CHARGE_ON_MEDIA = 2;
     /** «in carica» deve restare vero 10 s prima di aprire (il cavo si riconosce in ritardo e lo stato oscilla 5/2/1) */
     private static final long CHARGE_OPEN_MS = 10_000;
     /** …e «non in carica» 10 s di fila per chiudere */
@@ -131,13 +133,13 @@ public final class ClusterWindow {
     }
 
     public static int chargeWhere(Context c) {
-        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_CHARGE_WHERE, CHARGE_ON_NAVI) == CHARGE_ON_ALL
-                ? CHARGE_ON_ALL : CHARGE_ON_NAVI;
+        int v = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_CHARGE_WHERE, CHARGE_ON_NAVI);
+        return v == CHARGE_ON_ALL || v == CHARGE_ON_MEDIA ? v : CHARGE_ON_NAVI;
     }
 
     public static void setChargeWhere(Context c, int v) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_CHARGE_WHERE, v).apply();
-        Diag.put("quadro.impostazioni", "popup ricarica su " + (v == CHARGE_ON_ALL ? "ogni scheda" : "solo Navigazione"));
+        Diag.put("quadro.impostazioni", "popup ricarica su " + (v == CHARGE_ON_ALL ? "ogni scheda" : v == CHARGE_ON_MEDIA ? "solo Media" : "solo Navigazione"));
     }
 
     /** dati dello stato ricarica letti dal thread bg a ogni giro */
@@ -195,6 +197,10 @@ public final class ClusterWindow {
     private long chgSince, idleSince;
     private boolean chgIdleSeen, chgShown;
 
+    /** istanza attiva (tra start e stop), per il tasto centrale che arriva dal servizio di accessibilità */
+    private static volatile ClusterWindow current;
+    private long centerLastAt = Long.MIN_VALUE / 2;
+
     ClusterWindow(Context c, Handler bg) {
         app = c.getApplicationContext();
         this.bg = bg;
@@ -219,6 +225,7 @@ public final class ClusterWindow {
             Diag.error("quadro.joystick", "avviso dei tasti non ricevibile: " + e);
             return;
         }
+        current = this;
         tabPolling = true;
         bg.post(tabPoll);
     }
@@ -253,6 +260,45 @@ public final class ClusterWindow {
             int tab = cp != null && cp.ready() ? cp.getIntQuiet(PAGE_PROP) : Integer.MIN_VALUE;
             main.post(() -> onStep(step, mode, tab));
         });
+    }
+
+    /**
+     * l'utente 05/12: tasto centrale del joystick (KEYCODE_SWC_CENTER 301, visto da BootAccessibility, thread principale).
+     * Con il joystick sul quadro, la scheda Navigazione e una pagina Messaggi a schermo, il messaggio della pagina è
+     * letto: sparisce dal quadro, dall'icona e dal riquadro in home (e la notifica sul telefono si chiude). Il tasto non si blocca.
+     */
+    public static void centerKey() {
+        ClusterWindow w = current;
+        if (w == null) return;   // 11/12/2026 (l'utente): segue l'interruttore delle pagine (senza pagine non c'è messaggio)
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - w.centerLastAt < 350) return;   // l'auto manda a volte due DOWN per una pressione
+        w.centerLastAt = now;
+        w.bg.post(() -> {
+            int mode = VehicleClient.swcNow();
+            CarProps cp = VehicleClient.carProps();
+            int tab = cp != null && cp.ready() ? cp.getIntQuiet(PAGE_PROP) : Integer.MIN_VALUE;
+            w.main.post(() -> w.onCenter(mode, tab));
+        });
+    }
+
+    /** thread principale: segna come letto il messaggio della pagina mostrata */
+    private void onCenter(int mode, int tab) {
+        if (keys == null) return;   // launcher chiuso nel frattempo
+        String what;
+        if (mode != SWC_CLUSTER) return;   // joystick non sul quadro: il centro è della radio o del clima
+        if (tab != PAGE_NAVI) what = "scheda " + (tab == Integer.MIN_VALUE ? "non letta" : String.valueOf(tab)) + ": niente da fare";
+        else if (!pagesOn(app) || view == null || !isMsg(shown) || msgPage == null) what = "nessuna pagina Messaggi a schermo";
+        else {
+            MsgProbe.Msg m = msgPage.message();
+            if (m == null) what = "pagina senza messaggio";
+            else {
+                MsgProbe.dismiss(m);   // la pagina si aggiorna da sola (ascolto di MsgProbe)
+                MsgProbe.dismissOnPhone(m);   // 11/12/2026 (l'utente): chiude sempre anche la notifica sul telefono
+                what = "messaggio della pagina " + shown + " segnato come letto (e chiesto al telefono)";
+            }
+        }
+        Diag.put("quadro.letto", "centro · modo " + mode + " · scheda "
+                + (tab == Integer.MIN_VALUE ? "?" : String.valueOf(tab)) + " → " + what);
     }
 
     /** thread principale: pagina successiva (+1) o precedente (−1) se il joystick è sul quadro e la scheda è Navigazione */
@@ -294,7 +340,7 @@ public final class ClusterWindow {
         last = s;
         if (page != lastPage) {
             lastPage = page;
-            Diag.put("quadro.pagina", page == Integer.MIN_VALUE ? "non letta" : page + (page == PAGE_NAVI ? " (navigazione)" : ""));
+            Diag.put("quadro.pagina", page == Integer.MIN_VALUE ? "non letta" : page + (page == PAGE_NAVI ? " (navigazione)" : page == PAGE_MEDIA ? " (media, da verificare)" : ""));
         }
         refresh(page == Integer.MIN_VALUE ? "pagina del quadro non letta" : "pagina " + page + " sul quadro");
     }
@@ -405,7 +451,7 @@ public final class ClusterWindow {
         if (cs != null) onCharge(cs);
         if (tab != lastPage) {
             lastPage = tab;
-            Diag.put("quadro.pagina", tab == Integer.MIN_VALUE ? "non letta" : tab + (tab == PAGE_NAVI ? " (navigazione)" : ""));
+            Diag.put("quadro.pagina", tab == Integer.MIN_VALUE ? "non letta" : tab + (tab == PAGE_NAVI ? " (navigazione)" : tab == PAGE_MEDIA ? " (media, da verificare)" : ""));
         }
         refresh(tab == Integer.MIN_VALUE ? "pagina del quadro non letta" : "pagina " + tab + " sul quadro");
     }
@@ -441,6 +487,7 @@ public final class ClusterWindow {
 
     /** alla chiusura: finestra e ascoltatore degli schermi */
     void stop() {
+        if (current == this) current = null;
         hide("chiusura del launcher");
         if (keys != null) {
             try {
@@ -586,9 +633,11 @@ public final class ClusterWindow {
         return navChoice(app) == NAV_MAP && lastPage == PAGE_NAVI;
     }
 
-    /** popup ricarica aperto e nel posto scelto (solo Navigazione, oppure ogni scheda) */
+    /** popup ricarica aperto e nel posto scelto (solo Navigazione, solo Media, oppure ogni scheda) */
     private boolean chargeVisible() {
-        return chargeOpen && (chargeWhere(app) == CHARGE_ON_ALL || lastPage == PAGE_NAVI);
+        if (!chargeOpen) return false;
+        int where = chargeWhere(app);
+        return where == CHARGE_ON_ALL || lastPage == (where == CHARGE_ON_MEDIA ? PAGE_MEDIA : PAGE_NAVI);
     }
 
     /** thread bg: stato della ricarica dall'auto e dati del popup; null se l'auto non risponde */

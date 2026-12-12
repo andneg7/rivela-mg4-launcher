@@ -47,10 +47,19 @@ public final class Confirm {
 
     /** contenuto a piacere sotto il titolo, con un solo pulsante di chiusura */
     public static void panel(FrameLayout root, Theme t, String title, View content, String close) {
+        panel(root, t, title, content, close, null);
+    }
+
+    /**
+     * Come sopra; {@code then} parte dopo «Chiudi». Restituisce il velo del popup: chi apre un secondo popup sopra
+     * lo nasconde (setVisibility GONE) e lo rimostra alla chiusura del secondo, così i due pannelli non si sovrappongono.
+     */
+    public static View panel(FrameLayout root, Theme t, String title, View content, String close, Runnable then) {
         Sheet s = new Sheet(root, t, 40, 34);
         s.title(title, 30).add(content, 20);
-        s.addButton(s.buttonBar(26), close, true, null);
+        s.addButton(s.buttonBar(26), close, true, then);
         s.show(980);
+        return s.veil;
     }
 
     /** campo di testo con la tastiera del sistema, tutto in maiuscolo (es. codice del paese dei loghi) */
@@ -219,6 +228,17 @@ public final class Confirm {
         b.setGravity(Gravity.CENTER);
         b.setPadding(Ui.tp(c, 22), 0, Ui.tp(c, 22), 0);
         b.setBackground(choiceBg(c, t, on, 16));
+        b.setClickable(l != null);
+        if (l != null) b.setOnClickListener(l);
+        return b;
+    }
+
+    /** interruttore Spento/Acceso: la scelta attiva è blu con scritta bianca (05/12/2026, l'utente), l'altra resta come le scelte normali */
+    static TextView switchChip(Context c, Theme t, String text, boolean on, View.OnClickListener l) {
+        TextView b = Ui.text(c, text, Ui.ts(20), on ? 0xFFFFFFFF : t.text, Ui.MEDIUM);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(Ui.tp(c, 22), 0, Ui.tp(c, 22), 0);
+        b.setBackground(on ? Ui.pressable(c, GLASS_BLUE, 16 * Ui.K, t) : choiceBg(c, t, false, 16));
         b.setClickable(l != null);
         if (l != null) b.setOnClickListener(l);
         return b;

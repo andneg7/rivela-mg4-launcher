@@ -160,12 +160,14 @@ final class TyresTopView extends View {
 
     // riquadro dell'auto nella vista: ox, oy, scala
     private float ox, oy, k;
+    private static final float HEAD = 70;   // dp riservati sopra il muso per il pulsante «GOMME ›»
 
     private void build() {
-        float carH = getHeight() - dp(40);
+        // 11/12/2026 (l'utente): il pulsante «GOMME ›» sta sopra il muso: fascia di 70 in cima, l'auto resta alta com'era
+        float carH = getHeight() - dp(40) - dp(HEAD);
         k = carH / SH;
         ox = (getWidth() - SW * k) / 2f;
-        oy = dp(20);
+        oy = dp(20) + dp(HEAD);
         outline.reset();
         for (int i = 0; i < OUTLINE.length; i += 2) {
             float x = X(OUTLINE[i]), y = Y(OUTLINE[i + 1]);
@@ -250,12 +252,15 @@ final class TyresTopView extends View {
             c.drawText(v, x0, cy + dy + dp(30), val);
             if (uw > 0) c.drawText("bar", x0 + vw + dp(5), cy + dy + dp(30), unit);
         }
-        // registro del cambio gomme, tra i due assi: a sinistra «GOMME ›» e il tipo montato, a destra i km fatti
-        // a sinistra un pulsante (vetro azzurro, come «MANUALE ›»): tocco = registro; a destra i km fatti
-        float my = (Y(FRONT_Y) + Y(REAR_Y)) / 2f + dp(8);
-        // pulsante largo 106: 16 liberi dal bordo della vista e 16 dalla barretta della gomma
-        float pr = xl - dp(6) - dp(16), lx = pr - dp(53), rx = xr + dp(14) + dp(59);
-        pill.set(pr - dp(106), my - dp(30), pr, my + dp(30));
+        // registro del cambio gomme: sopra il muso dell'auto il pulsante (vetro azzurro, come «MANUALE ›»), tocco = registro;
+        // a destra del pulsante i km fatti
+        // 11/12/2026 (l'utente): pulsante + km percorsi sono un gruppo solo, centrato sull'asse della sagoma (prima il pulsante
+        // stava sull'asse e i km sporgevano a destra)
+        float my = dp(6) + dp(30), mx = getWidth() / 2f;
+        float kmW = logKm.isEmpty() ? 0 : Math.max(logLab.measureText(tileKm), logVal.measureText(logKm));
+        float groupW = dp(106) + (kmW > 0 ? dp(14) + kmW : 0);
+        float lx = mx - groupW / 2f + dp(53), rx = mx - groupW / 2f + dp(106) + dp(14) + kmW / 2f;
+        pill.set(lx - dp(53), my - dp(30), lx + dp(53), my + dp(30));
         boolean rem = !remWhen.isEmpty();
         c.drawRoundRect(pill, dp(18), dp(18), rem ? remFill : pillFill);
         c.drawRoundRect(pill, dp(18), dp(18), rem ? remEdge : pillEdge);

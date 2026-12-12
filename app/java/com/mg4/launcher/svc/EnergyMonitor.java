@@ -107,6 +107,9 @@ public final class EnergyMonitor {
 
     private static final Object LOCK = new Object();
     private static final Totals charge = new Totals(), start = new Totals();
+    /** 07/12/2026 (l'utente): «Viaggio» della scheda Batteria: da quando l'unità è accesa; riparte a ogni avvio e quando parte la ricarica */
+    private static final Totals session = new Totals();
+    private static int sessionBoot = -1;
     private static final TreeMap<String, Totals> months = new TreeMap<>();
     private static final List<Float> chargeCurve = new ArrayList<>(), startCurve = new ArrayList<>();
     /** 16/11/2026: quota GPS (m, NaN se non nota) per ogni punto delle curve, stessi indici */
@@ -197,6 +200,7 @@ public final class EnergyMonitor {
         ChargeHistory.init(c);
         RemoteClimate.init(c);
         GridClimate.init(c);   // 03/12/2026: clima remoto a carica finita con la corrente della wallbox
+        PlugHold.init(c);   // 04/12/2026: niente ricarica all'inserimento del cavo (se acceso)
         TripLog.init(c, demo);   // 02/12/2026: viaggi uno per uno (riepilogo a fine viaggio)
         HandlerThread t = new HandlerThread("mg4-consumi");
         t.start();
@@ -211,6 +215,24 @@ public final class EnergyMonitor {
     }
 
     // ---------------------------------------------------------------- lettura per la schermata
+
+    /**
+     * kWh netti e km del viaggio dall'accensione dell'unità (non dal READY). Riparte a ogni avvio dell'unità (contatore
+     * di avvii di Android) e quando parte una ricarica; solo per la scheda Batteria, le voci dei Consumi non cambiano.
+     */
+    public static Totals sessionTotals() {
+        synchronized (LOCK) { return session.view(); }
+    }
+
+    /** contatore degli avvii di Android (API 24+), -1 se non letto */
+    private static int bootCount() {
+        try {
+            return android.provider.Settings.Global.getInt(app.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, -1);
+        } catch (Throwable e) {
+            Diag.put("consumi.viaggioAvvii", e.toString());
+            return -1;
+        }
+    }
 
     public static Totals totals(int period) {
         synchronized (LOCK) {
@@ -364,6 +386,8 @@ public final class EnergyMonitor {
         VehicleClient.State s = vc == null ? null : vc.last();
         if (s == null || !s.connected) { powerKw = Float.NaN; hasLast = false; lastSpeed = Float.NaN; return; }
         GridClimate.tick(vc, s);   // 03/12/2026: alza e rimette il limite di carica col clima remoto (se acceso)
+        PlugHold.tick(vc, s);   // 04/12/2026: «ferma» quando la carica parte all'inserimento del cavo (se acceso)
+        ChargeTrace.tick(s);   // 11/12/2026: solo log dei cambi di stato ricarica/clima
 
         long wallNow = System.currentTimeMillis();
         if (wallNow > 1_767_225_600_000L && wallNow >= seenWall - 60_000L) seenWall = wallNow;   // orologio valido (dal 2026)
@@ -470,7 +494,8 @@ public final class EnergyMonitor {
         FastCharge.sample(now, s, charging, kw);   // curva della ricarica rapida (scheda Curva DC)
         boolean plugged = charging || VehicleClient.isDischarging(s.dischargeStatus);
         if (plugged) {          // in carica o in V2L non è consumo di marcia
-            if (s.ignition >= 0 && s.hvacPower >= 0) RemoteClimate.sample(false, s.soc, 0);   // chiude un clima da remoto aperto
+            if (charging) synchronized (LOCK) { session.clear(); }   // 07/12/2026: il «Viaggio» della Batteria riparte dopo la ricarica
+            if (s.ignition >= 0 && s.hvacPower >= 0) RemoteClimate.sample(false, s.soc, 0, Float.NaN);   // chiude un clima da remoto aperto
             powerKw = Float.NaN;
             hasLast = false;
             maybeSave();
@@ -493,7 +518,7 @@ public final class EnergyMonitor {
         // letti (primi secondi dopo l'avvio della radio): non si decide.
         if (s.ignition >= 0 && s.hvacPower >= 0) {
             boolean remote = s.ignition == 0 && s.hvacPower == 1;
-            RemoteClimate.sample(remote, s.soc, out - regen);
+            RemoteClimate.sample(remote, s.soc, out - regen, s.outsideTemp);
             if (remote) {
                 maybeSave();
                 return;
@@ -504,7 +529,7 @@ public final class EnergyMonitor {
         synchronized (LOCK) {
             Totals m = monthTotals();
             double[] parts = out > 0 ? split(s, kw, speed, out) : null;
-            for (Totals t : new Totals[]{charge, start, m, trip[0], trip[1]}) {
+            for (Totals t : new Totals[]{charge, start, m, trip[0], trip[1], session}) {
                 if (t == null) continue;
                 t.out += out;
                 t.regen += regen;
@@ -843,6 +868,12 @@ public final class EnergyMonitor {
                 readCurve(startAlt, sp.getString("sa", ""));
                 padAlt(startCurve, startAlt);
             }
+            // «Viaggio» della Batteria: resta se l'unità non si è riavviata (aggiornamento o crash del solo launcher);
+            // senza contatore degli avvii vale la pausa di 10 minuti come «dall'accensione»
+            sessionBoot = bootCount();
+            if (sessionBoot >= 0 ? sessionBoot == sp.getInt("vBoot", -2) : seen > 0 && wn >= seen && wn - seen < GAP_NEW_START_MS)
+                readTotals(session, sp.getString("v", ""));
+            Diag.put("consumi.viaggio", "avvio " + sessionBoot + ", ripreso " + String.format(java.util.Locale.ROOT, "%.2f kWh %.1f km", session.net(), session.distance()));
             addedKwh = sp.getFloat("added", 0f);
             addedOk = sp.getBoolean("addedOk", false);
             readLearned(sp.getString("imparati", ""));
@@ -894,7 +925,7 @@ public final class EnergyMonitor {
             }
             ed.putString("ccd", curveText(driveCurve.get(chargeCurve))).putString("scd", curveText(driveCurve.get(startCurve)));
             ed.putString("c", fmt(charge)).putString("cc", cc.toString()).putString("m", m.toString())
-                    .putString("s", fmt(start)).putString("sc", sc.toString()).putString("ca", ca.toString()).putString("sa", sa.toString()).putLong("seen", seenWall).putLong("cw", chargeSince)
+                    .putString("v", fmt(session)).putInt("vBoot", sessionBoot).putString("s", fmt(start)).putString("sc", sc.toString()).putString("ca", ca.toString()).putString("sa", sa.toString()).putLong("seen", seenWall).putLong("cw", chargeSince)
                     .putInt("lastSoc", lastSoc)
                     .putFloat("added", (float) addedKwh).putBoolean("addedOk", addedOk).putInt("soc0", soc0).putInt("low", lowSoc).putLong("wall", lastWall)
                     .putString("imparati", learnedText()).apply();

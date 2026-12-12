@@ -9,6 +9,8 @@
     <!-- targetSdk 28: su Android 12+ bastano i permessi Bluetooth "vecchi", senza richiesta a schermo -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <!-- v10, ponte OBD: solo per la breve ricerca Bluetooth LE del dongle (con targetSdk 28 la chiede Android) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:label="Rivela Notifiche"

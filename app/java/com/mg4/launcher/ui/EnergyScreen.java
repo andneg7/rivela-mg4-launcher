@@ -91,9 +91,11 @@ public final class EnergyScreen extends LinearLayout {
 
     // schede
     private final FrameLayout body;
-    private final View chargeBody, v2lBody, usageBody, chargesBody, curveBody, batteryBody, tripsBody;
+    private final View chargeBody, v2lBody, usageBody, chargesBody, curveBody, batteryBody, tripsBody, climateBody;
     /** Storico viaggi aperto dentro Consumi (02/12/2026) */
     private boolean trips;
+    /** tabella del clima da remoto aperta (05/12/2026) */
+    private boolean climate;
 
     // ricarica
     private final Car3DView car;
@@ -139,7 +141,7 @@ public final class EnergyScreen extends LinearLayout {
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(dp(24), 0, dp(24), 0);
             tv.setClickable(true);
-            tv.setOnClickListener(v -> { trips = false; setTab(k); });   // toccare una scheda chiude lo Storico viaggi
+            tv.setOnClickListener(v -> { trips = false; climate = false; setTab(k); });   // toccare una scheda chiude lo Storico viaggi
             tabTv[i] = tv;
             seg.addView(tv, new LayoutParams(-2, -1));
         }
@@ -389,6 +391,11 @@ public final class EnergyScreen extends LinearLayout {
         View tb = new TripsView(c, t, () -> showTrips(false));
         tripsBody = tb;
         body.addView(tb, new FrameLayout.LayoutParams(-1, -1));
+        // 05/12/2026 (l'utente): tabella del clima da remoto, aperta dal tasto «Tabella» sulla riga del clima remoto
+        ub.setOnClimate(() -> showClimate(true));
+        View clb = new RemoteClimateView(c, t, () -> showClimate(false));
+        climateBody = clb;
+        body.addView(clb, new FrameLayout.LayoutParams(-1, -1));
 
         // ---------------- Storico ricariche: mese per mese, costi, wallbox V2C (24/11/2026, dentro la scheda Ricarica)
         View rb = new ConsumiView(c, t, host.overlay(), true, () -> showHistory(false));
@@ -455,10 +462,16 @@ public final class EnergyScreen extends LinearLayout {
         setTab(TAB_USAGE);
     }
 
+    /** Tabella del clima da remoto al posto dei riquadri di Consumi (aperta / chiusa) */
+    private void showClimate(boolean on) {
+        climate = on;
+        setTab(TAB_USAGE);
+    }
+
     /** 0 Ricarica, 1 Scarica (V2L), 2 Consumi, 3 Curva DC, 4 Batteria. Toccare una scheda chiude lo storico. */
     public void setTab(int tab) {
         this.tab = Math.max(0, Math.min(4, tab));
-        if (this.tab != TAB_USAGE) trips = false;
+        if (this.tab != TAB_USAGE) { trips = false; climate = false; }
         for (int i = 0; i < tabTv.length; i++) {
             boolean on = i == this.tab;
             tabTv[i].setBackground(on ? Ui.round(BLUE, dp(22)) : Ui.pressable(getContext(), 0, 22, t));
@@ -466,8 +479,9 @@ public final class EnergyScreen extends LinearLayout {
         }
         chargeBody.setVisibility(this.tab == TAB_CHARGE && !history ? VISIBLE : GONE);
         v2lBody.setVisibility(this.tab == TAB_V2L ? VISIBLE : GONE);
-        usageBody.setVisibility(this.tab == TAB_USAGE && !trips ? VISIBLE : GONE);
-        tripsBody.setVisibility(this.tab == TAB_USAGE && trips ? VISIBLE : GONE);
+        usageBody.setVisibility(this.tab == TAB_USAGE && !trips && !climate ? VISIBLE : GONE);
+        tripsBody.setVisibility(this.tab == TAB_USAGE && trips && !climate ? VISIBLE : GONE);
+        climateBody.setVisibility(this.tab == TAB_USAGE && climate ? VISIBLE : GONE);
         chargesBody.setVisibility(this.tab == TAB_CHARGE && history ? VISIBLE : GONE);
         curveBody.setVisibility(this.tab == TAB_CURVE ? VISIBLE : GONE);
         batteryBody.setVisibility(this.tab == TAB_BATTERY ? VISIBLE : GONE);
@@ -689,6 +703,12 @@ public final class EnergyScreen extends LinearLayout {
             titleTv.setText(tr("Batteria", "Battery"));
             subTv.setText(BatteriaView.subtitle(getContext()));
             ((BatteriaView) batteryBody).showHeat(com.mg4.launcher.svc.EnergyMonitor.batteryHeatingCached());
+        } else if (climate) {
+            // Tabella del clima da remoto aperta (05/12/2026)
+            titleIcon.setVisibility(VISIBLE);
+            titleIcon.setImageResource(R.drawable.ic_fan);
+            titleTv.setText(tr("Clima da remoto", "Remote climate"));
+            subTv.setText(tr("Ogni accensione con l'auto spenta, solo kWh misurati", "Every session with the car off, measured kWh only"));
         } else if (trips) {
             // Storico viaggi aperto (02/12/2026)
             titleIcon.setVisibility(VISIBLE);
@@ -846,6 +866,7 @@ public final class EnergyScreen extends LinearLayout {
         final Context c = getContext();
         final LinearLayout box = Ui.column(c);
         final Runnable[] build = new Runnable[1];
+        final View[] planVeil = new View[1];
         build[0] = () -> {
             box.removeAllViews();
             final int ctrl = vehicle.planCtrl;
@@ -888,20 +909,57 @@ public final class EnergyScreen extends LinearLayout {
             fin.setAlpha(on ? 1f : 0.45f);
             fin.setSingleLine(true);
             box.addView(fin, Ui.margins(new LayoutParams(-2, dp(56)), 0, dp(22), 0, 0));
-            // 03/12/2026 (l'utente): clima da remoto a carica finita con la corrente della wallbox (svc/GridClimate),
-            // spento all'inizio: l'utente lo accende sapendo che il limite sale di un passo per la durata del clima
-            final boolean grid = com.mg4.launcher.svc.GridClimate.enabled();
-            TextView gc = Confirm.chip(c, t, tr("Clima da remoto a carica finita: usa la wallbox", "Remote climate when charged: use the wallbox"),
-                    grid, v -> { com.mg4.launcher.svc.GridClimate.setEnabled(!grid); build[0].run(); });
-            gc.setSingleLine(true);
-            box.addView(gc, Ui.margins(new LayoutParams(-2, dp(56)), 0, dp(14), 0, 0));
-            TextView gn = Ui.oneLine(Ui.text(c, tr("Il limite sale del 10 % solo mentre va il clima, poi torna com'era.",
-                    "The limit goes up 10% only while the climate runs, then goes back."), 18, t.sub, Ui.REGULAR));
-            box.addView(gn, Ui.margins(new LayoutParams(-1, -2), dp(4), dp(8), 0, 0));
+            // 04/12/2026 (l'utente «va bene così»): le opzioni della wallbox stanno in una schermata a parte
+            // il pannello della programmazione si nasconde mentre c'è quello della wallbox (prima restavano sovrapposti)
+            TextView wb = Confirm.chip(c, t, tr("Wallbox e clima ›", "Wallbox and climate ›"), false, v -> {
+                View veil = planVeil[0];
+                if (veil != null) veil.setVisibility(View.GONE);
+                askWallbox(() -> { if (veil != null) veil.setVisibility(View.VISIBLE); });
+            });
+            wb.setSingleLine(true);
+            box.addView(wb, Ui.margins(new LayoutParams(-2, dp(56)), 0, dp(14), 0, 0));
             planChip.setText(planSummary());
         };
         build[0].run();
-        Confirm.panel(host.overlay(), t, tr("Programmazione della ricarica", "Charging schedule"), box, tr("Chiudi", "Close"));
+        planVeil[0] = Confirm.panel(host.overlay(), t, tr("Programmazione della ricarica", "Charging schedule"), box, tr("Chiudi", "Close"), null);
+    }
+
+    /**
+     * Wallbox e clima: tre interruttori con una riga di spiegazione ciascuno. 03/12/2026 clima remoto a carica finita
+     * (svc/GridClimate, il limite sale di un passo), 04/12/2026 col cavo in attesa (GridClimate) e cavo inserito senza
+     * ricarica (svc/PlugHold). Tutti spenti all'inizio: l'utente li accende sapendo cosa fanno.
+     */
+    private void askWallbox(Runnable onClose) {
+        final Context c = getContext();
+        final LinearLayout box = Ui.column(c);
+        final Runnable[] build = new Runnable[1];
+        build[0] = () -> {
+            box.removeAllViews();
+            wallboxRow(c, box, build, tr("Cavo inserito: ricarica ferma", "Plugged in: charging paused"),
+                    tr("Il cavo non avvia la ricarica: la avvii tu quando vuoi.", "Plugging in does not start charging: you start it."),
+                    com.mg4.launcher.svc.PlugHold.enabled(), com.mg4.launcher.svc.PlugHold::setEnabled, 0);
+            wallboxRow(c, box, build, tr("Clima remoto a carica finita", "Remote climate when charged"),
+                    tr("Il limite sale del 10 % solo mentre va il clima.", "The limit goes up 10% only while the climate runs."),
+                    com.mg4.launcher.svc.GridClimate.enabled(), com.mg4.launcher.svc.GridClimate::setEnabled, 26);
+            wallboxRow(c, box, build, tr("Clima remoto col cavo in attesa", "Remote climate, plugged in and waiting"),
+                    tr("La ricarica parte solo mentre va il clima, poi si ferma.", "Charging starts only while the climate runs, then stops."),
+                    com.mg4.launcher.svc.GridClimate.waitEnabled(), com.mg4.launcher.svc.GridClimate::setWaitEnabled, 26);
+        };
+        build[0].run();
+        Confirm.panel(host.overlay(), t, tr("Wallbox e clima", "Wallbox and climate"), box, tr("Chiudi", "Close"), onClose);
+    }
+
+    private void wallboxRow(Context c, LinearLayout box, Runnable[] build, String title, String sub, boolean on,
+                            java.util.function.Consumer<Boolean> set, int gapDp) {
+        LinearLayout row = Ui.row(c);
+        LinearLayout txt = Ui.column(c);
+        txt.addView(Ui.oneLine(Ui.text(c, title, 22, t.text, Ui.MEDIUM)));
+        txt.addView(Ui.oneLine(Ui.text(c, sub, 18, t.sub, Ui.REGULAR)), Ui.margins(new LayoutParams(-1, -2), 0, dp(4), 0, 0));
+        row.addView(txt, Ui.lpWeight(0, -2, 1));
+        row.addView(Confirm.switchChip(c, t, tr("Spento", "Off"), !on, v -> { set.accept(false); build[0].run(); }),
+                Ui.margins(Ui.lp(-2, dp(56)), dp(12), 0, dp(10), 0));
+        row.addView(Confirm.switchChip(c, t, tr("Acceso", "On"), on, v -> { set.accept(true); build[0].run(); }), Ui.lp(-2, dp(56)));
+        box.addView(row, Ui.margins(new LayoutParams(-1, -2), 0, dp(gapDp), 0, 0));
     }
 
     // =========================================================================================

@@ -237,6 +237,21 @@ public final class Obd {
 
     public static boolean busy() { return busy; }
 
+    /** deve restare uguale a ObdBridge.BRIDGE_UUID nell'app del telefono (Rivela Notifiche v10) */
+    static final UUID BRIDGE_UUID = UUID.fromString("7a3f0c52-1d6e-4b8a-9f40-4f4244454348");
+
+    /**
+     * Ponte OBD (l'utente 11/12/2026, passo 1): il dongle lo tiene il telefono (Rivela Notifiche) e la radio gli parla via
+     * RFCOMM sul legame già esistente, così il telefono resta collegato all'auto. Interruttore in Sistema › Avanzate ›
+     * Dongle OBD, spento di serie: spento, tutto come prima (collegamento diretto e telefono staccato con PhoneHold).
+     */
+    public static boolean viaPhone(Context c) { return sp(c).getBoolean("obdPonte", false); }
+
+    public static void setViaPhone(Context c, boolean on) {
+        sp(c).edit().putBoolean("obdPonte", on).apply();
+        Diag.put("obd.ponte", on ? "acceso: il dongle passa dal telefono" : "spento: collegamento diretto");
+    }
+
     /** Solo lettura: true se il comando può partire. */
     static boolean allowed(String cmd) {
         String c = cmd.replace(" ", "").toUpperCase(Locale.ROOT);
@@ -356,7 +371,14 @@ public final class Obd {
             Diag.put("obd.collegamento", "non provato: auto spenta");
             return;
         }
-        if (PhoneCalls.phoneConnected()) {
+        final boolean bridge = viaPhone(c);
+        if (bridge && !PhoneCalls.phoneConnected()) {
+            post(l, it() ? "Ponte OBD acceso: collega il telefono all'auto (Rivela Notifiche con «Ponte OBD» acceso)"
+                    : "OBD bridge on: connect the phone to the car (Rivela Notifiche with «OBD bridge» on)", true);
+            Diag.put("obd.collegamento", "non provato: ponte acceso ma telefono non collegato");
+            return;
+        }
+        if (!bridge && PhoneCalls.phoneConnected()) {
             // 1.0.1.123: col telefono collegato la radio rifiuta il collegamento al dongle (log 13/11, 12 tentativi su 12)
             post(l, it() ? "Con il telefono collegato la radio non riesce a collegarsi al dongle: usa «Leggi ora» in Energia › Batteria"
                     : "With the phone connected the car radio cannot connect to the dongle: use «Read now» in Energy › Battery", true);
@@ -372,14 +394,14 @@ public final class Obd {
                 // (log del 13/11: riesce e fallisce a caso). Fino a 4 tentativi, pause di 2, 4 e 8 s; ogni tentativo
                 // parte da una breve ricerca del dongle (findNow).
                 for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
-                    Session s = new Session(c, addr, l, attempt);
+                    Session s = new Session(c, addr, l, attempt, bridge);
                     try {
                         res = s.run();
                         if (attempt > 1) Diag.put("obd.tentativi", "collegato al tentativo " + attempt + " di " + ATTEMPTS);
                         break;
                     } catch (Exception e) {
                         String m = e.getMessage() == null ? e.toString() : e.getMessage();
-                        if (PhoneCalls.phoneConnected()) {
+                        if (!bridge && PhoneCalls.phoneConnected()) {
                             res = it() ? "Il telefono si è collegato all'auto: lettura interrotta, riprova con «Leggi ora»"
                                     : "The phone connected to the car: reading stopped, try «Read now» again";
                             Diag.put("obd.collegamento", "interrotto: si è collegato il telefono (" + m + ")");
@@ -431,9 +453,15 @@ public final class Obd {
         private final StringBuilder in = new StringBuilder();
 
         private final int attempt;
+        /** ponte OBD: i comandi passano dal telefono (canale RFCOMM) invece che dal collegamento diretto al dongle */
+        private final boolean bridge;
+        private android.bluetooth.BluetoothSocket link;
+        private java.io.InputStream linkIn;
+        private java.io.OutputStream linkOut;
 
-        Session(Context c, String addr, Listener l, int attempt) {
+        Session(Context c, String addr, Listener l, int attempt, boolean bridge) {
             this.attempt = attempt;
+            this.bridge = bridge;
             this.c = c;
             this.addr = addr;
             this.l = l;
@@ -443,6 +471,28 @@ public final class Obd {
         String run() throws Exception {
             BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
             if (ad == null || !ad.isEnabled()) throw new Exception(it() ? "Bluetooth spento" : "Bluetooth is off");
+            if (bridge) openBridge(ad);
+            else openDirect(ad);
+            Diag.put("obd.collegamento", "ok · " + Obd.deviceName(c) + (bridge ? " · tramite il telefono" : ""));
+            post(l, it() ? "Collegato, leggo il dongle…" : "Connected, reading…", false);
+            cmd("ATZ", 5000);
+            cmd("ATE0", 3000);
+            cmd("ATL0", 3000);
+            cmd("ATS0", 3000);
+            String ver = clean(cmd("ATI", 3000));
+            String desc = clean(cmd("AT@1", 3000));
+            String volt = clean(cmd("ATRV", 3000));
+            Diag.put("obd.versione", ver + (desc.isEmpty() || desc.equals("?") ? "" : " · " + desc));
+            Diag.put("obd.12v", volt);
+            post(l, it() ? "Leggo la batteria…" : "Reading the battery…", false);
+            int got = readBms();
+            return (it() ? "Collegato ✓ · " : "Connected ✓ · ") + (ver.isEmpty() ? "?" : ver) + " · 12 V: " + (volt.isEmpty() ? "?" : volt)
+                    + (it() ? " · batteria: " + got + " valori" : " · battery: " + got + " values");
+        }
+
+        /** collegamento diretto della radio al dongle Bluetooth LE (com'era prima del ponte) */
+        @SuppressWarnings("MissingPermission")
+        private void openDirect(BluetoothAdapter ad) throws Exception {
             // 1.0.1.121: prima una breve ricerca solo di questo dongle, poi il collegamento subito, col dispositivo appena
             // visto. Senza ricerca recente la radio sbaglia il tipo di indirizzo dei dongle economici (errore 133):
             // nei log del 13/11 riusciva solo «Prova» premuto subito dopo «Cerca».
@@ -468,21 +518,81 @@ public final class Obd {
                 gatt.writeDescriptor(dsc);
                 waitFor(() -> descOk, 5000, it() ? "notifiche non confermate" : "notifications not confirmed");
             }
-            Diag.put("obd.collegamento", "ok · " + Obd.deviceName(c));
-            post(l, it() ? "Collegato, leggo il dongle…" : "Connected, reading…", false);
-            cmd("ATZ", 5000);
-            cmd("ATE0", 3000);
-            cmd("ATL0", 3000);
-            cmd("ATS0", 3000);
-            String ver = clean(cmd("ATI", 3000));
-            String desc = clean(cmd("AT@1", 3000));
-            String volt = clean(cmd("ATRV", 3000));
-            Diag.put("obd.versione", ver + (desc.isEmpty() || desc.equals("?") ? "" : " · " + desc));
-            Diag.put("obd.12v", volt);
-            post(l, it() ? "Leggo la batteria…" : "Reading the battery…", false);
-            int got = readBms();
-            return (it() ? "Collegato ✓ · " : "Connected ✓ · ") + (ver.isEmpty() ? "?" : ver) + " · 12 V: " + (volt.isEmpty() ? "?" : volt)
-                    + (it() ? " · batteria: " + got + " valori" : " · battery: " + got + " values");
+        }
+
+        /**
+         * Ponte OBD: la radio si collega (client RFCOMM) al telefono collegato all'auto, che apre il dongle. Si provano i
+         * dispositivi Bluetooth collegati: risponde quello con Rivela Notifiche e il ponte acceso (prova in auto 11/12:
+         * apertura 423 ms, giro medio 157 ms).
+         */
+        @SuppressWarnings("MissingPermission")
+        private void openBridge(BluetoothAdapter ad) throws Exception {
+            post(l, it() ? "Collegamento al telefono…" : "Connecting to the phone…", false);
+            for (BluetoothDevice d : ad.getBondedDevices()) {
+                if (!isConnected(d)) continue;
+                android.bluetooth.BluetoothSocket s = null;
+                try {
+                    ad.cancelDiscovery();
+                    s = d.createRfcommSocketToServiceRecord(BRIDGE_UUID);
+                    long t0 = System.currentTimeMillis();
+                    s.connect();
+                    link = s;
+                    linkIn = s.getInputStream();
+                    linkOut = s.getOutputStream();
+                    Diag.put("obd.ponte.telefono", "…" + d.getAddress().substring(12) + " · " + (System.currentTimeMillis() - t0) + " ms");
+                    break;
+                } catch (java.io.IOException e) {
+                    // telefono senza Rivela Notifiche v10 o col ponte spento: si prova il prossimo dispositivo collegato
+                    Diag.put("obd.ponte.errore", "…" + d.getAddress().substring(12) + " · " + e.getMessage());
+                    if (s != null) try { s.close(); } catch (java.io.IOException ignored) { }
+                }
+            }
+            if (link == null) throw new Exception(it() ? "il telefono non risponde: in Rivela Notifiche è acceso «Ponte OBD»?"
+                    : "the phone is not answering: is «OBD bridge» on in Rivela Notifiche?");
+            post(l, it() ? "Il telefono apre il dongle…" : "The phone is opening the dongle…", false);
+            long t0 = System.currentTimeMillis();
+            String r = bridgeLine("OPEN " + addr, 40000);
+            if (r == null || !r.equals("OK"))
+                throw new Exception((it() ? "dal telefono: " : "from the phone: ") + (r == null ? (it() ? "nessuna risposta" : "no answer")
+                        : r.startsWith("ERR ") ? r.substring(4) : r));
+            everConnected = true;
+            Diag.put("obd.ponte.dongle", "aperto dal telefono in " + (System.currentTimeMillis() - t0) + " ms");
+        }
+
+        /** {@code BluetoothDevice.isConnected()} è nascosto: per reflection (targetSdk 28 lo permette) */
+        private boolean isConnected(BluetoothDevice d) {
+            try {
+                return Boolean.TRUE.equals(BluetoothDevice.class.getMethod("isConnected").invoke(d));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                Diag.put("obd.ponte.errore", "isConnected non disponibile: " + e);
+                return false;
+            }
+        }
+
+        /** manda una riga al telefono e aspetta la risposta; dopo ms chiude il canale, così la lettura si sblocca */
+        private String bridgeLine(String line, long ms) throws Exception {
+            linkOut.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+            linkOut.flush();
+            final android.bluetooth.BluetoothSocket s = link;
+            Thread guard = new Thread(() -> {
+                try {
+                    Thread.sleep(ms);
+                    s.close();
+                } catch (InterruptedException | java.io.IOException e) {
+                    // risposta arrivata prima (interrotto) oppure canale già chiuso
+                }
+            }, "mg4-obd-ponte");
+            guard.start();
+            try {
+                StringBuilder sb = new StringBuilder();
+                int ch;
+                while ((ch = linkIn.read()) >= 0 && ch != '\n' && sb.length() < 16384) sb.append((char) ch);
+                return ch < 0 && sb.length() == 0 ? null : sb.toString();
+            } catch (java.io.IOException e) {
+                throw new Exception(it() ? "il telefono non risponde" : "the phone is not answering");
+            } finally {
+                guard.interrupt();
+            }
         }
 
         /**
@@ -707,6 +817,13 @@ public final class Obd {
                 Diag.put("obd.bloccato", command + " (non è una lettura)");
                 throw new Exception((it() ? "comando bloccato: " : "command blocked: ") + command);
             }
+            if (bridge) {
+                if (!carOn()) throw new Exception(it() ? "auto spenta: collegamento chiuso" : "car switched off: disconnected");
+                String r = bridgeLine("CMD " + timeout + " " + command, timeout + 3000);
+                if (r != null && r.startsWith("RSP "))
+                    return new String(android.util.Base64.decode(r.substring(4), android.util.Base64.DEFAULT), StandardCharsets.US_ASCII);
+                throw new Exception(r != null && r.startsWith("ERR ") ? r.substring(4) : (it() ? "nessuna risposta a " : "no answer to ") + command);
+            }
             synchronized (lock) { in.setLength(0); }
             byte[] b = (command + "\r").getBytes(StandardCharsets.US_ASCII);
             boolean noResp = (tx.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE) == 0;
@@ -752,6 +869,13 @@ public final class Obd {
 
         @SuppressWarnings("MissingPermission")
         void close() {
+            android.bluetooth.BluetoothSocket s = link;
+            link = null;
+            if (s != null) {
+                // il telefono stacca il dongle anche se «BYE» non arriva (canale chiuso)
+                try { linkOut.write("BYE\n".getBytes(StandardCharsets.UTF_8)); linkOut.flush(); } catch (java.io.IOException ignored) { }
+                try { s.close(); } catch (java.io.IOException ignored) { }
+            }
             BluetoothGatt g = gatt;
             gatt = null;
             if (g == null) return;

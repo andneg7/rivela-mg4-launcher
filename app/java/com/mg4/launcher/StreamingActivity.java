@@ -2,8 +2,10 @@ package com.mg4.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -87,11 +89,38 @@ public final class StreamingActivity extends Activity {
             if (i == null) i = pm.getLeanbackLaunchIntentForPackage(pkg);
             if (i == null) return false;
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            logNative(pm);
             startActivity(i);
             Diag.put("streaming.apri", pkg);
             return true;
         } catch (Throwable e) {
             return false;
+        }
+    }
+
+    // Diagnostica: architettura dell'unità e librerie native dell'app che si apre (per i crash all'avvio)
+    private void logNative(PackageManager pm) {
+        try {
+            ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+            String primary = "?";
+            try {
+                // primaryCpuAbi non è nell'API pubblica: lettura per reflection
+                Object v = ApplicationInfo.class.getField("primaryCpuAbi").get(ai);
+                primary = String.valueOf(v);
+            } catch (Throwable e) {
+                // campo non presente su questa versione: resta «?»
+            }
+            StringBuilder libs = new StringBuilder();
+            if (ai.nativeLibraryDir != null) {
+                String[] names = new java.io.File(ai.nativeLibraryDir).list();
+                if (names != null) for (String n : names) libs.append(n).append(' ');
+            }
+            String[] splits = ai.splitSourceDirs;
+            Diag.put("streaming.nativo", pkg + ": unità " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
+                    + " · app " + primary + " · split " + (splits == null ? 0 : splits.length)
+                    + " · librerie " + (libs.length() == 0 ? "nessuna" : libs.toString().trim()));
+        } catch (Throwable e) {
+            Diag.put("streaming.nativo", pkg + ": errore " + e);
         }
     }
 

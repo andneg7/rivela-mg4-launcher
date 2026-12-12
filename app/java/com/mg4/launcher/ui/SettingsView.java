@@ -82,9 +82,11 @@ public final class SettingsView extends FrameLayout {
     private static int netTab = 1;
     /** 26/11/2026 (utente): ordine sullo schermo Wi-Fi e rete, Bluetooth, Dati usati (posizione ↔ netTab, vale nei due sensi) */
     private static final int[] NET_TAB_ORDER = {1, 0, 2};
+    /** «Dove compare il popup»: posizione del tasto ↔ valore salvato (Navigazione 0, Media 2, Ogni scheda 1); è uguale nei due versi */
+    private static final int[] WHERE_ORDER = {0, 2, 1};
 
     /** Sotto-pagine di Sistema. */
-    private static final int SUB_NONE = 0, SUB_LAUNCH = 1, SUB_OFFICINA = 2, SUB_DIAG = 3, SUB_OBD = 4, SUB_GPS = 5, SUB_BAR = 6, SUB_VOCE = 7, SUB_ABRP = 8;   // SUB_BAR: «Barra in basso» dentro «Home e barra» (16/11)
+    private static final int SUB_NONE = 0, SUB_LAUNCH = 1, SUB_OFFICINA = 2, SUB_DIAG = 3, SUB_OBD = 4, SUB_GPS = 5, SUB_BAR = 6, SUB_VOCE = 7, SUB_ABRP = 8, SUB_CREDITS = 9;   // SUB_BAR: «Barra in basso» dentro «Home e barra» (16/11)
 
     /** Sezione da mostrare alla prossima apertura (es. Sistema dal popup degli aggiornamenti). */
     public static void openAt(int s) {
@@ -156,6 +158,7 @@ public final class SettingsView extends FrameLayout {
             case SUB_ABRP: return "ABRP";   // 24/11/2026: prima sezione a sé
             case SUB_VOCE: return it ? "Comandi vocali" : "Voice commands";   // chat C 23/11
             case SUB_BAR: return it ? "Barra in basso" : "Bottom bar";
+            case SUB_CREDITS: return it ? "Crediti" : "Credits";   // chat B 11/12: i diritti del modello 3D non stanno più sulla scheda Auto
             default: return it ? "Diagnostica e log" : "Diagnostics and logs";
         }
     }
@@ -613,6 +616,7 @@ public final class SettingsView extends FrameLayout {
         else if (sub == SUB_OBD) buildObd(c, col);
         else if (sub == SUB_GPS) buildGps(c, col);
         else if (sub == SUB_ABRP) buildAbrp(c, col);
+        else if (sub == SUB_CREDITS) buildCredits(c, col);
         else if (sub == SUB_BAR) buildBarPage(c, col);
         else if (sub == SUB_VOCE) com.mg4.launcher.svc.VoceGuida.build(L.it(), new com.mg4.launcher.svc.VoceGuida.Pagina() {   // chat C 23/11
             @Override public void titolo(String t) { addLabel(col, t, true); }
@@ -657,6 +661,8 @@ public final class SettingsView extends FrameLayout {
             }), Ui.margins(Ui.lp(dp(78), dp(78)), i == 0 ? 0 : dp(2), 0, 0, 0));
         }
         left.addView(sw, new LinearLayout.LayoutParams(-2, -2));
+        // 07/12/2026 (l'utente): nome del colore scelto sotto i cerchi (nomi in Prefs.CAR_COLORS)
+        left.addView(text(Prefs.CAR_COLORS[sel], 22, false, Ui.MEDIUM), Ui.margins(new LinearLayout.LayoutParams(-2, -2), dp(7), dp(2), 0, dp(4)));
 
         // 26/11/2026: tetto nero sotto i colori (prima a destra, sotto «Carrozzeria»), per stare senza scorrere
         // 16/11: col nero (Black Pearl, indice 1) il tetto è già in tinta: interruttore grigio, spento e non toccabile.
@@ -708,16 +714,23 @@ public final class SettingsView extends FrameLayout {
         // 22/11/2026 (chat B, utente): cerchi dell'auto disegnata, Luxury/Trophy 18″ di serie, X-Power o Luxury MY22 17″ (svc/CarRims)
         // L'XPOWER Hunter Green c'è solo sull'X-Power: con quel colore i cerchi sono sempre X-Power e la scelta non si
         // mostra; il valore salvato non cambia (utente 22/11/2026)
-        if (sel == com.mg4.launcher.svc.CarRims.XPOWER_ONLY_COLOR) addRow(right, row(it ? "Cerchi" : "Wheels",
+        if (sel == com.mg4.launcher.svc.CarRims.XPOWER_ONLY_COLOR) addRow(right, row(L.s(R.string.set_trim_title),
                 it ? "L'Hunter Green è solo dell'X-Power" : "Hunter Green comes only on the X-Power",
                 Ui.text(c, "X-Power", 22, 0xD9FFFFFF, Ui.MEDIUM)));
         else {
-            // tre scelte lunghe: non stanno accanto al titolo nella colonna destra (~650 px), vanno sotto
+            // tre scelte: non stanno accanto al titolo nella colonna destra (~650 px), vanno sotto.
+            // 07/12/2026 (l'utente): «Allestimento» al posto di «Ruote»; la misura dei cerchi è in grigio accanto al titolo
             LinearLayout rims = Ui.column(c);
             rims.setPadding(dp(22), dp(13), dp(22), dp(16));
             rims.setBackground(fill(ROW_D, ROW_N, 22));
-            rims.addView(text(it ? "Cerchi" : "Wheels", 23, false, Ui.MEDIUM),
-                    Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, 0, 0, dp(12)));
+            int trim = com.mg4.launcher.svc.CarRims.style(c);
+            LinearLayout trimHead = Ui.row(c);
+            trimHead.setGravity(Gravity.BOTTOM);
+            trimHead.addView(text(L.s(R.string.set_trim_title), 23, false, Ui.MEDIUM));
+            trimHead.addView(text(L.s(trim == com.mg4.launcher.svc.CarRims.XPOWER ? R.string.set_trim_18xp
+                    : trim == com.mg4.launcher.svc.CarRims.LUX17 ? R.string.set_trim_17 : R.string.set_trim_18), 16, true, Ui.REGULAR),
+                    Ui.margins(new LinearLayout.LayoutParams(-2, -2), dp(14), 0, 0, dp(2)));
+            rims.addView(trimHead, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, 0, 0, dp(12)));
             rims.addView(seg(com.mg4.launcher.svc.CarRims.NAMES, com.mg4.launcher.svc.CarRims.style(c), -1, i -> {
                 com.mg4.launcher.svc.CarRims.setStyle(c, i);
                 host.settingsChanged(false);
@@ -729,20 +742,48 @@ public final class SettingsView extends FrameLayout {
         Car3DView car = new Car3DView(c, 1);
         car.setLook(Prefs.CAR_COLOR_VALUES[sel], prefs.blackRoof());
         // 26/11/2026: 300 invece di 380, così la colonna (14 + cerchi 152 + 16 + 300 = 482) sta nei 518 px senza scorrere
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(300));
+        // 11/12/2026 (l'utente): badge «MG4» (immagine con sfondo trasparente) in basso a destra, sotto l'auto: l'anteprima passa
+        // da 300 a 284 e il badge (31) sta sotto, così la colonna è 14 + 152 + 16 + 284 + 2 + 31 = 499 px su 518 (19 liberi)
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(284));
         lp.topMargin = dp(16);
         right.addView(car, lp);
+        android.widget.ImageView badge = new android.widget.ImageView(c);
+        badge.setImageResource(R.drawable.mg4_badge);
+        badge.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(140), dp(31));
+        bl.gravity = Gravity.END;   // 11/12/2026: il 3° argomento del costruttore è il peso, non la gravità: il logo finiva a sinistra
+        // 11/12/2026 (l'utente, «all'angolo dx»): a filo del bordo destro della colonna (come la scheda Allestimento), senza il
+        // rientro di 12, e 10 più in basso: finisce a 14 + 152 + 16 + 284 + 12 + 31 = 509 su 518 (9 liberi, più i 22 del pannello)
+        bl.topMargin = dp(12);
+        bl.rightMargin = 0;
+        right.addView(badge, bl);
     }
 
     // =========================================================================================
     // Sistema › Avanzate › Dongle OBD e GPS (1.0.1.124)
     // =========================================================================================
 
+    /** Crediti (chat B 11/12, l'utente): il credito del modello 3D tolto dalla scheda Auto della home. */
+    private void buildCredits(Context c, LinearLayout col) {
+        boolean it = L.it();
+        addRow(col, row(it ? "Modello 3D dell'auto" : "Car 3D model",
+                "3D © MattDoesBlender · CC BY-NC-SA 4.0 · «2025 MG MG4 glb mgmotorcommx» (Sketchfab)", spacer0(c)));
+    }
+
     /** Dongle OBD: scelta e prova, ultima lettura della batteria, quando si legge. */
     private void buildObd(Context c, LinearLayout col) {
         boolean it = L.it();
         addRow(col, obdRow(c, it));
         Context app = c.getApplicationContext();
+        // 11/12/2026 (l'utente, Chat E): ponte OBD, il dongle lo tiene il telefono e il telefono resta collegato all'auto
+        addRow(col, row(it ? "Dongle tramite il telefono" : "Dongle through the phone",
+                it ? "Il telefono tiene il dongle e resta collegato all'auto. Serve Rivela Notifiche con «Ponte OBD» acceso"
+                        : "The phone holds the dongle and stays connected to the car. Needs Rivela Notifiche with «OBD bridge» on",
+                toggle(com.mg4.launcher.svc.Obd.viaPhone(app), on -> {
+                    com.mg4.launcher.svc.Obd.setViaPhone(app, on);
+                    showSection(section);   // ridisegna «Quando legge», che cambia col ponte
+                })));
+        boolean bridge = com.mg4.launcher.svc.Obd.viaPhone(app);
         com.mg4.launcher.svc.Obd.Battery b = com.mg4.launcher.svc.Obd.lastBattery(app);
         String last;
         if (b == null) last = it ? "Nessuna lettura ancora" : "No reading yet";
@@ -759,9 +800,11 @@ public final class SettingsView extends FrameLayout {
                     host.openEnergyTab(EnergyScreen.TAB_BATTERY);
                 })));
         addRow(col, row(it ? "Quando legge" : "When it reads",
-                it ? "Solo a mano, con «Leggi ora» in Energia › Batteria: stacca per un momento il telefono, legge e lo ricollega. "
+                it ? (bridge ? "Solo a mano, con «Leggi ora» in Energia › Batteria: il telefono apre il dongle e resta collegato all'auto. "
+                        : "Solo a mano, con «Leggi ora» in Energia › Batteria: stacca per un momento il telefono, legge e lo ricollega. ")
                         + "Solo lettura, solo ad auto accesa: ad auto spenta il dongle non viene mai interrogato."
-                        : "Only on request, with «Read now» in Energy › Battery: it briefly disconnects the phone, reads and reconnects it. "
+                        : (bridge ? "Only on request, with «Read now» in Energy › Battery: the phone opens the dongle and stays connected to the car. "
+                        : "Only on request, with «Read now» in Energy › Battery: it briefly disconnects the phone, reads and reconnects it. ")
                         + "Read only, car on only: with the car off the dongle is never queried.",
                 spacer0(c)));
     }
@@ -951,15 +994,8 @@ public final class SettingsView extends FrameLayout {
                     showSection(section);
                 })));
         // 24/11/2026 (utente): tasto retronebbia sempre sulla scheda dell'auto in home, tolto l'interruttore
-        // 30/11/2026 (l'utente, Chat T): cosa mostra il riquadro Navigazione (MapCardView)
-        addRow(col, row(it ? "Riquadro Navigazione" : "Navigation tile",
-                it ? "Mappa: la mappa di Android Auto (MG4Link, «Show the map» su «Other»). Pittogrammi: frecce e distanze"
-                        : "Map: the Android Auto map (MG4Link, \"Show the map\" set to \"Other\"). Icons: arrows and distances",
-                seg(it ? new String[]{"Spento", "Mappa", "Pittogrammi"} : new String[]{"Off", "Map", "Icons"},
-                        MapCardView.choice(c), -1, i -> {
-                            MapCardView.setChoice(c, i);
-                            showSection(section);   // ridisegna la riga: la scelta evidenziata è quella nuova
-                        })));
+        // 07/12/2026 (l'utente, Chat N): sottosezione Android Auto: striscia, gesto e riquadro Navigazione (solo spostati)
+        addLabel(col, "Android Auto", true);
         // 02/12/2026 (l'utente, Chat T): striscia a destra (temperatura esterna, clima, ricircolo, sedili, volante) mentre MG4Link è davanti
         // 02/12/2026 sera (l'utente, Chat T): accanto all'interruttore la scelta del lato, Sinistra o Destra
         LinearLayout stripRight = Ui.row(c);
@@ -970,10 +1006,26 @@ public final class SettingsView extends FrameLayout {
                 }));
         stripRight.addView(toggle(com.mg4.launcher.svc.AaTempStrip.enabled(c), on -> com.mg4.launcher.svc.AaTempStrip.setEnabled(c, on)),
                 Ui.margins(new LinearLayout.LayoutParams(dp(88), dp(48)), dp(20), 0, 0, 0));
-        addRow(col, row(it ? "Striscia accanto ad Android Auto" : "Strip next to Android Auto",
+        addRow(col, row(it ? "Barra Android Auto" : "Android Auto bar",
                 it ? "A sinistra o a destra: temperatura esterna, clima, ricircolo, sedili e volante, da toccare. Android Auto (MG4Link) si stringe per farle posto"
                         : "On the left or right: outside temperature, climate, recirculation, seats and wheel, all tappable. Android Auto (MG4Link) gets narrower to make room",
                 stripRight));
+
+        // 30/11/2026 (l'utente, Chat T): cosa mostra il riquadro Navigazione (MapCardView)
+        addRow(col, row(it ? "Riquadro Navigazione" : "Navigation tile",
+                it ? "Mappa: la mappa di Android Auto (MG4Link, «Show the map» su «Other»). Pittogrammi: frecce e distanze"
+                        : "Map: the Android Auto map (MG4Link, \"Show the map\" set to \"Other\"). Icons: arrows and distances",
+                seg(it ? new String[]{"Spento", "Mappa", "Pittogrammi"} : new String[]{"Off", "Map", "Icons"},
+                        MapCardView.choice(c), -1, i -> {
+                            MapCardView.setChoice(c, i);
+                            showSection(section);   // ridisegna la riga: la scelta evidenziata è quella nuova
+                        })));
+
+        // 11/12/2026 (l'utente, Chat T, issue MG4Link #99): schermo intero di MG4Link con lo swipe a due dita (il gesto è sempre attivo)
+        addRow(col, row(it ? "Schermo intero con lo swipe" : "Full screen with the swipe",
+                it ? "Due dita sulla barra verso il bordo la nascondono; dal bordo verso l'interno la richiamano. Con questo interruttore portano anche Android Auto a schermo intero e viceversa (MG4Link 2.3.1-beta1 o successivo)"
+                        : "Two fingers on the bar swiped to the screen edge hide it; from the edge inwards bring it back. With this switch they also switch Android Auto to full screen and back (MG4Link 2.3.1-beta1 or later)",
+                toggle(com.mg4.launcher.svc.AaTempStrip.fullscreenKey(c), on -> com.mg4.launcher.svc.AaTempStrip.setFullscreenKey(c, on))));
 
         // 30/11/2026 (l'utente, Chat T): quadro strumenti, frecce e pagine che si cambiano col joystick
         addLabel(col, it ? "Quadro strumenti" : "Instrument cluster", true);
@@ -984,16 +1036,9 @@ public final class SettingsView extends FrameLayout {
                         + "Note: with \"Map\" the map moves from the home tile to the cluster (MG4Link sends it to one place only)",
                 seg(it ? new String[]{"Spento", "Frecce", "Mappa"} : new String[]{"Off", "Arrows", "Map"},
                         com.mg4.launcher.svc.ClusterWindow.navChoice(c), -1, i -> {
-                            com.mg4.launcher.svc.ClusterWindow.setNavChoice(c, i);
+                            MapCardView.setClusterChoice(c, i);
                             showSection(section);
                         })));
-        // 02/12/2026 (l'utente, Chat N): nome più tecnico; la preferenza resta «quadro_pagine» › «pagine»
-        addRow(col, row(it ? "Pagine IPK col tasto SWC" : "IPK pages via SWC key",
-                it ? "Sulla scheda Navigazione, dopo frecce o mappa: i 3 messaggi più recenti, uno per pagina. Si scorrono col tasto «due finestre» e su/giù del joystick; "
-                        + "un messaggio nuovo si apre da solo (non con Android Auto davanti). In MG4Control metti la Navigazione su «Nessuno»"
-                        : "On the Navigation tab, after the arrows or map: the 3 latest messages, one per page. Scroll with the \"two windows\" key and joystick up/down; "
-                        + "a new message opens by itself (not with Android Auto in front). In MG4Control set Navigation to \"None\"",
-                toggle(com.mg4.launcher.svc.ClusterWindow.pagesOn(c), on -> com.mg4.launcher.svc.ClusterWindow.setPagesOn(c, on))));
         // 02/12/2026 (l'utente, Chat E): popup di ricarica sul quadro, acceso/spento e dove compare
         addRow(col, row(it ? "Popup ricarica sul quadro" : "Charging popup on the cluster",
                 it ? "Quando parte una ricarica il quadro mostra batteria, kW, kWh ricaricati e tempo al limite; in ricarica rapida una seconda pagina con la curva (su/giù del joystick). "
@@ -1006,11 +1051,14 @@ public final class SettingsView extends FrameLayout {
                 })));
         if (com.mg4.launcher.svc.ClusterWindow.chargeOn(c)) {
             addRow(col, row(it ? "Dove compare il popup" : "Where the popup appears",
-                    it ? "Solo sulla scheda Navigazione del quadro, oppure su ogni scheda (copre il riquadro centrale finché dura la ricarica)"
-                            : "Only on the cluster's Navigation tab, or on every tab (it covers the central tile while charging)",
-                    seg(it ? new String[]{"Solo Navigazione", "Ogni scheda"} : new String[]{"Navigation only", "Every tab"},
-                            com.mg4.launcher.svc.ClusterWindow.chargeWhere(c), -1,
-                            i -> com.mg4.launcher.svc.ClusterWindow.setChargeWhere(c, i))));
+                    it ? "Solo sulla scheda Navigazione o solo sulla scheda Media del quadro, oppure su ogni scheda (copre il riquadro centrale finché dura la ricarica)"
+                            : "Only on the cluster's Navigation tab, only on its Media tab, or on every tab (it covers the central tile while charging)",
+                    seg(it ? new String[]{"Solo Navigazione", "Solo Media", "Ogni scheda"} : new String[]{"Navigation only", "Media only", "Every tab"},
+                            WHERE_ORDER[com.mg4.launcher.svc.ClusterWindow.chargeWhere(c)], -1,
+                            i -> {
+                                com.mg4.launcher.svc.ClusterWindow.setChargeWhere(c, WHERE_ORDER[i]);
+                                showSection(section);   // ridisegna: il tasto scelto si evidenzia subito
+                            })));
         }
 
         // 16/11: barra in alto (richiesta dell'utente): altitudine GPS accanto al ricircolo
@@ -1020,6 +1068,14 @@ public final class SettingsView extends FrameLayout {
                         : "Metres above sea level, left of the recirculation icon. Shows a dash without a GPS signal",
                 toggle(prefs.showAltitude(), on -> {
                     prefs.setShowAltitude(on);
+                    host.settingsChanged(false);
+                })));
+        // 07/12/2026 (l'utente, Chat T): telefono sul caricatore wireless dell'auto
+        addRow(col, row(it ? "Telefono in carica" : "Phone charging",
+                it ? "Icona nella riga in alto e banner quando il telefono è sul caricatore wireless; avviso se c'è un oggetto sopra. Il messaggio di serie dell'auto può comparire lo stesso"
+                        : "Icon in the top row and a banner when the phone is on the wireless charger; a warning if an object is on it. The car's own message may still appear",
+                toggle(prefs.showPhoneCharge(), on -> {
+                    prefs.setShowPhoneCharge(on);
                     host.settingsChanged(false);
                 })));
         // 30/11/2026 (l'utente, Chat T): come si vedono le icone di WhatsApp, Telegram e SMS fra altitudine e ricircolo
@@ -1033,6 +1089,11 @@ public final class SettingsView extends FrameLayout {
                             com.mg4.launcher.svc.MsgProbe.setIconStyle(c, i);
                             host.settingsChanged(true);   // la home si ricostruisce con le icone nuove
                         }))));
+        // 11/12/2026 (l'utente, Chat T): pagine del quadro e tasto centrale: un solo interruttore, acceso di serie
+        addRow(col, row(it ? "Messaggi sul quadro" : "Messages on the cluster",
+                it ? "Sulla scheda Navigazione, dopo frecce o mappa: i 3 messaggi più recenti, uno per pagina (tasto «due finestre» e su/giù). Il centro del joystick segna il messaggio come letto e chiude la notifica sul telefono (Rivela Notifiche v8). In MG4Control metti la Navigazione su «Nessuno»"
+                        : "On the Navigation tab, after the arrows or map: the 3 latest messages, one per page (\"two windows\" key and up/down). The joystick centre marks the message as read and dismisses the notification on the phone (Rivela Notifiche v8). In MG4Control set Navigation to \"None\"",
+                toggle(com.mg4.launcher.svc.ClusterWindow.pagesOn(c), on -> com.mg4.launcher.svc.ClusterWindow.setPagesOn(c, on))));
 
         addLabel(col, it ? "Barra in basso" : "Bottom bar", true);
         // 16/11 (Chat N): una pagina sola per la barra: tasti, ordine, app, nascosti, 360 e navigatore
@@ -1440,6 +1501,13 @@ public final class SettingsView extends FrameLayout {
                         : "On the car's 4G the web radio waits and resumes on Wi-Fi (about 40-150 MB per hour)",
                 toggle(com.mg4.launcher.svc.WebRadio.get(c).wifiOnly(),
                         on -> com.mg4.launcher.svc.WebRadio.get(c).setWifiOnly(on))));
+        addRow(col, row(it ? "Copertina e avanzamento dal box" : "Cover and progress from the box",
+                it ? "Con Rivela Ponte Box sul box Android, la scheda Media mostra copertina e barra del brano che suona sul box"
+                        : "With Rivela Ponte Box on the Android box, the Media card shows the cover and progress of the track playing on the box",
+                toggle(prefs.boxMedia(), on -> {
+                    prefs.setBoxMedia(on);
+                    com.mg4.launcher.svc.MediaClient.boxMediaChanged();
+                })));
         addRow(col, row(it ? "Preferiti sempre visibili" : "Favourites always visible",
                 it ? "Le stazioni non ricevibili restano al loro posto, sbiadite"
                         : "Stations out of range stay in their place, dimmed",
@@ -2211,6 +2279,7 @@ public final class SettingsView extends FrameLayout {
                 : "Bluetooth dongle to read the battery health") : obdName + (it ? " · salute della batteria" : " · battery health")));
         addRow(col, subRow(SUB_GPS, it ? "Altitudine, satelliti, precisione, posizione e velocità"
                 : "Altitude, satellites, accuracy, position and speed"));
+        addRow(col, subRow(SUB_CREDITS, it ? "Modello 3D dell'auto e licenze" : "Car 3D model and licences"));
         // 0.8.6-beta: disinstallazione dall'auto (rimette la home MG e toglie il launcher; lo spiega la conferma).
         // 24/11/2026: in un gruppo a parte, staccato dalle sotto-pagine (non si tocca per sbaglio)
         addLabel(col, it ? "Disinstalla" : "Uninstall", true);
@@ -2290,10 +2359,17 @@ public final class SettingsView extends FrameLayout {
         sendSub = (TextView) ((ViewGroup) sendRow.getChildAt(0)).getChildAt(1);
         addRow(content, sendRow);
         logSaveBtn = button(L.s(R.string.btn_save), BT_GLASS, v -> saveLog());
-        LinearLayout sr = row(L.s(R.string.save_log), L.s(R.string.save_log_sub), logSaveBtn);
+        // Coordinatore 06/12/2026 (l'utente «sposta»): l'interruttore della sonda notifiche sta nella riga «Salva», come il nome
+        // del tester accanto a «Invia adesso»: una riga in meno e il riquadro del log non perde 78 px (spenta di serie)
+        LinearLayout saveBtns = Ui.row(c);
+        saveBtns.addView(Ui.oneLine(text(itm ? "Sonda notifiche di sistema" : "System notifications probe", 17, true, Ui.REGULAR)),
+                Ui.margins(Ui.lp(-2, -2), 0, 0, dp(12), 0));
+        saveBtns.addView(toggle(com.mg4.launcher.svc.NotifProbe.enabled(c), on -> com.mg4.launcher.svc.NotifProbe.setEnabled(getContext(), on)),
+                Ui.margins(Ui.lp(dp(88), dp(48)), 0, 0, dp(20), 0));
+        saveBtns.addView(logSaveBtn);
+        LinearLayout sr = row(L.s(R.string.save_log), L.s(R.string.save_log_sub), saveBtns);
         logSaveSub = (TextView) ((ViewGroup) sr.getChildAt(0)).getChildAt(1);
         addRow(content, sr);
-
         addLabel(content, L.s(R.string.set_diag_title), true);
         // riquadro della diagnostica: testo a spaziatura fissa, riempito da refreshTick.
         // 03/12/2026 (l'utente): toccandolo si apre a tutto schermo; la selezione del testo è passata lì

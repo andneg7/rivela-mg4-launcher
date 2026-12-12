@@ -94,6 +94,15 @@ final class CarLink {
             String reply = readLine(s);
             // il launcher risponde «OK <seq>»; i dettagli tecnici restano nei log dell'auto (notifiche.*)
             status = time() + (reply != null && reply.startsWith("OK") ? " · arrivato all'auto" : " · inviato, l'auto non ha risposto");
+            // v8: «OK N del=id1,id2» = l'auto chiede di chiudere queste notifiche (tasto centrale sul quadro)
+            if (reply != null && reply.startsWith("OK")) {
+                for (String part : reply.split(" ")) {
+                    if (part.startsWith("del=")) {
+                        MsgListener.dismissIds(part.substring(4).split(","));
+                        status += " · notifiche chiuse su richiesta dell'auto";
+                    }
+                }
+            }
             lastOk = true;
         } catch (IOException | RuntimeException e) {
             status = time() + " · non arrivato: auto spenta o lontana";
@@ -138,7 +147,7 @@ final class CarLink {
             InputStream in = s.getInputStream();
             StringBuilder sb = new StringBuilder();
             int ch;
-            while ((ch = in.read()) >= 0 && ch != '\n' && sb.length() < 100) sb.append((char) ch);
+            while ((ch = in.read()) >= 0 && ch != '\n' && sb.length() < 200) sb.append((char) ch);
             return sb.length() == 0 ? null : sb.toString();
         } catch (IOException e) {
             return null;

@@ -571,6 +571,45 @@ public final class MediaClient {
         if (m != null) m.onWheelKey(forward, swc ? "joystick" : "accessibilità");
     }
 
+    /** frequenza FM (kHz) prima della pressione del joystick e istante dell'ultimo passo di sintonia da volante */
+    private volatile int fmWheelBase;
+    private volatile long fmWheelAt;
+
+    /**
+     * Chat D: sintonia FM dal joystick. Pressione breve: passa all'auto (stazione prec./succ.) e qui si ricorda la
+     * frequenza di partenza. Tenuto premuto (il sistema ripete il tasto): ogni 150 ms ±0,1 MHz a partire dalla frequenza
+     * di partenza (annulla così il salto di stazione della prima pressione) e il tasto non prosegue all'auto.
+     * Vale solo con la radio FM in ascolto e il quadro non in modo menu. true = tasto consumato.
+     */
+    public static boolean fmWheelFromAccessibility(boolean forward, int repeat) {
+        MediaClient m = instance;
+        return m != null && m.onFmWheel(forward, repeat);
+    }
+
+    private boolean onFmWheel(boolean forward, int repeat) {
+        State s = last;
+        if (demo != null || s == null || s.source != SRC_RADIO || s.radioBand != BAND_FM) return false;
+        if (VehicleClient.swcNow() == 1) return false;
+        if (repeat == 0) {
+            int khz = 0;
+            try {
+                khz = Math.round(Float.parseFloat(s.radioFreq.replace(',', '.')) * 1000f);
+            } catch (NumberFormatException e) {
+                Diag.put("volante.sintonia", clock() + " frequenza non leggibile: " + s.radioFreq);
+            }
+            fmWheelBase = khz >= 87_500 && khz <= 108_000 ? khz : 0;
+            return false;
+        }
+        if (fmWheelBase == 0) return false;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - fmWheelAt < 150) return true;
+        fmWheelAt = now;
+        fmWheelBase = Math.max(87_500, Math.min(108_000, fmWheelBase + (forward ? 100 : -100)));
+        Diag.put("volante.sintonia", clock() + " joystick tenuto: " + (forward ? "+" : "-") + "0,1 MHz → " + fmWheelBase + " kHz");
+        tuneFreq(fmWheelBase);
+        return true;
+    }
+
     private volatile long centerLastAt;
 
     /**
@@ -874,6 +913,19 @@ public final class MediaClient {
     }
 
     /** Impostazioni › "Resta sul DAB" cambiata: la applica subito al servizio radio (se c'è un launcher attivo). */
+    private Boolean boxMediaCache;
+
+    /** interruttore «Copertina e avanzamento dal box» (Impostazioni › Media), letto una volta e poi tenuto */
+    private boolean boxMediaOn() {
+        if (boxMediaCache == null) boxMediaCache = new com.mg4.launcher.ui.Prefs(ctx).boxMedia();
+        return boxMediaCache;
+    }
+
+    public static void boxMediaChanged() {
+        MediaClient m = instance;
+        if (m != null) m.boxMediaCache = null;
+    }
+
     public static void stayOnDabChanged() {
         MediaClient m = instance;
         if (m != null) {
@@ -1569,6 +1621,13 @@ public final class MediaClient {
             artNextTry = 0;
             artSince = System.currentTimeMillis() - 3000;
         }
+        if (artBmp == null && (src == SRC_CARPLAY || src == SRC_AAUTO)) {
+            Bitmap box = BoxMedia.coverFor(s.title);   // copertina mandata dal ponte del box (stesso brano)
+            if (box != null) {
+                artBmp = box;
+                Diag.put("media.copertina", sourceName(src) + ": dal box " + box.getWidth() + "x" + box.getHeight());
+            }
+        }
         long now = android.os.SystemClock.uptimeMillis();
         String cover = artCover;
         boolean url = cover.startsWith("http://") || cover.startsWith("https://");
@@ -1598,7 +1657,10 @@ public final class MediaClient {
                     android.media.MediaMetadata md = c.getMetadata();
                     CharSequence mt = md == null ? null : md.getText(android.media.MediaMetadata.METADATA_KEY_TITLE);
                     // solo se i metadati sono gia' del brano nuovo (altrimenti resterebbe la copertina del precedente)
-                    if (mt != null && s.title.equals(mt.toString().trim())) b = metaArt(md);
+                    if (mt != null && s.title.equals(mt.toString().trim())) {
+                        b = metaArt(md);
+                        if (b == null) b = uriArt(md);
+                    }
                 }
                 else if (!s.title.isEmpty()) b = sessionArt(s.title, src == SRC_BT);
                 if (b != null) how = "sessione";
@@ -1620,6 +1682,39 @@ public final class MediaClient {
         if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
         return b;
+    }
+
+    /** copertina data come indirizzo content:// o file:// nei metadati (07/12: se la sessione non manda la bitmap) */
+    private Bitmap uriArt(MediaMetadata m) {
+        String[] keys = {MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+                MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI};
+        for (String k : keys) {
+            String u = m.getString(k);
+            if (u == null || !(u.startsWith("content:") || u.startsWith("file:"))) continue;
+            try (java.io.InputStream in = ctx.getContentResolver().openInputStream(android.net.Uri.parse(u))) {
+                if (in == null) continue;
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if (out.size() > 3 * 1024 * 1024) throw new java.io.IOException("troppo grande");
+                }
+                byte[] bytes = out.toByteArray();
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+                int side = Math.max(o.outWidth, o.outHeight), q = 1;
+                while (side / (q * 2) >= 512) q *= 2;
+                o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = q;
+                Bitmap b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+                if (b != null) return b;
+            } catch (Exception e) {
+                Diag.put("media.copertina", "indirizzo " + uriKind(u) + ": " + e.getClass().getSimpleName());
+            }
+        }
+        return null;
     }
 
     /** bitmap della sessione attiva che suona questo titolo (per il Bluetooth prima quella di com.android.bluetooth) */
@@ -1773,6 +1868,56 @@ public final class MediaClient {
         if (s.subtitle.isEmpty()) s.subtitle = onlineName;
     }
 
+    private String probeTitle = "";
+    private long probeAt;
+    private int probeStep;
+
+    /**
+     * 07/12/2026 (chat D, richiesta di un tester: copertina e avanzamento col box CarPlay): solo log {@code carplay.brano}
+     * di quello che la sessione del telefono manda davvero (chiavi dei metadati, durata, copertina come bitmap o come
+     * indirizzo, posizione, ora dell'ultimo aggiornamento, velocità). Al cambio brano e poi dopo circa 4 e 15 s,
+     * cosi' si vede se la posizione si muove. Non cambia nessun comportamento.
+     */
+    private void logPhoneTrack(MediaMetadata meta, PlaybackState play) {
+        if (meta == null) return;
+        String title = nz(meta.getString(MediaMetadata.METADATA_KEY_TITLE));
+        long now = android.os.SystemClock.uptimeMillis();
+        if (!title.equals(probeTitle)) {
+            probeTitle = title;
+            probeAt = now;
+            probeStep = 0;
+        }
+        // passo 0 subito, passo 1 dopo 4 s, passo 2 dopo 15 s, poi basta
+        if (probeStep >= 3 || (probeStep == 1 && now - probeAt < 4_000) || (probeStep == 2 && now - probeAt < 15_000)) return;
+        probeStep++;
+        StringBuilder b = new StringBuilder();
+        try {
+            b.append("chiavi ").append(meta.keySet());
+            b.append(" · durata ").append(meta.getLong(MediaMetadata.METADATA_KEY_DURATION)).append(" ms");
+            Bitmap art = metaArt(meta);
+            b.append(" · bitmap ").append(art == null ? "no" : art.getWidth() + "x" + art.getHeight());
+            b.append(" · artUri ").append(uriKind(meta.getString(MediaMetadata.METADATA_KEY_ART_URI)));
+            b.append(" · albumArtUri ").append(uriKind(meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)));
+            b.append(" · iconUri ").append(uriKind(meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)));
+            if (play != null) {
+                b.append(" · stato ").append(play.getState()).append(" pos ").append(play.getPosition())
+                        .append(" ms velocità ").append(play.getPlaybackSpeed())
+                        .append(" aggiornato ").append(android.os.SystemClock.elapsedRealtime() - play.getLastPositionUpdateTime())
+                        .append(" ms fa");
+            } else b.append(" · senza stato di riproduzione");
+        } catch (RuntimeException e) {
+            b.append(" errore ").append(e);
+        }
+        Diag.put("carplay.brano", b.toString());
+    }
+
+    /** solo il tipo di indirizzo (mai l'indirizzo intero nel log) */
+    private static String uriKind(String u) {
+        if (u == null || u.isEmpty()) return "no";
+        int i = u.indexOf(':');
+        return i > 0 ? u.substring(0, i) : "altro";
+    }
+
     /** CarPlay / Android Auto: titolo, artista, tempi e stato dalla sessione media del telefono. */
     private void fillPhone(State s, int src) {
         MediaController mc = controller;
@@ -1787,6 +1932,15 @@ public final class MediaClient {
             s.positionMs = play.getPosition();
             s.playing = play.getState() == PlaybackState.STATE_PLAYING;
         }
+        // 11/12 (chat D, box di un tester): il box ha durata e posizione, la sessione dell'auto no; se il ponte del box li
+        // manda per questo stesso brano si usano quelli
+        BoxMedia.setEnabled(boxMediaOn());
+        long boxDur = BoxMedia.durationFor(s.title), boxPos = BoxMedia.positionFor(s.title);
+        if (boxDur > 0 && boxPos >= 0) {
+            s.durationMs = boxDur;
+            s.positionMs = boxPos;
+        }
+        logPhoneTrack(meta, play);
         if (s.title.isEmpty()) s.title = src == SRC_AAUTO ? "Android Auto" : "CarPlay";
         if (s.subtitle.isEmpty()) {
             s.subtitle = s.deviceName.isEmpty() ? str(com.mg4.launcher.R.string.from_phone) : s.deviceName;
@@ -2491,6 +2645,14 @@ public final class MediaClient {
         if (demo != null) { demo.tune(st); return; }
         chosen = SRC_RADIO;
         post(() -> tuneChosen(st));
+    }
+
+    /** Sintonia manuale FM dalla barra della schermata Media (frequenza in kHz). */
+    public void tuneFreq(int khz) {
+        Station st = new Station();
+        st.band = BAND_FM;
+        st.khz = khz;
+        tune(st);
     }
 
     /** sintonia chiesta dalla schermata (preferito o elenco), sul thread del media */

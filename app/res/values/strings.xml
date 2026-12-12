@@ -26,6 +26,10 @@
     <string name="log_saving" formatted="false">Writing the log…</string>
     <string name="save_log_sub" formatted="false">A full log in the car\'s storage, and on the USB stick if plugged in</string>
     <string name="set_black_roof" formatted="false">Black roof</string>
+    <string name="set_trim_title" formatted="false">Trim level</string>
+    <string name="set_trim_18" formatted="false">18″ wheels</string>
+    <string name="set_trim_18xp" formatted="false">18″ wheels · orange calipers</string>
+    <string name="set_trim_17" formatted="false">17″ wheels</string>
     <string name="set_bodywork" formatted="false">BODYWORK</string>
     <string name="tyre_title" formatted="false">TYRE CHANGES</string>
     <string name="tyre_tile" formatted="false">TYRES  ›</string>
@@ -75,6 +79,21 @@
     <string name="rem_month_before" formatted="false">A month before</string>
     <string name="rem_at_due" formatted="false">When due</string>
     <string name="rem_in_month" formatted="false">In a month</string>
+    <string name="rem_km_title" formatted="false">KM REMINDER · TYRE ROTATION</string>
+    <string name="rem_km_every_hint" formatted="false">Every (km)</string>
+    <string name="rem_km_from_hint" formatted="false">Last at (km)</string>
+    <string name="rem_km_save" formatted="false">Save km</string>
+    <string name="rem_km_done" formatted="false">Done</string>
+    <string name="rem_km_done_toast" formatted="false">Marked: counting again from today\'s km</string>
+    <string name="rem_km_off" formatted="false">Off. Enter the interval and press «Save km».</string>
+    <string name="rem_km_next">Next at %1$s</string>
+    <string name="rem_km_left">%1$s left</string>
+    <string name="rem_km_over" formatted="false">DUE</string>
+    <string name="rem_km_bad_every" formatted="false">Enter the interval in km (at least 500)</string>
+    <string name="rem_km_bad_from" formatted="false">Car km unknown: enter the km of the last rotation</string>
+    <string name="rem_km_popup" formatted="false">Rotate the tyres</string>
+    <string name="rem_km_popup_when">Reminder every %1$s · due at %2$s</string>
+    <string name="rem_km_later" formatted="false">Later</string>
     <string name="rem_popup_title" formatted="false">REMINDER</string>
     <string name="rem_kind_tyres" formatted="false">TYRES</string>
     <string name="rem_kind_service" formatted="false">SERVICE</string>

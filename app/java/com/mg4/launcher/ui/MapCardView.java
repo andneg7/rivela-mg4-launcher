@@ -61,12 +61,51 @@ final class MapCardView extends FrameLayout {
     };
 
     static int choice(Context c) {
+        normalizeExclusive(c);
         int v = c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE).getInt(PREF, MAP);
         return v == OFF || v == ICONS ? v : MAP;
     }
 
+    /**
+     * l'utente 10/12: il video di MG4Link va a un posto solo, quindi «Mappa» non può stare nelle due righe insieme.
+     * Se un'installazione le ha già entrambe su Mappa vince il quadro (com'era di fatto) e il riquadro della home
+     * passa a Pittogrammi, scritto nelle preferenze così le Impostazioni dicono quello che succede davvero.
+     */
+    static void normalizeExclusive(Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE);
+        boolean homeMap = p.getInt(PREF, MAP) != OFF && p.getInt(PREF, MAP) != ICONS;
+        if (homeMap && com.mg4.launcher.svc.ClusterWindow.navChoice(c) == com.mg4.launcher.svc.ClusterWindow.NAV_MAP) {
+            p.edit().putInt(PREF, ICONS).apply();
+            Diag.put("mappa.esclusiva", "entrambe su Mappa: la home passa a pittogrammi (precedenza al quadro)");
+        }
+    }
+
+    /** scelta esplicita nella riga «Riquadro Navigazione»: Mappa porta il quadro a Frecce, le due preferenze insieme */
     static void setChoice(Context c, int v) {
-        c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE).edit().putInt(PREF, v).apply();
+        android.content.SharedPreferences.Editor e = c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE).edit();
+        e.putInt(PREF, v);
+        if (v == MAP && com.mg4.launcher.svc.ClusterWindow.navChoice(c) == com.mg4.launcher.svc.ClusterWindow.NAV_MAP) {
+            e.putInt(com.mg4.launcher.svc.ClusterWindow.KEY_NAV, com.mg4.launcher.svc.ClusterWindow.NAV_ARROWS);
+            Diag.put("mappa.esclusiva", "scelta Mappa nella home: il quadro passa a frecce");
+        }
+        e.apply();
+    }
+
+    /**
+     * scelta esplicita nella riga «Navigazione sul quadro»: Mappa porta la home a Pittogrammi, le due preferenze insieme
+     * (il riquadro della home restituisce il video a MG4Link appena arriva la notizia, prima che il quadro lo riceva)
+     */
+    static void setClusterChoice(Context c, int v) {
+        android.content.SharedPreferences p = c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE);
+        android.content.SharedPreferences.Editor e = p.edit();
+        e.putInt(com.mg4.launcher.svc.ClusterWindow.KEY_NAV, v);
+        if (v == com.mg4.launcher.svc.ClusterWindow.NAV_MAP && p.getInt(PREF, MAP) != OFF && p.getInt(PREF, MAP) != ICONS) {
+            e.putInt(PREF, ICONS);
+            Diag.put("mappa.esclusiva", "scelta Mappa sul quadro: la home passa a pittogrammi");
+        }
+        e.apply();
+        Diag.put("quadro.impostazioni", "navigazione " + (v == com.mg4.launcher.svc.ClusterWindow.NAV_OFF ? "spenta"
+                : v == com.mg4.launcher.svc.ClusterWindow.NAV_MAP ? "mappa" : "frecce"));
     }
 
     private final NavCardView card;

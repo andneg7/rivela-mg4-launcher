@@ -65,6 +65,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     private boolean altOn;
     private ImageView loopIv;   // 1.0.1.148: stato del ricircolo in alto, a sinistra della data
     private ImageView btIv, wifiIv;
+    private ImageView wlcIv;   // chat T 07/12/2026: telefono sul caricatore wireless (stato 2 bianca, 5 arancione)
     /** icone dei messaggi fra altitudine e ricircolo (Chat T, l'utente 30/11/2026): WhatsApp, Telegram, SMS dal telefono */
     private LinearLayout msgBox;
     private final ImageView[] msgIv = new ImageView[3];
@@ -87,6 +88,8 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     // batteria
     private Ring ring;
     private TextView socTv, kmTv, statusTv, limitTv;
+    private LinearLayout tripBox;   // «Viaggio» della Batteria (07/12)
+    private TextView tripKwhTv, tripKmTv, tripUnitTv;
     private View batTopGap, batBottomGap;   // spazi sopra l'anello e sopra i tasti della Batteria
     /** riquadro «+x kWh» della ricarica (in corso o ultima, finché la spina è attaccata) */
     private LinearLayout kwhBox;
@@ -127,8 +130,17 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     /** auto 3D a schermo intero (null se non aperta) */
     private Car3DView car3dBig;
     private MyCarScreen myCarScreen;
-    private TextView carChip;
+    private HeatButton heatChip;         // chat B 05/12: interruttore del riscaldamento batteria sulla scheda Auto
+    private ImageView opdBtn, lkaBtn;   // chat B 11/12: tasti tondi One pedal e mantenimento corsia (LKA) accanto al riscaldamento batteria
+    private int opdShown = -2, lkaShown = -2;   // 1 acceso, 0 spento, -1 nascosto
+    private boolean opdBlocked;             // One pedal non attivabile adesso (in carica, sistema, condizioni)
+    private long assistHoldUntil;           // dopo un tocco non si ridisegna dalla lettura finché l'auto non ha preso il valore
+    private int heatChipShown = -2;     // ultimo stato disegnato (1 acceso, 0 spento, -1 nascosto)
+    /** chat B 04/12: spia rossa ( P ) in alto a sinistra quando la marcia è in P */
+    private ParkTelltale parkLamp;
+    private boolean parkShown;
     private FrameLayout fogBtn;
+    private FrameLayout heatBox, opdBox, lkaBox;   // chat B 12/12 (l'utente): i tre tasti della scheda Auto stanno in un tasto di vetro come il retronebbia
     /** chat B 27/11: chiave inglese del tagliando sulla scheda Auto (arancione vicino, rossa scaduto), controllo ogni minuto */
     private ImageView serviceIv;
     private com.mg4.launcher.svc.Tagliando serviceData;
@@ -479,6 +491,19 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         npBox.setOnClickListener(v -> toggleScreen(1));
         npBox.setVisibility(GONE);
         f.addView(npBox, new FrameLayout.LayoutParams(dp(620), -1, Gravity.START | Gravity.CENTER_VERTICAL));
+        // retronebbia (l'utente 12/12): tasto di vetro nell'angolo in alto a sinistra della home, 52 × 52 (alto come la riga), icona 30;
+        // vetro uguale a quello dei widget; ambra se acceso. Il brano in corso scorre a destra di 68 px quando il tasto c'è.
+        fogBtn = new FrameLayout(c);
+        fogBtn.setClickable(true);
+        fogBtn.setContentDescription(L.s(R.string.fog_rear));
+        fogBtn.setOnClickListener(v -> {
+            tapAnim(fogBtn, fogBtn.getChildAt(0));
+            vehicle.toggleRearFog();
+        });
+        fogBtn.addView(icon(R.drawable.ic_fog_rear, WHITE, 30), new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER));
+        fogBtn.setBackground(fogBg(false));
+        fogBtn.setVisibility(GONE);
+        f.addView(fogBtn, new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.START | Gravity.CENTER_VERTICAL));
         // a destra: data, temperatura esterna, Bluetooth, Wi-Fi + rete, ora
         LinearLayout r = Ui.row(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -576,6 +601,10 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         outTv = Ui.text(c, "", 36, SUB, Ui.REGULAR);   // 20/11: +20% (era 30), richiesta dell'utente
         outTv.setShadowLayer(dp(4), 0, dp(1.5f), 0x73000000);   // 22/11/2026: si legge anche sugli sfondi chiari
         r.addView(outTv, Ui.margins(new LayoutParams(-2, -2), 0, 0, dp(26), 0));
+        // 07/12/2026 (l'utente, Chat T): telefono sul caricatore wireless, 28 px + 12 di margine (la riga scorre di 40 px)
+        wlcIv = icon(R.drawable.ic_phone_charge, WHITE, 28);
+        wlcIv.setVisibility(GONE);
+        r.addView(wlcIv, Ui.margins(new LayoutParams(dp(28), dp(28)), 0, 0, dp(12), 0));
         btIv = icon(R.drawable.ic_bluetooth, SUB, 28);
         r.addView(btIv, Ui.margins(new LayoutParams(dp(28), dp(28)), 0, 0, dp(22), 0));
         wifiIv = icon(R.drawable.ic_wifi, SUB, 28);
@@ -664,7 +693,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             boolean run = pulse && isAttachedToWindow() && getWindowVisibility() == VISIBLE;
             if (run && pulser == null) {
                 pulser = android.animation.ValueAnimator.ofFloat(0f, 1f);
-                pulser.setDuration(2800);
+                pulser.setDuration(1800);   // 07/12 (l'utente, «si vede poco»): più veloce e più marcata (era 2800 ms, opacità 0,55..1)
                 pulser.setRepeatCount(android.animation.ValueAnimator.INFINITE);
                 pulser.setRepeatMode(android.animation.ValueAnimator.REVERSE);
                 pulser.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
@@ -721,8 +750,8 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             r.set(x - rad, y - rad, x + rad, y + rad);
             bg.setColor(tint(0x47FFFFFF));   // pista: azzurra di notte
             c.drawArc(r, 0, 360, false, bg);
-            // in ricarica l'arco pulsa piano piano: cambia solo l'opacità (0,55..1), la misura resta quella
-            fg.setAlpha(pulse ? (int) (255 * (0.55f + 0.45f * pulseT)) : 255);
+            // in ricarica l'arco pulsa: cambia solo l'opacità (0,2..1), la misura resta quella
+            fg.setAlpha(pulse ? (int) (255 * (0.2f + 0.8f * pulseT)) : 255);
             if (value > 0) c.drawArc(r, -90, 360 * Math.min(1f, value), false, fg);
             // la tacca del limite non si disegna più sull'anello (il limite si cambia in Energia)
         }
@@ -798,7 +827,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         p.addView(batTitle, new LayoutParams(-1, -2));
         // 28/11 (l'utente): anello e testi stanno al centro dello spazio tra il titolo e i tasti
         batTopGap = new View(c);
-        p.addView(batTopGap, Ui.lpWeight(-1, 0, 1));
+        p.addView(batTopGap, Ui.lpWeight(-1, 0, 0));   // 07/12 (l'utente): anello più in alto, niente spazio elastico sopra
         FrameLayout rw = new FrameLayout(c);
         ring = new Ring(c);
         rw.addView(ring, new FrameLayout.LayoutParams(-1, -1));
@@ -832,6 +861,22 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         limitTv = Ui.text(c, "", 16, SUB, Ui.REGULAR);   // non mostrato: il limite di carica sta solo in Energia
         kmTv = Ui.text(c, "—", 34, WHITE, Ui.MEDIUM);
         p.addView(kmTv, new LayoutParams(-2, -2));
+        // 07/12 (l'utente, mockup chat-e/viaggio-batteria): kWh e km del viaggio (dall'unità accesa) sotto i km di autonomia.
+        // Conto a piena altezza, caso peggiore («123,4 kWh», «1234 km»): 18 + 31 + 192 + 14 + 45 + 14 + 81 + 10 + 78 + 18 = 501 su 535 (34 liberi);
+        // larghezza: due colonne da 93, «123,4» a 26 sp ≈ 80. Sparisce con la spina o in ricarica (lì il conto resta 518 su 535).
+        tripBox = Ui.column(c);
+        tripBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        tripBox.addView(Ui.text(c, tr("Viaggio", "Trip"), 16, SUB, Ui.REGULAR), new LayoutParams(-2, -2));
+        LinearLayout tr2 = Ui.row(c);
+        tripKwhTv = tripCol(c, tr2, "kWh");
+        View div = new View(c);
+        div.setBackgroundColor(0x50FFFFFF);
+        tr2.addView(div, Ui.margins(new LayoutParams(Math.max(1, dp(1)), dp(38)), 0, dp(4), 0, 0));
+        tripKmTv = tripCol(c, tr2, "km");
+        tripUnitTv = (TextView) ((LinearLayout) tripKmTv.getParent()).getChildAt(1);
+        tripBox.addView(tr2, new LayoutParams(-1, -2));
+        tripBox.setVisibility(GONE);
+        p.addView(tripBox, Ui.margins(new LayoutParams(-1, -2), 0, dp(14), 0, 0));
         // 29/11 (l'utente, «si legge male»): stato della ricarica a 20 sp (prima 15) su due righe:
         // «In carica» sopra, «11,0 kW · 12h 59m» sotto (a 15 sp su una riga il caso peggiore era già tagliato)
         statusTv = Ui.text(c, "", 20, SUB, Ui.REGULAR);
@@ -881,6 +926,19 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         return p;
     }
 
+    /** una colonna del «Viaggio»: valore sopra, unità sotto; ritorna il testo del valore */
+    private TextView tripCol(Context c, LinearLayout row, String unit) {
+        LinearLayout col = Ui.column(c);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView v = Ui.oneLine(Ui.text(c, "—", 26, WHITE, Ui.MEDIUM));
+        v.setIncludeFontPadding(false);
+        v.setGravity(Gravity.CENTER);
+        col.addView(v, new LayoutParams(-1, -2));
+        col.addView(Ui.text(c, unit, 16, SUB, Ui.REGULAR), new LayoutParams(-2, -2));
+        row.addView(col, Ui.lpWeight(0, -2, 1));
+        return v;
+    }
+
     /**
      * 28/11 (l'utente): Batteria a piena altezza (220 × 535) o a mezza (220 × 259). A mezza: niente titolo né riga di
      * stato, anello 170 con «100 %» a 68 sp (in proporzione con quello grande), autonomia 28 sp (in ricarica al suo
@@ -894,7 +952,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         batPanel.setPadding(dp(17), dp(half ? 14 : 18), dp(17), half ? 0 : dp(18));
         LayoutParams tg = (LayoutParams) batTopGap.getLayoutParams();
         tg.height = half ? dp(12) : 0;
-        tg.weight = half ? 0 : 1;
+        tg.weight = 0;
         batTopGap.setLayoutParams(tg);
         LayoutParams bg = (LayoutParams) batBottomGap.getLayoutParams();
         bg.weight = half ? 0 : 1;
@@ -902,6 +960,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         LayoutParams kl = (LayoutParams) kmTv.getLayoutParams();
         kl.height = half ? 0 : LayoutParams.WRAP_CONTENT;
         kl.weight = half ? 1 : 0;
+        if (half) kl.topMargin = 0;
         kmTv.setLayoutParams(kl);
         kmTv.setGravity(half ? Gravity.CENTER : Gravity.NO_GRAVITY);
         batTitle.setVisibility(half ? GONE : VISIBLE);
@@ -917,6 +976,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         ((LayoutParams) batPct.getLayoutParams()).topMargin = dp(half ? 9 : 10);
         kmTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, half ? 28 : 34);
         statusTv.setVisibility(half ? GONE : VISIBLE);
+        if (half) tripBox.setVisibility(GONE);
         if (half) kwhBox.setVisibility(GONE);
         batButtons.setVisibility(half ? GONE : VISIBLE);   // tasti solo a piena altezza (l'utente, 29/11)
         if (lastV != null) onVehicle(lastV);   // testi (km o kWh) secondo la misura nuova
@@ -984,6 +1044,11 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
      * senza ridisegnarla. null se non c'è: resta l'icona generica.
      */
     private static android.graphics.drawable.Drawable androidAutoIcon(Context c) {
+        android.graphics.drawable.Drawable orig = com.mg4.launcher.svc.AllgoIcon.get(c);
+        if (orig != null) {
+            com.mg4.launcher.svc.Diag.put("barra.iconaAA", "apk originale AllGo");
+            return orig;
+        }
         android.content.pm.PackageManager pm = c.getPackageManager();
         String found = "nessuna";
         android.graphics.drawable.Drawable d = null;
@@ -1848,28 +1913,19 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         carHint = hint;
         if (car3d != null) car3d.setOnStateChanged(() -> hint.setText(car3d != null && car3d.isModelMissing()
                 ? tr("Modello 3D non caricato (vedi il log).", "3D model not loaded (see the log).") : ""));
-        carChip = Ui.text(c, "", 16, WHITE, Ui.REGULAR);
-        carChip.setPadding(dp(16), dp(9), dp(16), dp(9));
-        carChip.setBackground(chipBg(CHIP, dp(99)));
-        carChip.setCompoundDrawablePadding(dp(8));
-        carChip.setVisibility(GONE);
-        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        cl.setMargins(dp(24), 0, 0, dp(18));
-        f.addView(carChip, cl);
-        // retronebbia: icona di vetro nell'angolo a destra (l'unico modo di accenderlo dall'auto); ambra se acceso
-        fogBtn = new FrameLayout(c);
-        fogBtn.setClickable(true);
-        fogBtn.setContentDescription(L.s(R.string.fog_rear));
-        fogBtn.setOnClickListener(v -> {
-            tapAnim(fogBtn, fogBtn.getChildAt(0));
-            vehicle.toggleRearFog();
-        });
-        fogBtn.addView(icon(R.drawable.ic_fog_rear, WHITE, 42), new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));   // +30%
-        fogBtn.setBackground(fogBg(false));
-        fogBtn.setVisibility(GONE);
-        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(dp(80), dp(80), Gravity.TOP | Gravity.END);
-        fl.setMargins(0, dp(56), dp(24), 0);
-        f.addView(fogBtn, fl);
+        // chat B 05/12 (l'utente): tolta la pillola «In carica» (già su widget Batteria e IPK); al suo posto il tasto del riscaldamento
+        // chat B 05/12 (l'utente): tasto tondo con l'icona batteria+fiamma (senza testo) in basso a sinistra; mostra e cambia l'impostazione dell'auto
+        heatChip = new HeatButton(c);
+        heatBox = glassKey(c, heatChip, v -> toggleBatteryHeat());
+        heatBox.setVisibility(GONE);
+        f.addView(heatBox, assistLp(null, 0));
+        // chat B 11/12 (l'utente): One pedal e LKA a destra del riscaldamento batteria; 12/12: tutti e tre in un tasto di vetro come il retronebbia (bianco spento, ambra acceso)
+        opdBtn = assistButton(c, R.drawable.ic_pedal, tr("Guida a un pedale", "One pedal"));
+        opdBox = glassKey(c, opdBtn, v -> toggleOnePedal());
+        f.addView(opdBox, assistLp(null, 1));
+        lkaBtn = assistButton(c, R.drawable.ic_lanes, tr("Mantenimento corsia", "Lane keeping"));
+        lkaBox = glassKey(c, lkaBtn, v -> toggleLka());
+        f.addView(lkaBox, assistLp(null, 2));
         // chat B 27/11 (l'utente): chiave inglese quando il tagliando è vicino (soglie nel pannello Tagliando);
         // 28/11: in basso a destra, più piccola e sobria, sopra la scritta dei diritti del 3D
         // immagini scelte dall'utente (28/11): chiavi al neon arancione e rossa, a colori pieni (niente tinta)
@@ -1881,22 +1937,61 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.BOTTOM | Gravity.END);
         sl.setMargins(0, 0, dp(22), dp(36));
         f.addView(serviceIv, sl);
-        TextView cr = Ui.text(c, "3D © MattDoesBlender · CC BY-NC-SA", 11, DIM, Ui.REGULAR);
-        FrameLayout.LayoutParams crl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-        crl.setMargins(0, 0, dp(22), dp(14));
-        f.addView(cr, crl);
+        // chat B 04/12 (l'utente): spia rossa ( P ) sfumata in alto a sinistra con la marcia in P (Home › «Spia P»)
+        parkLamp = new ParkTelltale(c);
+        parkLamp.setContentDescription(tr("Marcia in P", "In park"));
+        parkLamp.setVisibility(GONE);
+        parkShown = false;
+        f.addView(parkLamp, parkLampLp(null));
+        // chat B 11/12 (l'utente): il credito del modello 3D è in Impostazioni › Sistema › Avanzate › Crediti
         return f;
     }
 
     /** sfondo di vetro del tasto retronebbia: acceso = vetro ambra con bordo luminoso */
     private android.graphics.drawable.Drawable fogBg(boolean on) {
+        return keyBg(on, 16);
+    }
+
+    /** vetro dei tasti (stesso colore e bordo dei widget, vedi glass()); acceso = vetro ambra con bordo luminoso */
+    private android.graphics.drawable.Drawable keyBg(boolean on, int radius) {
         GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(dp(22));
+        g.setCornerRadius(dp(radius));
         if (on) {
             g.setColor(0x40FFB020);
             g.setStroke(dp(2), 0xCCFFB020);
         } else trackMix(g, new int[]{dayGlass}, new int[]{GLASS_NIGHT}, GLASS_LINE, GLASS_LINE_NIGHT, dp(1));   // vetro: segue giorno/notte
         return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), g, null);
+    }
+
+    /**
+     * Tasto di vetro della scheda Auto (12/12, l'utente: stile del retronebbia): quadrato 56 (44 a mezza altezza), la vista
+     * dell'icona sta al centro (46 / 36, icona al 70 % = 32 / 25). Il tocco è del quadrato, il disegno resta alla vista.
+     */
+    private FrameLayout glassKey(Context c, View inner, View.OnClickListener l) {
+        FrameLayout b = new FrameLayout(c);
+        b.setClickable(true);
+        b.setOnClickListener(l);
+        b.setBackground(keyBg(false, 16));
+        b.addView(inner, new FrameLayout.LayoutParams(HeatButton.sizeFor(dp(32)), HeatButton.sizeFor(dp(32)), Gravity.CENTER));
+        return b;
+    }
+
+    /** acceso/spento del tasto di vetro (ambra) */
+    private void keyOn(View box, boolean on) {
+        if (box != null) Same.background(box, on, () -> keyBg(on, 16));
+    }
+
+    /** fa posto al retronebbia: il brano in corso parte 68 px più a destra e finisce dove finiva prima (testo 492 invece di 560) */
+    private void shiftNowPlaying(boolean fog) {
+        if (npBox == null) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) npBox.getLayoutParams();
+        lp.leftMargin = fog ? dp(68) : 0;
+        lp.width = dp(fog ? 552 : 620);
+        npBox.setLayoutParams(lp);
+        View np = npBox.getChildAt(1);
+        LinearLayout.LayoutParams nl = (LinearLayout.LayoutParams) np.getLayoutParams();
+        nl.width = dp(fog ? 492 : 560);
+        np.setLayoutParams(nl);
     }
 
     // =========================================================================================
@@ -2359,13 +2454,10 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         carHalf = half;
         carCols = cols;
         if (carDragTv != null) carDragTv.setVisibility(!half && (car3d != null || carViews != null) ? VISIBLE : GONE);
-        if (fogBtn != null) {
-            FrameLayout.LayoutParams fl = (FrameLayout.LayoutParams) fogBtn.getLayoutParams();
-            fl.width = fl.height = dp(half ? 64 : 80);
-            fl.topMargin = dp(half ? 16 : 56);
-            fl.rightMargin = dp(half ? 16 : 24);
-            fogBtn.setLayoutParams(fl);
-        }
+        if (parkLamp != null) parkLamp.setLayoutParams(parkLampLp((FrameLayout.LayoutParams) parkLamp.getLayoutParams()));
+        if (heatBox != null) relayKey(heatBox, heatChip, 0);
+        if (opdBox != null) relayKey(opdBox, opdBtn, 1);
+        if (lkaBox != null) relayKey(lkaBox, lkaBtn, 2);
         int[] a = carArea();
         for (View cv : new View[]{carFlat, carViews, car3d}) {
             if (cv == null || cv.getParent() != carFrame) continue;
@@ -2378,9 +2470,178 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     private boolean carHalf;
     private int carCols = 2;
 
+    /**
+     * Posto della spia ( P ): piena 84x64 a 24 dal bordo sinistro e 56 dall'alto (all'altezza del retronebbia); mezza
+     * 50x38 (60 %, come l'altezza della scheda 258/533) nell'angolo a 16 dai bordi. La vista ha intorno lo spazio
+     * dell'alone (12 a piena, 7 a mezza), tolto dai margini.
+     */
+    private FrameLayout.LayoutParams parkLampLp(FrameLayout.LayoutParams lp) {
+        int h = dp(carHalf ? 38 : 64), w = ParkTelltale.widthFor(h), pad = ParkTelltale.padFor(h);
+        if (lp == null) lp = new FrameLayout.LayoutParams(0, 0, Gravity.TOP | Gravity.START);
+        lp.width = w + 2 * pad;
+        lp.height = h + 2 * pad;
+        lp.leftMargin = dp(carHalf ? 16 : 24) - pad;
+        lp.topMargin = dp(carHalf ? 16 : 56) - pad;
+        return lp;
+    }
+
+    /** vista dell'icona One pedal / LKA dentro il tasto di vetro (nascondere o mostrare il tasto, non la vista) */
+    private ImageView assistButton(Context c, int res, String desc) {
+        ImageView b = new ImageView(c);
+        b.setImageResource(res);
+        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        b.setContentDescription(desc);
+        return b;
+    }
+
+    /**
+     * Posto del tasto di vetro n (0 riscaldamento batteria, 1 One pedal, 2 LKA), in basso a sinistra della scheda Auto:
+     * piena 56 × 56 a x 24, 104, 184 (24 liberi fra l'uno e l'altro) e 18 dal fondo; mezza 44 × 44 a x 16, 76, 136
+     * (16 liberi) e 16 dal fondo. La chiave del tagliando parte a x 394: restano 154 px liberi.
+     */
+    private FrameLayout.LayoutParams assistLp(FrameLayout.LayoutParams lp, int n) {
+        int box = dp(carHalf ? 44 : 56);
+        if (lp == null) lp = new FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM | Gravity.START);
+        lp.width = lp.height = box;
+        lp.leftMargin = dp(carHalf ? 16 + n * 60 : 24 + n * 80);
+        lp.bottomMargin = dp(carHalf ? 16 : 18);
+        return lp;
+    }
+
+    /** ridisegna un tasto di vetro alla misura piena o mezza: vista dell'icona 46 / 36 (icona = 70 % della vista, 32 / 25) */
+    private void relayKey(FrameLayout box, View inner, int n) {
+        box.setLayoutParams(assistLp((FrameLayout.LayoutParams) box.getLayoutParams(), n));
+        FrameLayout.LayoutParams ip = (FrameLayout.LayoutParams) inner.getLayoutParams();
+        ip.width = ip.height = HeatButton.sizeFor(dp(carHalf ? 25 : 32));
+        inner.setLayoutParams(ip);
+        if (inner instanceof ImageView) paintAssist((ImageView) inner, inner.getTag() instanceof Integer ? (Integer) inner.getTag() : 0, inner == opdBtn && opdBlocked);
+    }
+
+    /** colore di un tasto One pedal / LKA come il retronebbia: 1 acceso (ambra, vetro ambra), 0 spento (bianco), bloccato (35 %) */
+    private void paintAssist(ImageView b, int v, boolean blocked) {
+        b.setTag(v);
+        b.setColorFilter(v == 1 ? FOG_ON : WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
+        b.setAlpha(blocked ? 0.35f : 1f);
+        int pad = Math.round(b.getLayoutParams().width * 0.15f);
+        b.setPadding(pad, pad, pad, pad);
+        keyOn(b.getParent() instanceof View ? (View) b.getParent() : null, v == 1);
+    }
+
+    /** dal rilevamento dell'auto: nascosto se l'auto non ha la funzione (-1) */
+    private void showAssist(VehicleClient.State s) {
+        if (opdBox == null || lkaBox == null || SystemClock.uptimeMillis() < assistHoldUntil) return;
+        int opd = s.opd == 1 ? 1 : s.opd == 0 ? 0 : -1, lka = s.lka == 1 ? 1 : s.lka == 0 ? 0 : -1;
+        boolean blocked = s.opdInhibit > 0;
+        if (lka == 1 && s.lkaMode >= 2) getContext().getSharedPreferences("home_assist", 0).edit().putInt("lkaModo", s.lkaMode).apply();
+        if (opd != opdShown || blocked != opdBlocked) {
+            opdShown = opd;
+            opdBlocked = blocked;
+            com.mg4.launcher.svc.Diag.put("home.onePedal", opd < 0 ? "nascosto" : (opd == 1 ? "acceso" : "spento") + (blocked ? " (bloccato " + s.opdInhibit + ")" : ""));
+            opdBox.setVisibility(opd < 0 ? GONE : VISIBLE);
+            if (opd >= 0) paintAssist(opdBtn, opd, blocked);
+        }
+        if (lka != lkaShown) {
+            lkaShown = lka;
+            com.mg4.launcher.svc.Diag.put("home.lka", lka < 0 ? "nascosto" : lka == 1 ? "acceso (modo " + s.lkaMode + ")" : "spento");
+            lkaBox.setVisibility(lka < 0 ? GONE : VISIBLE);
+            if (lka >= 0) paintAssist(lkaBtn, lka, false);
+        }
+    }
+
+    /** One pedal: stessi codici della scheda Guida (legge 163, scrive 164); non si attiva se l'auto lo blocca */
+    private void toggleOnePedal() {
+        if (opdShown < 0 || opdBlocked) {
+            com.mg4.launcher.svc.Diag.put("comando.ultimo", "One pedal (scheda Auto) · non eseguito" + (opdBlocked ? " (bloccato dall'auto)" : ""));
+            return;
+        }
+        final int want = opdShown == 1 ? 0 : 1;
+        assistHoldUntil = SystemClock.uptimeMillis() + 4000;
+        opdShown = want;
+        paintAssist(opdBtn, want, false);
+        new Thread(() -> {
+            boolean ok = vehicle.settingSet(164, want);
+            com.mg4.launcher.svc.Diag.put("comando.ultimo", "One pedal " + (want == 1 ? "acceso" : "spento") + " (scheda Auto)" + (ok ? " · inviato" : " · NON inviato"));
+            if (!ok) post(() -> { assistHoldUntil = 0; opdShown = -2; });
+        }, "mg4-opd-scheda").start();
+    }
+
+    /** LKA: come «Assistenza di corsia» in Sicurezza (codice 84; spenta = 1; accesa = ultimo modo usato, di serie 3 Correzione); per spegnere la stessa conferma */
+    private void toggleLka() {
+        if (lkaShown < 0) return;
+        if (lkaShown == 1) {
+            Confirm.show(host.overlay(), t, tr("Ridurre l'assistenza di corsia?", "Reduce lane assistance?"),
+                    tr("L'auto ti aiuterà meno a restare nella corsia.", "The car will help you less to stay in lane."),
+                    L.s(R.string.btn_cancel), tr("Conferma", "Confirm"), () -> sendLka(1));
+        } else {
+            int mode = getContext().getSharedPreferences("home_assist", 0).getInt("lkaModo", 3);
+            sendLka(mode == 2 || mode == 3 || mode == 5 ? mode : 3);
+        }
+    }
+
+    private void sendLka(final int mode) {
+        final int shown = mode == 1 ? 0 : 1;
+        assistHoldUntil = SystemClock.uptimeMillis() + 4000;
+        lkaShown = shown;
+        paintAssist(lkaBtn, shown, false);
+        new Thread(() -> {
+            boolean ok = vehicle.settingSet(84, mode);
+            com.mg4.launcher.svc.Diag.put("comando.ultimo", "LKA modo " + mode + " (scheda Auto)" + (ok ? " · inviato" : " · NON inviato"));
+            if (!ok) post(() -> { assistHoldUntil = 0; lkaShown = -2; });
+        }, "mg4-lka-scheda").start();
+    }
+
+    /** tasto tondo del riscaldamento batteria (v: 1 acceso, 0 spento, -1 nascosta: interruttore spento o l'auto non dà l'impostazione) */
+    private void showHeatChip(int v) {
+        if (heatBox == null || v == heatChipShown) return;
+        heatChipShown = v;
+        com.mg4.launcher.svc.Diag.put("home.risc", v < 0 ? "nascosta" : v == 1 ? "acceso" : "spento");
+        if (v < 0) { heatBox.setVisibility(GONE); return; }
+        boolean on = v == 1;
+        heatChip.setOn(on);
+        heatChip.setContentDescription(tr("Riscaldamento batteria ", "Battery heating ") + (on ? tr("acceso", "on") : tr("spento", "off")));
+        keyOn(heatBox, on);
+        heatBox.setVisibility(VISIBLE);
+    }
+
+    /** tocco sul tasto: cambia l'impostazione dell'auto (stesso comando della scheda Batteria) */
+    private void toggleBatteryHeat() {
+        int cur = com.mg4.launcher.svc.EnergyMonitor.batteryHeatingCached();
+        if (cur < 0) return;
+        int want = cur == 1 ? 0 : 1;
+        showHeatChip(want);   // subito sullo schermo; l'auto conferma alla prossima lettura
+        new Thread(() -> {
+            com.mg4.launcher.svc.CarProps cp = com.mg4.launcher.svc.VehicleClient.carProps();
+            boolean ok = cp != null && cp.setInt(com.mg4.launcher.svc.CarProps.BATT_HEAT, want == 1 ? 1 : 2);
+            com.mg4.launcher.svc.Diag.put("comando.ultimo", "riscaldamento batteria " + (want == 1 ? "acceso" : "spento")
+                    + " (scheda Auto)" + (ok ? " · inviato" : " · NON inviato"));
+            if (ok) com.mg4.launcher.svc.EnergyMonitor.batteryHeatingChanged(want);
+            else post(() -> showHeatChip(cur));
+        }, "mg4-risc-scheda").start();
+    }
+
+    /** spia ( P ): compare sfumando e ingrandendosi un po' (300 ms), sparisce sfumando (250 ms); opacità piena 72 % */
+    private void showParkLamp(boolean on) {
+        if (parkLamp == null || on == parkShown) return;
+        parkShown = on;
+        com.mg4.launcher.svc.Diag.put("home.spiaP", on ? "accesa" : "spenta");
+        parkLamp.animate().cancel();
+        if (on) {
+            parkLamp.setAlpha(0f);
+            parkLamp.setScaleX(0.8f);
+            parkLamp.setScaleY(0.8f);
+            parkLamp.setVisibility(VISIBLE);
+            parkLamp.animate().alpha(0.72f).scaleX(1f).scaleY(1f).setDuration(300).start();
+        } else {
+            parkLamp.animate().alpha(0f).setDuration(250).withEndAction(() -> {
+                if (parkLamp != null && !parkShown) parkLamp.setVisibility(GONE);
+            }).start();
+        }
+    }
+
     /** margini dell'area dell'auto (sinistra, sopra, destra, sotto): 0 a 2 colonne e a mezza altezza */
     private int[] carArea() {
-        if (carCols <= 2 || carHalf) return new int[]{0, 0, 0, 0};
+        // chat B 11/12: fascia in basso riservata ai tasti riscaldamento, One pedal e LKA (l'auto non ci passa sopra)
+        if (carCols <= 2 || carHalf) return new int[]{0, 0, 0, dp(carHalf ? 56 : 84)};
         return new int[]{dp(16), dp(carCols == 3 ? 120 : 40), dp(16), dp(64)};
     }
 
@@ -3435,7 +3696,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         lastV = s;
         if (energyScreen != null) energyScreen.onVehicle(s);
         if (myCarScreen != null) myCarScreen.onVehicle(s);
-        if (tyresTile != null) tyresTile.set(s.tireBar);
+        if (tyresTile != null) tyresTile.set(s.tireBar, s.tireTemp);
         noteAutoAir(s.autoAir);
         boolean mi = Units.miles(prefs, s.distUnit);
         boolean socOk = s.soc >= 0 && s.soc <= 100;
@@ -3454,6 +3715,21 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             st = tr("In carica", "Charging") + (nums.isEmpty() ? "" : "\n" + nums);
         } else if (plug == 2) st = "V2L";
         Same.text(statusTv, st);
+        // 07/12 (l'utente): kWh e km del viaggio (dall'unità accesa); spariscono con la spina o in ricarica
+        boolean tripOn = !batHalf && plug == 0 && !charging;
+        statusTv.setVisibility(batHalf || (st.isEmpty() && tripOn) ? GONE : VISIBLE);
+        if (tripBox.getVisibility() != (tripOn ? VISIBLE : GONE)) tripBox.setVisibility(tripOn ? VISIBLE : GONE);
+        LayoutParams kml = (LayoutParams) kmTv.getLayoutParams();
+        int kmGap = tripOn ? dp(14) : 0;
+        if (!batHalf && kml.topMargin != kmGap) { kml.topMargin = kmGap; kmTv.setLayoutParams(kml); }
+        if (tripOn) {
+            com.mg4.launcher.svc.EnergyMonitor.Totals tt = com.mg4.launcher.svc.EnergyMonitor.sessionTotals();
+            Same.text(tripKwhTv, String.format(L.locale(), "%.1f", tt.net()));
+            // 07/12 (l'utente): km con un decimale (virgola in italiano, punto in inglese); da 1000 in su senza decimale (larghezza colonna 93 px)
+            double tripDist = mi ? tt.km * Units.KM_TO_MI : tt.km;
+            Same.text(tripKmTv, tripDist >= 999.95 ? String.valueOf(Math.round(tripDist)) : String.format(L.locale(), "%.1f", tripDist));
+            Same.text(tripUnitTv, mi ? "mi" : "km");
+        }
         showKwh(plug == 1, charging);
         int lim = s.chargeLimit >= 40 && s.chargeLimit <= 100 ? s.chargeLimit : -1;
         ring.setLimit(lim);
@@ -3502,10 +3778,13 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         }
         int notchVis = showNotches ? VISIBLE : GONE;
         if (autoNotches.getVisibility() != notchVis) autoNotches.setVisibility(notchVis);
-        // retronebbia sulla scheda auto (ambra quando è acceso)
+        // retronebbia in alto a sinistra della home (ambra quando è acceso)
         if (fogBtn != null) {
             boolean show = prefs.showRearFog() && s.rearFog >= 0;
-            fogBtn.setVisibility(show ? VISIBLE : GONE);
+            if (fogBtn.getVisibility() != (show ? VISIBLE : GONE)) {
+                fogBtn.setVisibility(show ? VISIBLE : GONE);
+                shiftNowPlaying(show);
+            }
             boolean fon = s.rearFog == 1;
             Same.tint((ImageView) fogBtn.getChildAt(0), fon ? FOG_ON : WHITE);
             Same.background(fogBtn, fon, () -> fogBg(fon));
@@ -3539,11 +3818,10 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         }
         if (serviceLevel == com.mg4.launcher.svc.Tagliando.LEVEL_DUE && !serviceBlinked && serviceBlink == null
                 && winVis && serviceIv != null && serviceIv.getVisibility() == VISIBLE) startServiceBlink();
-        // stato sulla scheda auto
-        if (charging) {
-            Same.text(carChip, tr("In carica", "Charging"));
-            carChip.setVisibility(VISIBLE);
-        } else carChip.setVisibility(GONE);
+        // chat B 04/12: spia ( P ) con la marcia in P (1), se accesa in Impostazioni › Home
+        showParkLamp(s.gear == 1);
+        showHeatChip(com.mg4.launcher.svc.EnergyMonitor.batteryHeatingCached());
+        showAssist(s);
     }
 
     @Override
@@ -3757,6 +4035,68 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     /** acceso solo se la home è attaccata e visibile e l'opzione (Impostazioni › Home e barra › Barra in alto) è accesa */
     private void altSync() {
         altitudeWatch(isAttachedToWindow() && winVis && prefs.showAltitude());
+        wlcWatch(isAttachedToWindow() && winVis && prefs.showPhoneCharge());
+    }
+
+    // 07/12/2026 (Chat T): carica wireless del telefono. Proprietà auto 0x2140f445 (1 riposo, 2 in carica, 5 oggetto
+    // estraneo, altro = niente). Letta ogni secondo (il banner deve coprire il Toast di serie, che dura ~3,5 s) su un thread a parte, solo con la home davanti; fermata con la vista.
+    private static final int WLC_PROP = 557904965;
+    private static int wlcLast = Integer.MIN_VALUE;   // ultimo valore letto, fra una visita e l'altra della home
+    private boolean wlcOn;
+    private java.util.concurrent.ExecutorService wlcExec;
+    private final Runnable wlcTick = new Runnable() {
+        @Override public void run() {
+            if (!wlcOn || wlcExec == null) return;
+            try {
+                wlcExec.execute(() -> {
+                    com.mg4.launcher.svc.CarProps cp = com.mg4.launcher.svc.VehicleClient.carProps();
+                    final int v = cp == null ? Integer.MIN_VALUE : cp.getIntQuiet(WLC_PROP);
+                    post(() -> wlcApply(v));
+                });
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                // il thread è già fermato insieme alla vista: niente da fare
+            }
+            postDelayed(this, 1_000);
+        }
+    };
+
+    private void wlcWatch(boolean on) {
+        if (on == wlcOn) return;
+        wlcOn = on;
+        removeCallbacks(wlcTick);
+        if (on) {
+            wlcExec = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "mg4-wlc"));
+            post(wlcTick);
+        } else {
+            if (wlcExec != null) wlcExec.shutdownNow();
+            wlcExec = null;
+            if (wlcIv != null) wlcIv.setVisibility(GONE);
+            com.mg4.launcher.ui.PhoneChargeBanner.hide();
+        }
+    }
+
+    /** MIN_VALUE = lettura non riuscita: lo stato mostrato non cambia */
+    private void wlcApply(int v) {
+        if (!wlcOn || wlcIv == null || v == Integer.MIN_VALUE) return;
+        boolean changed = v != wlcLast;
+        boolean first = wlcLast == Integer.MIN_VALUE;
+        int before = wlcLast;
+        wlcLast = v;
+        if (v == 2 || v == 5) {
+            wlcIv.setImageResource(v == 5 ? R.drawable.ic_phone_charge_warn : R.drawable.ic_phone_charge);
+            wlcIv.setColorFilter(v == 5 ? 0xFFFFB020 : WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
+            wlcIv.setContentDescription(v == 5 ? tr("Oggetto sul caricatore del telefono", "Object on the phone charger")
+                    : tr("Telefono in carica", "Phone charging"));
+            wlcIv.setVisibility(VISIBLE);
+        } else {
+            wlcIv.setVisibility(GONE);
+        }
+        if (changed) {
+            com.mg4.launcher.svc.Diag.put("wlc.stato", (first ? "" : before + " → ") + "valore " + v
+                    + (v == 2 ? " · in carica" : v == 5 ? " · oggetto estraneo" : " · niente"));
+            // il banner solo quando cambia davvero, non alla prima lettura (telefono già appoggiato prima dell'accensione)
+            if (!first && (v == 2 || v == 5)) com.mg4.launcher.ui.PhoneChargeBanner.show(getContext(), v == 5);
+        }
     }
 
     private void altitudeWatch(boolean on) {
@@ -3805,6 +4145,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     }
 
     @Override protected void onDetachedFromWindow() {
+        if (parkLamp != null) parkLamp.animate().cancel();   // spia ( P ): niente animazione appesa (chat B)
         if (serviceBlink != null) {   // lampeggio della chiave del tagliando (chat B)
             serviceBlink.cancel();
             serviceBlink = null;
@@ -3821,6 +4162,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         removeCallbacks(shotIconBack);
         shotIconBack.run();
         altitudeWatch(false);
+        wlcWatch(false);   // lettore del caricatore wireless e banner: via con la vista
         com.mg4.launcher.svc.MsgProbe.setListener(null);
         super.onDetachedFromWindow();
     }

@@ -13,8 +13,10 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -39,17 +41,34 @@ import com.mg4.launcher.R;
  * Lato (l'utente 02/12/2026): destra di serie o sinistra; a sinistra la richiesta è {@code RESERVE_LEFT} (stesso permesso)
  * e MG4Link sposta da solo i tocchi di Android Auto della larghezza della striscia. Cambiando lato si ritira prima
  * la richiesta vecchia.
+ * Gesto (l'utente 06/12/2026, richiesta di un tester): due dita sulla striscia che scorrono verso il bordo dello schermo la
+ * nascondono (richiesta a MG4Link ritirata: Android Auto a tutto schermo); per riaverla due dita che scorrono dal
+ * bordo verso l'interno, su una fascia trasparente larga 32 dp (che prende i tocchi del bordo). Dall'11/12/2026
+ * (l'utente) il gesto è sempre attivo, senza interruttore (la vecchia pref «aaStrisciaGesto» è ignorata); lo stato
+ * «nascosta» si ricorda. Log «aaStriscia.gesto».
+ * Schermo intero (l'utente 11/12/2026, richiesta MG4Link #99, da 2.3.1-beta1): la striscia copre il bordo e il gesto a due dita
+ * di MG4Link non arriva, quindi lo swipe della striscia invia il broadcast {@code TOGGLE_FULLSCREEN} (stesso permesso
+ * {@code RESERVE_MARGIN}): fa quello che fa il gesto di MG4Link e il telefono si riconnette con la nuova altezza.
+ * Con MG4Link più vecchio il broadcast viene ignorato. Interruttore «aaStrisciaSchermoIntero» (di serie acceso).
+ * Parte con lo swipe verso il bordo (nasconde la striscia) e con quello che la richiama, se l'interruttore è acceso.  Log «aaStriscia.schermoIntero».
  */
 public final class AaTempStrip {
     public static final String PREF = "aaStrisciaTemp";
     /** lato della striscia: true = sinistra (di serie destra) */
     public static final String PREF_LEFT = "aaStrisciaSinistra";
+    /** schermo intero di MG4Link con lo swipe a due dita della striscia (di serie acceso) */
+    public static final String PREF_FULLSCREEN = "aaStrisciaSchermoIntero";
+    private static final String PREF_HIDDEN = "aaStrisciaNascosta";
+    private static final int EDGE_DP = 32, SWIPE_DP = 80;
     private static final String MG4LINK = "com.allgo.app.androidauto";
     private static final String PERM_MARGIN = "com.allgo.app.androidauto.permission.RESERVE_MARGIN";
     private static final String ACTION_RESERVE_RIGHT = "com.allgo.app.androidauto.RESERVE_RIGHT";
+    private static final String ACTION_TOGGLE_FULLSCREEN = "com.allgo.app.androidauto.TOGGLE_FULLSCREEN";
     private static final String ACTION_RESERVE_LEFT = "com.allgo.app.androidauto.RESERVE_LEFT";
     /** larghezza della striscia in dp (1 dp = 1 px sulla radio) */
     private static final int WIDTH_DP = 120;
+    /** pausa tra due invii di «schermo intero»: il telefono si sta riconnettendo, un secondo tocco lo rimetterebbe com'era */
+    private static final long FULLSCREEN_GAP_MS = 3000;
     private static final long TICK_MS = 1000, RESEND_MS = 60_000, HOLD_MS = 3000;
     private static final int LABEL = 0xFFA0AEC4, HEAT = 0xFFFF7A3D, WHITE = 0xFFFFFFFF, DIM_DOT = 0x59FFFFFF,
             KEY_BG = 0x1FFFFFFF, OFF_TEXT = 0x73FFFFFF;
@@ -57,9 +76,13 @@ public final class AaTempStrip {
     private static Context app;
     private static Handler h;
     private static WindowManager wm;
-    private static View strip;
+    private static View strip, edge;
     private static TextView outTv, climaTv;
     private static View plusBtn, minusBtn;
+    /** retronebbia in cima (l'utente 06/12/2026): tasto di vetro come in home, ambra se acceso */
+    private static FrameLayout fogBtn;
+    private static long fullSentAt;
+    private static final int FOG_ON = 0xFFFFB020;
     private static ImageView loopIv, seatLIv, seatRIv, wheelIv;
     private static LinearLayout seatLDots, seatRDots;
     private static Typeface semi;
@@ -109,6 +132,40 @@ public final class AaTempStrip {
         if (h != null) h.post(TICK);
     }
 
+    public static boolean fullscreenKey(Context c) {
+        return prefs(c).getBoolean(PREF_FULLSCREEN, true);
+    }
+
+    /** dalle Impostazioni: con l'interruttore spento lo swipe nasconde solo la striscia */
+    public static void setFullscreenKey(Context c, boolean on) {
+        prefs(c).edit().putBoolean(PREF_FULLSCREEN, on).apply();
+        Diag.put("aaStriscia.schermoIntero", on ? "acceso" : "spento");
+        if (h != null) h.post(TICK);
+    }
+
+    /** come lo swipe a due dita di MG4Link: schermo intero / ritorno; vale solo con Android Auto a schermo */
+    private static void toggleFullscreen() {
+        long now = SystemClock.elapsedRealtime();
+        if (fullSentAt != 0 && now - fullSentAt < FULLSCREEN_GAP_MS) {
+            Diag.put("aaStriscia.schermoIntero", "tocco ignorato (richiesta di pochi secondi fa)");
+            return;
+        }
+        try {
+            app.sendBroadcast(new Intent(ACTION_TOGGLE_FULLSCREEN).setPackage(MG4LINK).putExtra("package", app.getPackageName()));
+            fullSentAt = now;
+            Diag.put("aaStriscia.schermoIntero", "TOGGLE_FULLSCREEN inviato a MG4Link");
+        } catch (RuntimeException e) {
+            Diag.error("aaStriscia.schermoIntero", e.toString());
+        }
+    }
+
+    private static void setCollapsed(boolean hidden) {
+        prefs(app).edit().putBoolean(PREF_HIDDEN, hidden).apply();
+        if (fullscreenKey(app)) toggleFullscreen();   // 11/12/2026 (l'utente): lo swipe verso il bordo è anche lo schermo intero di MG4Link
+        Diag.put("aaStriscia.gesto", hidden ? "striscia nascosta (due dita verso il bordo)" : "striscia richiamata (due dita dal bordo)");
+        h.post(TICK);
+    }
+
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE);
     }
@@ -117,10 +174,19 @@ public final class AaTempStrip {
         h.removeCallbacks(TICK);
         try {
             boolean ready = enabled(app) && installed() && granted();
+            boolean collapsed = ready && prefs(app).getBoolean(PREF_HIDDEN, false);
             if (!ready) {
                 hide();
+                hideEdge();
                 if (reservedPx > 0) reserve(0, reservedLeft);   // opzione spenta o MG4Link tolto: Android Auto torna largo
+            } else if (collapsed) {
+                hide();
+                if (reservedPx > 0) reserve(0, reservedLeft);   // striscia nascosta: Android Auto a tutto schermo
+                boolean front = MG4LINK.equals(StartGuard.topPackage(app));
+                if (front) showEdge(left(app)); else hideEdge();
+                wasFront = front;
             } else {
+                hideEdge();
                 int px = dp(WIDTH_DP);
                 boolean left = left(app);
                 if (reservedPx > 0 && reservedLeft != left) {
@@ -194,13 +260,30 @@ public final class AaTempStrip {
     private static void show() {
         if (strip != null || overlayFailed) return;
         boolean it = L.it();
-        LinearLayout box = new LinearLayout(app);
+        LinearLayout box = new GestureBox(app, reservedLeft ? -1 : 1, () -> setCollapsed(true));   // verso il bordo = nascondi
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xFF0E1422);
         bg.setStroke(Math.max(1, dp(2)), 0xFF28344A);   // filo tutto intorno, anche verso Android Auto
         box.setBackground(bg);
+
+        // 0. retronebbia (l'utente 06/12/2026): in cima, senza scritta; nascosto se l'auto non dice lo stato (come in home)
+        spacer(box);
+        fogBtn = new FrameLayout(app);
+        fogBtn.setClickable(true);
+        fogBtn.setContentDescription(L.s(R.string.fog_rear));
+        fogBtn.setOnClickListener(v -> {
+            VehicleClient vc = VehicleClient.instance;
+            if (vc == null) return;
+            vc.toggleRearFog();
+            Diag.put("aaStriscia.tocco", "retronebbia");
+            update();
+        });
+        fogBtn.addView(icon(R.drawable.ic_fog_rear, WHITE), new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
+        fogBtn.setBackground(fogBg(false));
+        fogBtn.setVisibility(View.GONE);
+        box.addView(fogBtn, new LinearLayout.LayoutParams(dp(64), dp(64)));
 
         // 1. temperatura esterna: termometro + gradi
         spacer(box);
@@ -213,9 +296,8 @@ public final class AaTempStrip {
         // 2. clima: + sopra, gradi (tocco = accende se spento), − sotto
         spacer(box);
         LinearLayout clima = block(box);
-        label(clima, it ? "CLIMA" : "A/C");
         plusBtn = key("+", v -> stepTemp(+1));
-        clima.addView(plusBtn, topMargin(dp(84), dp(48), 6));
+        clima.addView(plusBtn, new LinearLayout.LayoutParams(dp(84), dp(48)));
         climaTv = text("", 44, WHITE);
         climaTv.setGravity(Gravity.CENTER);
         climaTv.setOnClickListener(v -> climateOn());
@@ -226,9 +308,8 @@ public final class AaTempStrip {
         // 3. ricircolo
         spacer(box);
         LinearLayout loop = block(box);
-        label(loop, it ? "RICIRCOLO" : "RECIRC.");
         loopIv = icon(R.drawable.ic_ricircolo_mg_auto, WHITE);
-        loop.addView(loopIv, topMargin(dp(48), dp(48), 6));
+        loop.addView(loopIv, new LinearLayout.LayoutParams(dp(48), dp(48)));
         loop.setOnClickListener(v -> {
             VehicleClient vc = VehicleClient.instance;
             if (vc == null) return;
@@ -239,7 +320,6 @@ public final class AaTempStrip {
         // 4. sedili: guida a sinistra, passeggero a destra (disegno specchiato)
         spacer(box);
         LinearLayout seats = block(box);
-        label(seats, it ? "SEDILI" : "SEATS");
         LinearLayout pair = new LinearLayout(app);
         pair.setOrientation(LinearLayout.HORIZONTAL);
         seatLDots = dots();
@@ -251,14 +331,13 @@ public final class AaTempStrip {
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
         rp.leftMargin = dp(4);
         pair.addView(seat(seatRIv, seatRDots, false), rp);
-        seats.addView(pair, topMargin(-2, -2, 6));
+        seats.addView(pair, new LinearLayout.LayoutParams(-2, -2));
 
         // 5. volante
         spacer(box);
         LinearLayout wheel = block(box);
-        label(wheel, it ? "VOLANTE" : "WHEEL");
         wheelIv = icon(R.drawable.clima_volante_riscaldato, WHITE);
-        wheel.addView(wheelIv, topMargin(dp(44), dp(44), 6));
+        wheel.addView(wheelIv, new LinearLayout.LayoutParams(dp(44), dp(44)));
         wheel.setOnClickListener(v -> {
             VehicleClient vc = VehicleClient.instance;
             if (vc == null) return;
@@ -266,6 +345,7 @@ public final class AaTempStrip {
             Diag.put("aaStriscia.tocco", "volante");
             update();
         });
+
         spacer(box);
 
         // tocchi sì (solo dentro la striscia: il resto dello schermo resta ad Android Auto), fuoco no
@@ -284,6 +364,91 @@ public final class AaTempStrip {
             overlayFailed = true;   // non si riprova a ogni giro: resta nel log
             clearRefs();
             Diag.error("aaStriscia.finestra", e.toString());
+        }
+    }
+
+    /** fascia trasparente sul bordo con la striscia nascosta: due dita verso l'interno la richiamano */
+    private static void showEdge(boolean left) {
+        if (edge != null || overlayFailed) return;
+        View v = new GestureBox(app, left ? 1 : -1, () -> setCollapsed(false));
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(dp(EDGE_DP),
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSPARENT);
+        lp.gravity = (left ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP;
+        lp.setTitle("MG4 bordo striscia nascosta");
+        try {
+            wm.addView(v, lp);
+            edge = v;
+        } catch (Throwable e) {
+            Diag.error("aaStriscia.bordo", e.toString());
+        }
+    }
+
+    private static void hideEdge() {
+        if (edge == null) return;
+        try {
+            wm.removeView(edge);
+        } catch (Throwable e) {
+            Diag.error("aaStriscia.bordo", "togliendolo: " + e);
+        }
+        edge = null;
+    }
+
+    /** contenitore che riconosce due dita che scorrono nel verso {@code dir} (+1 destra, −1 sinistra) di almeno 80 px */
+    private static final class GestureBox extends LinearLayout {
+        private final int dir;
+        private final Runnable onSwipe;
+        private boolean tracking;
+        private float startX;
+
+        GestureBox(Context c, int dir, Runnable onSwipe) {
+            super(c);
+            this.dir = dir;
+            this.onSwipe = onSwipe;
+        }
+
+        private float meanX(MotionEvent e) {
+            float sum = 0;
+            for (int i = 0; i < e.getPointerCount(); i++) sum += e.getRawX() - e.getX() + e.getX(i);
+            return sum / e.getPointerCount();
+        }
+
+        /** true se il gesto è in corso (i figli ricevono CANCEL) */
+        private boolean track(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    if (e.getPointerCount() == 2) {
+                        tracking = true;
+                        startX = meanX(e);
+                    }
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (tracking && e.getPointerCount() >= 2 && (meanX(e) - startX) * dir >= dp(SWIPE_DP)) {
+                        tracking = false;
+                        onSwipe.run();
+                    }
+                    break;
+                case MotionEvent.ACTION_POINTER_UP:
+                    if (e.getPointerCount() <= 2) tracking = false;
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    tracking = false;
+                    break;
+                default:
+                    break;
+            }
+            return tracking;
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+            return track(e);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            track(e);
+            return true;   // la finestra prende i tocchi: non arrivano ad Android Auto (come prima)
         }
     }
 
@@ -321,6 +486,7 @@ public final class AaTempStrip {
     private static void clearRefs() {
         outTv = climaTv = null;
         plusBtn = minusBtn = null;
+        fogBtn = null;
         loopIv = seatLIv = seatRIv = wheelIv = null;
         seatLDots = seatRDots = null;
     }
@@ -357,6 +523,20 @@ public final class AaTempStrip {
         heat(seatLIv, seatLDots, vc == null ? -1 : vc.seatShown(true));
         heat(seatRIv, seatRDots, vc == null ? -1 : vc.seatShown(false));
         heat(wheelIv, null, vc == null ? -1 : vc.wheelShown());
+        // retronebbia: ambra se acceso; nascosto se l'auto non dice lo stato
+        boolean fogKnown = s != null && s.rearFog >= 0, fogOn = s != null && s.rearFog == 1;
+        fogBtn.setVisibility(fogKnown ? View.VISIBLE : View.GONE);
+        ((ImageView) fogBtn.getChildAt(0)).setImageTintList(ColorStateList.valueOf(fogOn ? FOG_ON : WHITE));
+        fogBtn.setBackground(fogBg(fogOn));
+    }
+
+    /** vetro del tasto retronebbia: acceso = vetro ambra con bordo luminoso (come in home) */
+    private static GradientDrawable fogBg(boolean on) {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(22));
+        g.setColor(on ? 0x40FFB020 : 0x1CFFFFFF);
+        g.setStroke(Math.max(1, dp(on ? 2 : 1)), on ? 0xCCFFB020 : 0x32FFFFFF);
+        return g;
     }
 
     /** + e −: un grado alla volta, 17..33 (LO/HI), come i tasti della home */

@@ -378,6 +378,14 @@ public final class BootAccessibility extends AccessibilityService {
         } catch (Throwable t) {
             Diag.put("volante.onePedal.errore", t.toString());
         }
+        try {
+            // chat D 11/12: joystick tenuto premuto con la radio FM = sintonia manuale a passi di 0,1 MHz (tasto consumato)
+            int code = e.getKeyCode();
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && (code == SWC_LEFT || code == SWC_RIGHT)
+                    && MediaClient.fmWheelFromAccessibility(code == SWC_RIGHT, e.getRepeatCount())) return true;
+        } catch (Throwable t) {
+            Diag.put("volante.sintonia.errore", t.toString());
+        }
         return false;   // il tasto prosegue verso l'auto
     }
 
@@ -394,6 +402,7 @@ public final class BootAccessibility extends AccessibilityService {
                 MediaClient.wheelKeyFromAccessibility(code == SWC_RIGHT, true);   // frecce: brano/stazione
             } else if (code == SWC_CENTER) {
                 MediaClient.centerKeyFromAccessibility();   // chat D: play/pausa della radio online
+                ClusterWindow.centerKey();   // chat T: messaggio letto sul quadro (solo con joystick sul quadro)
             }
         } else if (action == android.view.KeyEvent.ACTION_UP && isMediaSkip(code) && shortPress(e)) {
             // tasti media standard: riserva al broadcast (MediaClient evita il doppio salto)

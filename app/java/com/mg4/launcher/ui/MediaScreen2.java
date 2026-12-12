@@ -52,7 +52,7 @@ import java.util.concurrent.Executors;
  *
  * In alto le sorgenti a schede grandi (Radio | USB | Bluetooth | Online, piu' CarPlay/Android Auto se ci sono) e a
  * destra i comandi della sorgente. Sotto due schede di vetro:
- * - Radio: griglia dei preferiti (2x4, scorre se sono di piu') e stazione in onda con logo, testo RDS/DLS e comandi;
+ * - Radio: griglia dei preferiti (3x6, scorre se sono di piu') e stazione in onda con logo, testo RDS/DLS e comandi;
  *   "Tutte le stazioni" apre l'elenco A–Z a due colonne con l'indice delle lettere a destra.
  * - USB: carosello degli album (copertine dal MediaStore) oppure le cartelle / tutti i brani (UsbPanel), e il brano in
  *   riproduzione con avanzamento, casuale, ripeti.
@@ -85,6 +85,7 @@ final class MediaScreen2 extends FrameLayout {
     // radio
     private LinearLayout radioBody;
     private Grid4 favGrid;
+    private TuneBar tuner;
     private TextView favEmpty;
     private ScrollView favScroll;
     private FrameLayout nowLogo;
@@ -713,7 +714,11 @@ final class MediaScreen2 extends FrameLayout {
         favEmpty.setLineSpacing(0, 1.3f);
         favEmpty.setVisibility(GONE);
         favCard.addView(favEmpty, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-        radioBody.addView(favCard, Ui.lpWeight(0, -1, 1));
+        // chat D 11/12: il player sta a sinistra; a destra la barra di sintonia FM sotto i preferiti (più piccoli)
+        LinearLayout right = Ui.column(c);
+        tuner = new TuneBar(c);
+        right.addView(favCard, Ui.lpWeight(-1, 0, 1));
+        right.addView(tuner, Ui.margins(new LinearLayout.LayoutParams(-1, dp(96)), 0, dp(14), 0, 0));
 
         LinearLayout now = Ui.column(c);
         now.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -759,7 +764,8 @@ final class MediaScreen2 extends FrameLayout {
             favoriteDialog();
             return true;
         });
-        radioBody.addView(now, Ui.margins(new LinearLayout.LayoutParams(dp(480), -1), dp(14), 0, 0, 0));
+        radioBody.addView(now, Ui.margins(new LinearLayout.LayoutParams(dp(480), -1), 0, 0, dp(14), 0));
+        radioBody.addView(right, Ui.lpWeight(0, -1, 1));
         body.addView(radioBody, new FrameLayout.LayoutParams(-1, -1));
         return radioBody;
     }
@@ -829,6 +835,7 @@ final class MediaScreen2 extends FrameLayout {
             }
         }
         showFavorites(m);
+        tuner.update(m);
         if (listCard != null && listCard.getVisibility() == VISIBLE) showStations(m);
     }
 
@@ -872,13 +879,13 @@ final class MediaScreen2 extends FrameLayout {
         favScroll.setVisibility(none ? GONE : VISIBLE);
         if (none) return;
         Context c = getContext();
-        int n = Math.max(8, (favs.size() + 3) / 4 * 4);
+        int n = Math.max(Grid4.COLS * Grid4.ROWS, (favs.size() + Grid4.COLS - 1) / Grid4.COLS * Grid4.COLS);
         for (int i = 0; i < n; i++) {
             FrameLayout tile = new FrameLayout(c);
             int no = i < nums.size() ? nums.get(i) : (nums.isEmpty() ? 0 : nums.get(nums.size() - 1)) + (i - nums.size() + 1);
             TextView num = Ui.text(c, String.valueOf(no), 15, SUB, Ui.MEDIUM);
             if (i >= favs.size()) {
-                tile.setBackground(NewHomeView.chipBg(TILE, dp(22)));
+                tile.setBackground(NewHomeView.chipBg(TILE, dp(16)));
                 tile.setAlpha(0.35f);
                 tile.addView(num, tileNumLp());
                 favGrid.addView(tile);
@@ -892,11 +899,11 @@ final class MediaScreen2 extends FrameLayout {
             if (!receivable(m, s)) tile.setAlpha(0.45f);
             LinearLayout col = Ui.column(c);
             col.setGravity(Gravity.CENTER);
-            col.addView(stationLogo(c, s, 86, 20), new LinearLayout.LayoutParams(dp(86), dp(86)));
+            col.addView(stationLogo(c, s, 48, 12), new LinearLayout.LayoutParams(dp(48), dp(48)));
             TextView nm = Ui.oneLine(Ui.text(c, s.label(), 18, WHITE, Ui.MEDIUM));
             nm.setGravity(Gravity.CENTER);
             nm.setPadding(dp(10), 0, dp(10), 0);
-            col.addView(nm, Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, dp(12), 0, 0));
+            col.addView(nm, Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, dp(6), 0, 0));
             tile.addView(col, new FrameLayout.LayoutParams(-1, -1));
             tile.addView(num, tileNumLp());
             favGrid.addView(tile);
@@ -905,21 +912,161 @@ final class MediaScreen2 extends FrameLayout {
 
     private FrameLayout.LayoutParams tileNumLp() {
         FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-        l.setMargins(dp(12), dp(9), 0, 0);
+        l.setMargins(dp(10), dp(6), 0, 0);
         return l;
     }
 
     private Drawable tileBg(Context c, boolean on) {
         GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(dp(22));
+        g.setCornerRadius(dp(16));
         int day = on ? TILE_ON : TILE, line = on ? 0xCCFFFFFF : 0;
         NewHomeView.trackMix(g, new int[]{day}, new int[]{NewHomeView.nightOf(day)}, line, NewHomeView.nightOf(line), on ? dp(2) : 0);
-        GradientDrawable mask = Ui.round(WHITE, dp(22));
+        GradientDrawable mask = Ui.round(WHITE, dp(16));
         return new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), g, mask);
     }
 
-    /** Griglia a 4 colonne: due righe riempiono l'altezza visibile, le altre si scorrono. */
+    // =========================================================================================
+    // Barra di sintonia manuale FM
+    // =========================================================================================
+
+    /** Barra di sintonia FM: frequenza grande, ‹ › di 0,1 MHz e righello da 87,5 a 108,0 MHz (tocco o trascinamento). */
+    private final class TuneBar extends LinearLayout {
+        static final int MIN = 87_500, MAX = 108_000, STEP = 100;
+        private final TextView readout;
+        private final Ruler ruler;
+        private int curKhz = MIN;
+        /** frequenza scelta col dito/tasti e non ancora confermata dall'auto (0 = nessuna) */
+        private int wantKhz;
+        private long wantAt;
+        private final Runnable send = () -> {
+            if (wantKhz >= MIN) media.tuneFreq(wantKhz);
+        };
+
+        TuneBar(Context c) {
+            super(c);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setBackground(NewHomeView.glass(c, 30));
+            setPadding(dp(22), dp(8), dp(22), dp(8));
+            readout = Ui.oneLine(Ui.text(c, "", 40, WHITE, Ui.MEDIUM));
+            readout.setGravity(Gravity.CENTER_VERTICAL);
+            addView(readout, new LinearLayout.LayoutParams(dp(210), -1));
+            addView(roundBtn(c, R.drawable.ic_chev_left, 72, false, v -> nudge(-STEP)), new LinearLayout.LayoutParams(dp(72), dp(72)));
+            ruler = new Ruler(c);
+            addView(ruler, Ui.margins(Ui.lpWeight(0, -1, 1), dp(12), 0, dp(12), 0));
+            addView(roundBtn(c, R.drawable.ic_chev_right, 72, false, v -> nudge(STEP)), new LinearLayout.LayoutParams(dp(72), dp(72)));
+        }
+
+        private void nudge(int d) {
+            pick(Math.max(MIN, Math.min(MAX, (wantKhz >= MIN ? wantKhz : curKhz) + d)), false);
+        }
+
+        /** Sceglie la frequenza: i tasti la inviano dopo 350 ms dall'ultimo tocco, il dito al rilascio. */
+        private void pick(int khz, boolean sendNow) {
+            wantKhz = khz;
+            wantAt = SystemClock.uptimeMillis();
+            show(khz);
+            removeCallbacks(send);
+            if (sendNow) send.run();
+            else postDelayed(send, 350);
+        }
+
+        private void show(int khz) {
+            String f = String.format(com.mg4.launcher.L.locale(), "%.1f", khz / 1000f);
+            readout.setText(f + " MHz");
+            ruler.setKhz(khz);
+        }
+
+        void update(MediaClient.State m) {
+            boolean fm = m.radioBand == MediaClient.BAND_FM;
+            setVisibility(fm ? VISIBLE : GONE);
+            if (!fm) return;
+            try {
+                if (m.radioFreq != null && !m.radioFreq.isEmpty()) {
+                    int k = Math.round(Float.parseFloat(m.radioFreq.replace(',', '.')) * 1000f);
+                    if (k >= MIN && k <= MAX) curKhz = k;
+                }
+            } catch (NumberFormatException e) {
+                com.mg4.launcher.svc.Diag.put("radio.sintonia.barra", "frequenza non leggibile: " + m.radioFreq);
+            }
+            // finché l'auto non ha raggiunto la frequenza scelta (al massimo 4 s) si mostra la scelta
+            if (wantKhz >= MIN && curKhz != wantKhz && SystemClock.uptimeMillis() - wantAt < 4000) return;
+            wantKhz = 0;
+            show(curKhz);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            removeCallbacks(send);
+            super.onDetachedFromWindow();
+        }
+
+        /** Righello: tacche ogni 0,1 MHz, più alte ogni 1 e con il numero ogni 2 MHz; l'indicatore segue la frequenza. */
+        private final class Ruler extends View {
+            private final Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG), txt = new Paint(Paint.ANTI_ALIAS_FLAG), mark = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private int khz = MIN;
+
+            Ruler(Context c) {
+                super(c);
+                tick.setStrokeWidth(dp(2));
+                tick.setColor(0x80FFFFFF);
+                txt.setColor(SUB);
+                txt.setTextSize(dp(18));
+                txt.setTextAlign(Paint.Align.CENTER);
+                mark.setColor(WHITE);
+                mark.setStrokeWidth(dp(4));
+                mark.setStrokeCap(Paint.Cap.ROUND);
+            }
+
+            void setKhz(int k) {
+                if (k == khz) return;
+                khz = k;
+                invalidate();
+            }
+
+            private float xOf(int k, float pad) {
+                return pad + (getWidth() - 2 * pad) * (k - MIN) / (float) (MAX - MIN);
+            }
+
+            @Override
+            protected void onDraw(Canvas cv) {
+                float pad = dp(14);
+                float top = dp(10);
+                for (int k = MIN; k <= MAX; k += STEP) {
+                    float x = xOf(k, pad);
+                    boolean mhz = k % 1000 == 0;
+                    tick.setAlpha(mhz ? 0xCC : 0x66);
+                    cv.drawLine(x, top, x, top + dp(mhz ? 30 : 16), tick);
+                    if (mhz && (k / 1000) % 2 == 0) cv.drawText(String.valueOf(k / 1000), x, top + dp(54), txt);
+                }
+                float x = xOf(khz, pad);
+                cv.drawLine(x, dp(2), x, dp(46), mark);
+            }
+
+            @Override
+            public boolean onTouchEvent(MotionEvent e) {
+                int a = e.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
+                if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE || a == MotionEvent.ACTION_UP) {
+                    float pad = dp(14);
+                    float f = (e.getX() - pad) / Math.max(1f, getWidth() - 2 * pad);
+                    int k = MIN + Math.round(Math.max(0f, Math.min(1f, f)) * (MAX - MIN) / STEP) * STEP;
+                    if (a == MotionEvent.ACTION_UP) pick(k, true);
+                    else {
+                        wantKhz = k;
+                        wantAt = SystemClock.uptimeMillis();
+                        show(k);
+                    }
+                    return true;
+                }
+                return a == MotionEvent.ACTION_CANCEL;
+            }
+        }
+    }
+
+    /** Griglia dei preferiti: 6 colonne x 3 righe visibili (caselle piccole, chat D 11/12), scorre se sono di piu'. */
     private final class Grid4 extends ViewGroup {
+        static final int COLS = 6, ROWS = 3;
         private int rowH;
 
         Grid4(Context c) {
@@ -930,8 +1077,8 @@ final class MediaScreen2 extends FrameLayout {
         protected void onMeasure(int ws, int hs) {
             int w = MeasureSpec.getSize(ws), gap = dp(12);
             int vh = MeasureSpec.getSize(hs);
-            rowH = vh > dp(100) ? (vh - gap) / 2 : dp(190);
-            int colW = (w - 3 * gap) / 4, n = getChildCount(), rows = (n + 3) / 4;
+            rowH = vh > dp(100) ? (vh - (ROWS - 1) * gap) / ROWS : dp(94);
+            int colW = (w - (COLS - 1) * gap) / COLS, n = getChildCount(), rows = (n + COLS - 1) / COLS;
             for (int i = 0; i < n; i++)
                 getChildAt(i).measure(MeasureSpec.makeMeasureSpec(colW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rowH, MeasureSpec.EXACTLY));
             setMeasuredDimension(w, rows == 0 ? 0 : rows * rowH + (rows - 1) * gap);
@@ -939,9 +1086,9 @@ final class MediaScreen2 extends FrameLayout {
 
         @Override
         protected void onLayout(boolean changed, int l, int tp, int r, int b) {
-            int gap = dp(12), colW = (r - l - 3 * gap) / 4;
+            int gap = dp(12), colW = (r - l - (COLS - 1) * gap) / COLS;
             for (int i = 0; i < getChildCount(); i++) {
-                int x = (i % 4) * (colW + gap), y = (i / 4) * (rowH + gap);
+                int x = (i % COLS) * (colW + gap), y = (i / COLS) * (rowH + gap);
                 getChildAt(i).layout(x, y, x + colW, y + rowH);
             }
         }
@@ -1650,9 +1797,10 @@ final class MediaScreen2 extends FrameLayout {
         folderBack.setOnClickListener(v -> closeFolder());
         folderBack.setVisibility(GONE);
         usbLeft.addView(folderBack, Ui.margins(new FrameLayout.LayoutParams(-2, dp(52), Gravity.TOP | Gravity.START), dp(16), dp(10), 0, 0));
-        usbBody.addView(usbLeft, Ui.lpWeight(0, -1, 1));
+        // chat D 11/12: player a sinistra, carosello a destra
         usbNow = new Now(c, true);
-        usbBody.addView(usbNow, Ui.margins(new LinearLayout.LayoutParams(dp(640), -1), dp(14), 0, 0, 0));
+        usbBody.addView(usbNow, Ui.margins(new LinearLayout.LayoutParams(dp(640), -1), 0, 0, dp(14), 0));
+        usbBody.addView(usbLeft, Ui.lpWeight(0, -1, 1));
         body.addView(usbBody, new FrameLayout.LayoutParams(-1, -1));
         return usbBody;
     }
@@ -2405,9 +2553,10 @@ final class MediaScreen2 extends FrameLayout {
         extArt.setVisibility(GONE);
         extCover.addView(extArt, new FrameLayout.LayoutParams(-1, -1));
         left.addView(extCover, new FrameLayout.LayoutParams(dp(340), dp(340), Gravity.CENTER));
-        extBody.addView(left, Ui.lpWeight(0, -1, 1));
+        // chat D 11/12: player a sinistra, copertina a destra
         extNow = new Now(c, false);
-        extBody.addView(extNow, Ui.margins(new LinearLayout.LayoutParams(dp(640), -1), dp(14), 0, 0, 0));
+        extBody.addView(extNow, Ui.margins(new LinearLayout.LayoutParams(dp(640), -1), 0, 0, dp(14), 0));
+        extBody.addView(left, Ui.lpWeight(0, -1, 1));
         body.addView(extBody, new FrameLayout.LayoutParams(-1, -1));
         return extBody;
     }

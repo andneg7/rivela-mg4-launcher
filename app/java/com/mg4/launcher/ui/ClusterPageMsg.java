@@ -36,11 +36,11 @@ public final class ClusterPageMsg extends View {
      * Le scritte stanno in una riga alta 1,3 × la grandezza (come nel mockup), il testo ha la sua riga da 21.
      */
     private static final float REF = 260f, ICON_X = 15, ICON_Y = 6, ICON_SIDE = 28, ICON_IN = 18,
-            NAME_X = 52, NAME_Y = 10, NAME_SIZE = 15, TIME_X = 196, TIME_Y = 8, TIME_SIZE = 15,
-            FROM_X = 10, FROM_Y = 40, FROM_SIZE = 14, FROM_W = 235,
-            BODY_X = 8, BODY_Y = 65, BODY_SIZE = 12, BODY_LINE = 21, BODY_W = 240,
+            NAME_X = 52, NAME_Y = 10, NAME_SIZE = 17, TIME_X = 196, TIME_Y = 8, TIME_SIZE = 17,
+            FROM_X = 10, FROM_Y = 36, FROM_SIZE = 18, FROM_W = 235,
+            BODY_X = 8, BODY_Y = 64, BODY_SIZE = 16, BODY_LINE = 24, BODY_W = 240,
             EMPTY_SIZE = 20, DOT_CX = 125, DOT_CY = 247, DOT_R = 5, DOT_STEP = 20;
-    private static final int BODY_LINES = 8;
+    private static final int BODY_LINES = 6;   // 05/12 l'utente: font più grande (versione B), testo fino a y 208, 34 px sopra i puntini
     private static final long REFRESH_MS = 60_000;
 
     private final Paint dotP = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -62,6 +62,8 @@ public final class ClusterPageMsg extends View {
     /** mittente già accorciato con «…» alla larghezza della pagina */
     private CharSequence from = "";
     private StaticLayout body;
+    /** messaggio mostrato ora (null se la pagina è vuota): serve al tasto centrale che lo segna come letto */
+    private MsgProbe.Msg shownMsg;
     private float k = 1f;
 
     public ClusterPageMsg(Context c) {
@@ -89,6 +91,11 @@ public final class ClusterPageMsg extends View {
         refresh();
     }
 
+    /** il messaggio di questa pagina, o null */
+    public MsgProbe.Msg message() {
+        return shownMsg;
+    }
+
     /** rilegge l'ultimo messaggio e prepara le scritte (thread principale) */
     public void refresh() {
         int best = -1;
@@ -109,6 +116,7 @@ public final class ClusterPageMsg extends View {
             best = apps.get(rank);
         }
         app = best;
+        shownMsg = m;
         empty = L.it() ? "Nessun messaggio" : "No messages";
         if (m == null) {
             body = null;

@@ -29,6 +29,8 @@ public final class RemoteClimate {
         /** kWh tolti alla batteria, solo quelli misurati (V × I) */
         public double kwh;
         public float socStart = Float.NaN, socEnd = Float.NaN;
+        /** temperatura esterna alla prima lettura valida (°C), NaN se l'auto non la dava (05/12/2026, tabella nei Consumi) */
+        public float outTemp = Float.NaN;
         /** la radio non ha visto tutta la sessione */
         public boolean partial;
         /** sempre false dal 01/12 sera (niente più stime dalla %): resta per leggere le righe già salvate */
@@ -79,7 +81,7 @@ public final class RemoteClimate {
      * @param remote auto spenta e clima acceso
      * @param kwh energia netta tolta alla batteria dall'ultima lettura (0 se non misurata)
      */
-    static synchronized void sample(boolean remote, float soc, double kwh) {
+    static synchronized void sample(boolean remote, float soc, double kwh, float outsideTemp) {
         if (sp == null) return;
         long wall = System.currentTimeMillis();
         if (wall < VALID_WALL) return;
@@ -95,6 +97,7 @@ public final class RemoteClimate {
                 open.partial = true;   // la radio si era spenta: una parte non è misurata
             }
             if (Float.isNaN(open.socStart)) open.socStart = pct;
+            if (Float.isNaN(open.outTemp) && outsideTemp > -100f) open.outTemp = outsideTemp;   // -10000 = non letta
             if (kwh > 0) open.kwh += kwh;
             open.end = wall;
             lastWall = wall;
@@ -127,6 +130,17 @@ public final class RemoteClimate {
         return done.isEmpty() ? null : copy(done.get(done.size() - 1));
     }
 
+    /** Tutte le accensioni, dalla più recente (compresa quella in corso): copie, si possono leggere dal thread principale. */
+    public static synchronized List<Session> all() {
+        List<Session> out = new ArrayList<>(done.size() + 1);
+        if (open != null) out.add(copy(open));
+        for (int i = done.size() - 1; i >= 0; i--) out.add(copy(done.get(i)));
+        return out;
+    }
+
+    /** cambia quando cambia l'elenco o la sessione in corso (per rifare la tabella solo se serve) */
+    public static synchronized int version() { return done.size() * 100003 + (open == null ? 0 : 1 + (int) (open.end / 2000L % 50000L)); }
+
     /** true se il clima da remoto è acceso adesso */
     public static synchronized boolean running() { return open != null; }
 
@@ -158,7 +172,7 @@ public final class RemoteClimate {
         final String text = b.toString();
         sp.edit().putString("s", text).putString("open", open == null ? "" : encode(open)).putLong("last", lastWall).apply();
         if (withFile && !demo) {   // siamo sul thread dei consumi, non su quello principale
-            DocsFile.write(app, FILE, "# inizio|fine|kWh|batteria inizio|batteria fine|in parte|stimato\n" + text,
+            DocsFile.write(app, FILE, "# inizio|fine|kWh|batteria inizio|batteria fine|in parte|stimato|temperatura esterna\n" + text,
                     "climaRemoto.file", "climaRemoto.permesso");
         }
     }
@@ -174,7 +188,7 @@ public final class RemoteClimate {
 
     private static String encode(Session s) {
         return s.start + "|" + s.end + "|" + String.format(Locale.US, "%.4f", s.kwh) + "|" + s.socStart + "|" + s.socEnd
-                + "|" + (s.partial ? 1 : 0) + "|" + (s.estimated ? 1 : 0);
+                + "|" + (s.partial ? 1 : 0) + "|" + (s.estimated ? 1 : 0) + "|" + s.outTemp;
     }
 
     private static Session decode(String line) {
@@ -190,6 +204,7 @@ public final class RemoteClimate {
             s.socEnd = Float.parseFloat(p[4]);
             s.partial = "1".equals(p[5]);
             s.estimated = "1".equals(p[6]);
+            if (p.length > 7) s.outTemp = Float.parseFloat(p[7]);   // le righe vecchie non l'hanno
             return s;
         } catch (NumberFormatException e) {
             Diag.put("climaRemoto.rigaScartata", line + " · " + e);
@@ -200,7 +215,7 @@ public final class RemoteClimate {
     private static Session copy(Session o) {
         Session s = new Session();
         s.start = o.start; s.end = o.end; s.kwh = o.kwh; s.socStart = o.socStart; s.socEnd = o.socEnd;
-        s.partial = o.partial; s.estimated = o.estimated;
+        s.partial = o.partial; s.estimated = o.estimated; s.outTemp = o.outTemp;
         return s;
     }
 
