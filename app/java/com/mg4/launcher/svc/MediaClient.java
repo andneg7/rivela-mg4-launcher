@@ -837,14 +837,86 @@ public final class MediaClient {
     private long dabMuteSince, dabRescueAt;
     private Boolean stayOnDabCache;
 
+    // radio muta all'accensione (13/12/2026): sorgente Radio ma il servizio non dà né stato né stazione in onda
+    private static final long SILENT_TUNE_MS = 20_000, SILENT_RESTART_MS = 15_000;
+    private Boolean silentRecoveryCache;
+    private long silentSince, silentTuneAt;
+    private int silentStage;   // 0 niente, 1 sintonizzata una stazione, 2 servizio riavviato (non si ripete)
+
+    /**
+     * Recupero della radio muta all'accensione (13/12/2026, log dell'utente: avvii delle 12:02-14:15 con «FM 0 stazioni»,
+     * nessuno stato né stazione in onda, sorgente auto «Radio» ma silenzio; la radio tornava solo scegliendo una
+     * stazione a mano). Le altre protezioni scattano solo con l'errore NOT_INITIALIZED o con uno stato «fermo»: qui il
+     * servizio risponde ma getCurrentRadioInfo è vuoto. Dopo {@value #SILENT_TUNE_MS} ms così, con la radio sorgente
+     * attiva, si sintonizza l'ultima stazione (DAB, poi FM, poi un preferito); se dopo {@value #SILENT_RESTART_MS} ms
+     * è ancora vuota si riavvia il servizio radio una volta ({@link #restartRadioService}). Mai con il clima da remoto
+     * o con la radio online accesa. Interruttore: Impostazioni › Sistema › Radio. Thread del media.
+     */
+    private void silentRadio(boolean hasStation, boolean isActive) {
+        long nowMs = android.os.SystemClock.uptimeMillis();
+        if (hasStation) {
+            if (silentStage > 0) Diag.put("radio.muta.esito", clock() + " radio tornata in onda " + (nowMs - silentSince) / 1000
+                    + " s dopo l'inizio (fase " + silentStage + ")");
+            silentSince = 0;
+            silentStage = 0;
+            return;
+        }
+        if (!isActive || oldRadio || RemoteQuiet.active() || web.isWanted() || radio.fragile() || radioBroken) {
+            silentSince = 0;
+            return;
+        }
+        if (silentRecoveryCache == null) silentRecoveryCache = new com.mg4.launcher.ui.Prefs(ctx).silentRadioRecovery();
+        if (!silentRecoveryCache) return;
+        if (silentSince == 0) {
+            silentSince = nowMs;
+            Diag.put("radio.muta.inizio", clock() + " sorgente Radio senza stazione né stato (servizio collegato da "
+                    + (nowMs - radioUpAt) / 1000 + " s)");
+            return;
+        }
+        if (nowMs - radioUpAt < SILENT_TUNE_MS) return;
+        if (silentStage == 0 && nowMs - silentSince >= SILENT_TUNE_MS) {
+            silentStage = 1;
+            silentTuneAt = nowMs;
+            try {
+                int[] bands = {BAND_DAB, BAND_FM};
+                IBinder b = radio.binder();
+                if (b == null) throw new RemoteException("servizio radio non collegato");
+                Station pick = null;
+                for (int band : bands) {
+                    pick = lastStationOn(b, band, "radio.muta.ultima");
+                    if (!RadioWire.tunable(pick, band)) pick = null;
+                    if (pick == null) {
+                        for (Station f : favorites) if (f.band == band && RadioWire.tunable(f, band)) { pick = f; break; }
+                    }
+                    if (pick != null) break;
+                }
+                if (pick == null) {
+                    Diag.put("radio.muta", clock() + " nessuna stazione da sintonizzare: si aspetta il riavvio del servizio");
+                } else {
+                    Diag.put("radio.muta", clock() + " nessuna stazione in onda da " + (nowMs - silentSince) / 1000 + " s: sintonizzo " + pick.label());
+                    tuneNow(b, pick);
+                }
+            } catch (Exception e) {
+                Diag.error("radio.muta", e.toString());
+            }
+        } else if (silentStage == 1 && nowMs - silentTuneAt >= SILENT_RESTART_MS) {
+            silentStage = 2;
+            Diag.put("radio.muta", clock() + " ancora nessuna stazione " + SILENT_RESTART_MS / 1000 + " s dopo la sintonia: riavvio il servizio radio");
+            restartRadioService(nowMs);
+        }
+    }
+
     /**
      * Recupero del DAB con «Resta sul DAB» acceso (il service following è spento, quindi la radio MG non passa da sola
      * all'FM): se all'accensione nel box la radio resta in uno stato rotto (banda FM con una frequenza impossibile,
      * es. 194060 kHz = frequenza DAB) o su un canale DAB muto (nessun nome) per 20 s, si risintonizza l'ultima stazione
      * DAB; al massimo un tentativo ogni 20 s, finché il segnale torna (uscita dal box). Thread di sfondo.
      */
-    private void rescueDab(IBinder b, String title) {
-        if (RemoteQuiet.active()) { dabMuteSince = 0; return; }   // clima da remoto: la radio non si tocca
+    private void rescueDab(IBinder b, String title, boolean radioActive) {
+        if (RemoteQuiet.active()) { dabMuteSince = 0; return; }
+        // 12/12 (log di un tester): all'accensione l'auto era su CarPlay e il recupero ha rimesso la radio in onda;
+        // si ritenta solo quando la radio è davvero la sorgente attiva (poi, appena la si sceglie, scatta)
+        if (!radioActive) { dabMuteSince = 0; return; }   // clima da remoto: la radio non si tocca
         if (web.isWanted()) { dabMuteSince = 0; return; }        // radio online accesa: la radio dell'auto resta ferma
         if (stayOnDabCache == null) stayOnDabCache = new com.mg4.launcher.ui.Prefs(ctx).stayOnDab();
         Station cur = current;
@@ -924,6 +996,11 @@ public final class MediaClient {
     public static void boxMediaChanged() {
         MediaClient m = instance;
         if (m != null) m.boxMediaCache = null;
+    }
+
+    public static void silentRecoveryChanged() {
+        MediaClient m = instance;
+        if (m != null) m.silentRecoveryCache = null;
     }
 
     public static void stayOnDabChanged() {
@@ -1940,6 +2017,8 @@ public final class MediaClient {
             s.durationMs = boxDur;
             s.positionMs = boxPos;
         }
+        int boxPlay = BoxMedia.playingFor(s.title);   // stato vero dal box (la sessione dell'auto può restare indietro)
+        if (boxPlay >= 0) s.playing = boxPlay == 1;
         logPhoneTrack(meta, play);
         if (s.title.isEmpty()) s.title = src == SRC_AAUTO ? "Android Auto" : "CarPlay";
         if (s.subtitle.isEmpty()) {
@@ -1980,7 +2059,8 @@ public final class MediaClient {
         RadioWire.Bean now = Rpc.call(b, RAD, RadioWire.GET_CURRENT, Rpc.NONE,
                 p -> Rpc.readNullable(p, q -> RadioWire.readBean(q, RadioWire.UP_TO_TEXT)));
         if (now != null) showStation(s, now);
-        rescueDab(b, s.title);
+        silentRadio(now != null, isActive);
+        rescueDab(b, s.title, isActive);
         // stato vero del servizio radio (1 = in onda); per 3 s dopo un nostro comando vale quello del comando
         if (android.os.SystemClock.uptimeMillis() < radioHoldUntil) s.playing = radioPlaying;
         else if (radioState > 0) s.playing = radioState == 1;
@@ -2828,7 +2908,16 @@ public final class MediaClient {
             // sessione chiusa nel frattempo: ferma
             return false;
         }
-        return state != null && state.getState() == PlaybackState.STATE_PLAYING;
+        boolean carSays = state != null && state.getState() == PlaybackState.STATE_PLAYING;
+        try {
+            MediaMetadata md = mc == null ? null : mc.getMetadata();
+            String title = md == null ? "" : nz(md.getString(MediaMetadata.METADATA_KEY_TITLE));
+            int box = BoxMedia.playingFor(title);   // se il ponte del box c'è e il brano è lo stesso, vale il box
+            return box >= 0 ? box == 1 : carSays;
+        } catch (Exception e) {
+            Diag.error("carplay.statoBox", e.toString());
+            return carSays;
+        }
     }
 
     /** Play/pausa di CarPlay/AA: il tasto è uno solo (commuta), quindi si preme solo se serve. */

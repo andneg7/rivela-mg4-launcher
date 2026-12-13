@@ -70,7 +70,9 @@ public final class BoxMedia {
         artist = field(msg, "artist");
         durationMs = num(field(msg, "duration_ms"), -1);
         positionMs = num(field(msg, "position_ms"), -1);
+        int oldState = state;
         state = (int) num(field(msg, "state"), 0);
+        if (state != oldState) Diag.put("cavo.media.stato", "stato dal box " + oldState + " → " + state + " · «" + title + "»");
         try {
             speed = Float.parseFloat(field(msg, "speed"));
         } catch (NumberFormatException e) {
@@ -112,6 +114,16 @@ public final class BoxMedia {
     /** durata del brano dal box, solo se è lo stesso brano della sessione dell'auto; -1 altrimenti */
     public static long durationFor(String carTitle) {
         return fresh() && same(carTitle) ? durationMs : -1;
+    }
+
+    /**
+     * Play/pausa dal box per questo brano: 1 = suona (stato 3), 0 = non suona (pausa, fermo, ecc.), -1 = non si sa
+     * (ponte spento o muto, dati vecchi, brano diverso). 12/12: la sessione CarPlay dell'auto col box resta su
+     * «suona» anche dopo la pausa, il box dice lo stato vero.
+     */
+    public static int playingFor(String carTitle) {
+        if (!fresh() || !same(carTitle)) return -1;
+        return state == 3 ? 1 : 0;
     }
 
     /** posizione dal box portata avanti fino a ora, -1 se non disponibile */

@@ -339,6 +339,8 @@ S = {
     "net_block_nodialog_msg": ("Questa radio non permette il consenso VPN: il blocco 4G non può attivarsi.", "This radio does not allow the VPN consent: the 4G block cannot turn on."),
     "net_block_app": ("Blocca", "Block"),
     "net_block_app_on": ("Bloccata", "Blocked"),
+    "set_aa_call_banner": ("Nascondi il banner MG in Android Auto", "Hide the MG banner in Android Auto"),
+    "set_aa_call_banner_sub": ("Con MG4Link nasconde il banner e la pillola MG quando arriva una chiamata.", "With MG4Link, hides the MG banner and status pill when a call comes in."),
     # --- 29/11/2026 Chat N: riga aggiornamenti e «Manda il log adesso» ---
     "upd_checked_today": ("ultimo controllo oggi alle %1$s", "last check today at %1$s"),
     "upd_checked_day": ("ultimo controllo il %1$s alle %2$s", "last check on %1$s at %2$s"),

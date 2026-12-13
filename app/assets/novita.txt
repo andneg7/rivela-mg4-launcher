@@ -7,6 +7,8 @@
 - La tua MG4: gomme con temperatura e promemoria a km, tagliando, riscaldamento batteria, One pedal e LKA.
 - Energia: clima remoto con presa, popup di ricarica sul quadro, riepilogo del viaggio.
 - Telefono: icona e banner di carica wireless, messaggi sul quadro; ponte OBD tramite il telefono (Rivela Notifiche).
+- Radio: se all'accensione resta muta senza stazione, la sintonizza da sola (interruttore «Recupero radio muta»).
+- Scheda Auto: tasti riscaldamento batteria, One pedal e LKA più grandi; Gomme: km dentro il tasto. Android Auto: interruttore per nascondere il banner MG in chiamata.
 
 # 1.0.0
 - Prima versione pubblica del Rivela MG4 Launcher.

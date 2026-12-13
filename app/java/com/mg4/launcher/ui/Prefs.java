@@ -33,6 +33,7 @@ public final class Prefs {
 
     /** file delle preferenze del launcher */
     private static final String FILE = "mg4launcher";
+    private static final String HIDE_AA_CALL_BANNER = "hideAaCallBanner";
     private final SharedPreferences sp;
 
     public Prefs(Context c) {
@@ -67,6 +68,12 @@ public final class Prefs {
     private void storeFlag(String key, boolean v) { sp.edit().putBoolean(key, v).commit(); }
 
     private void storeNumber(String key, int v) { sp.edit().putInt(key, v).commit(); }
+
+    public static boolean hideAaCallBanner(Context c) {
+        return c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(HIDE_AA_CALL_BANNER, false);
+    }
+
+    public void setHideAaCallBanner(boolean hide) { setFlag(HIDE_AA_CALL_BANNER, hide); }
 
     /** valore salvato se è uno di quelli ammessi, altrimenti {@code def} */
     private String choice(String key, String def, String... allowed) {
@@ -589,6 +596,15 @@ public final class Prefs {
 
     public void setStayOnDab(boolean b) {
         setFlag("restaSulDab", b);
+    }
+
+    /** Radio: recupero automatico quando all'accensione resta muta senza stazione (acceso di default). */
+    public boolean silentRadioRecovery() {
+        return flag("radioMutaRecupero", true);
+    }
+
+    public void setSilentRadioRecovery(boolean b) {
+        setFlag("radioMutaRecupero", b);
     }
 
     /** Radio: preferiti non ricevibili sempre visibili (sbiaditi). Acceso di default; spento = nascosti. */

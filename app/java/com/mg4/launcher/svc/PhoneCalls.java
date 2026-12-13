@@ -1,5 +1,6 @@
 package com.mg4.launcher.svc;
 
+import android.app.ActivityManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
@@ -15,6 +16,8 @@ import android.os.Parcel;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.telecom.TelecomManager;
+
+import com.mg4.launcher.ui.Prefs;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -185,6 +188,9 @@ public final class PhoneCalls {
             Diag.put("telefono.chiamate", fin.isEmpty() ? "nessuna" : s.toString());
             for (Listener l : LISTENERS) l.onCalls(calls);
             stockCallView(!fin.isEmpty());
+        } else if (aaClaimed || hasIncomingCall()) {
+            // Il primo piano può cambiare senza un evento HFP.
+            updateAaCallView(StartGuard.topPackage(app), false);
         }
         // finché c'è una chiamata si rilegge ogni secondo (gli avvisi possono mancare)
         if (!fin.isEmpty() && !polling) {
@@ -270,12 +276,22 @@ public final class PhoneCalls {
     // Fino alla 1.0.3.9 il launcher mandava true all'inizio (il contrario di quello che serve). Ora, se davanti c'è
     // il launcher, manda false a ogni cambio delle chiamate (e ancora dopo 800 ms, perché il true del servizio può
     // arrivare dopo il nostro); a fine chiamata rimette true, il valore di quando si accende l'auto.
-    // Con CarPlay/Android Auto o un'altra app davanti non si manda niente. Il banner può comparire per un attimo:
-    // la SystemUI lo apre prima che il launcher veda la chiamata. Log: telefono.schermataSerie, telefono.primoPiano.
+    // Con l'opzione attiva si interviene anche in squillo sulla sola proiezione MG4Link.
+    // Il banner può comparire per un attimo: la SystemUI lo apre prima che il launcher veda la chiamata.
+    // Log: telefono.schermataSerie, telefono.primoPiano.
     private static final int SAIC_CALL_VIEW_HIDE = 19;
+    private static final String MG4LINK = "com.allgo.app.androidauto";
+    private static final String MG4LINK_PROJECTION = "com.andrerinas.openheadunit.aap.AapProjectionActivity";
     private static boolean stockClaimed;
+    private static boolean aaClaimed;
     private static final Runnable REASSERT = () -> {
-        if (stockClaimed && !calls.isEmpty()) callViewHide(false);
+        if (calls.isEmpty()) return;
+        String top = StartGuard.topPackage(app);
+        if (aaClaimed) {
+            updateAaCallView(top, true);
+        } else if (stockClaimed) {
+            callViewHide(false, top, "riaffermazione a 800 ms");
+        }
     };
 
     private static void stockCallView(boolean inCall) {
@@ -283,19 +299,66 @@ public final class PhoneCalls {
         if (inCall) {
             String top = StartGuard.topPackage(app);
             boolean ours = app.getPackageName().equals(top);
+            boolean aaHandled = updateAaCallView(top, false);
             if (ours) {
-                if (callViewHide(false)) stockClaimed = true;
-                MAIN.removeCallbacks(REASSERT);
-                MAIN.postDelayed(REASSERT, 800);
-            } else {
-                Diag.put("telefono.schermataSerie", "lasciata: davanti c'è " + top);
+                if (callViewHide(false, top, "cambio stato chiamata")) stockClaimed = true;
+                scheduleReassert();
+            } else if (!aaHandled) {
+                Diag.put("telefono.schermataSerie", "lasciata: davanti c'è " + top + " · nessun callViewHide");
             }
             MAIN.postDelayed(() -> Diag.put("telefono.primoPiano", String.valueOf(StartGuard.topPackage(app))), 1500);
-        } else if (stockClaimed) {
+        } else {
             MAIN.removeCallbacks(REASSERT);
-            callViewHide(true);
+            if (stockClaimed || aaClaimed) callViewHide(true, StartGuard.topPackage(app), "fine chiamata");
             stockClaimed = false;
+            aaClaimed = false;
         }
+    }
+
+    private static boolean updateAaCallView(String top, boolean reassert) {
+        boolean ringing = hasIncomingCall();
+        if (!ringing && !aaClaimed) return false;
+        boolean projected = MG4LINK.equals(top) && isAaProjection();
+        boolean enabled = projected && Prefs.hideAaCallBanner(app);
+        if (aaClaimed && !enabled) {
+            MAIN.removeCallbacks(REASSERT);
+            aaClaimed = !callViewHide(true, top, projected ? "interruttore AA spento" : "uscita dalla proiezione AA");
+            return true;
+        }
+        if (!projected) return false;
+        if (!enabled) {
+            Diag.put("telefono.schermataSerie", "non inviato: interruttore spento · davanti " + top);
+        } else if (ringing && (!aaClaimed || reassert)) {
+            if (callViewHide(false, top, reassert ? "riaffermazione AA a 800 ms" : "squillo in proiezione AA")) {
+                aaClaimed = true;
+                if (!reassert) scheduleReassert();
+            }
+        }
+        return true;
+    }
+
+    private static boolean hasIncomingCall() {
+        for (Call call : calls) if (call.incoming()) return true;
+        return false;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean isAaProjection() {
+        try {
+            ActivityManager am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
+            List<ActivityManager.RunningTaskInfo> tasks = am.getRunningTasks(1);
+            if (tasks == null || tasks.isEmpty()) return false;
+            ComponentName top = tasks.get(0).topActivity;
+            return top != null && MG4LINK.equals(top.getPackageName()) && MG4LINK_PROJECTION.equals(top.getClassName());
+        } catch (RuntimeException e) {
+            Diag.put("telefono.schermataSerie", "errore lettura proiezione AA: " + errorText(e));
+            return false;
+        }
+    }
+
+    private static void scheduleReassert() {
+        MAIN.removeCallbacks(REASSERT);
+        MAIN.postDelayed(REASSERT, 800);
     }
 
     /** 03/12/2026: momento (elapsedRealtime) in cui è iniziata la chiamata in corso: distingue una chiamata dall'altra. */
@@ -307,24 +370,24 @@ public final class PhoneCalls {
     /** 03/12/2026: dopo aver rimesso davanti il nostro Telefono si ridice al sistema che la schermata è la nostra. */
     static void reclaimCallScreen() {
         if (!ownsCallScreen()) return;
-        callViewHide(false);
-        MAIN.removeCallbacks(REASSERT);
-        MAIN.postDelayed(REASSERT, 800);
+        callViewHide(false, StartGuard.topPackage(app), "ripristino Telefono launcher");
+        scheduleReassert();
     }
 
-    private static boolean callViewHide(boolean hide) {
+    private static boolean callViewHide(boolean hide, String top, String phase) {
+        String decision = "callViewHide " + hide + " · davanti " + top + " · " + phase;
         IBinder b = saic;
         if (b == null) {
-            Diag.put("telefono.schermataSerie", "servizio dell'auto non collegato");
+            Diag.put("telefono.schermataSerie", "non inviato: " + decision + " · servizio dell'auto non collegato");
             return false;
         }
         try {
             transactSaic(b, SAIC_CALL_VIEW_HIDE, out -> out.writeInt(hide ? 1 : 0), false);
         } catch (Throwable e) {
-            Diag.put("telefono.schermataSerie", "errore " + errorText(e));
+            Diag.put("telefono.schermataSerie", "errore: " + decision + " · " + errorText(e));
             return false;
         }
-        Diag.put("telefono.schermataSerie", hide ? "ridata al sistema (callViewHide true)" : "banner MG chiuso: c'è la nostra (callViewHide false)");
+        Diag.put("telefono.schermataSerie", "inviato: " + decision);
         return true;
     }
 

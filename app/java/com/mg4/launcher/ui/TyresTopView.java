@@ -42,7 +42,8 @@ final class TyresTopView extends View {
     private final Paint labLeft = new Paint(Paint.ANTI_ALIAS_FLAG), tempVal = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     // 26/11/2026 (chat B): registro del cambio gomme tra i due assi (tocco sulla vista = pannello TyreLogView)
-    private final Paint logLab = new Paint(Paint.ANTI_ALIAS_FLAG), logVal = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint logLab = new Paint(Paint.ANTI_ALIAS_FLAG), logVal = new Paint(Paint.ANTI_ALIAS_FLAG),
+            kmVal = new Paint(Paint.ANTI_ALIAS_FLAG);   // valore dei km: come logVal ma con misura che si adatta
     // 26/11/2026 (utente: «chi non conosce il launcher non lo saprebbe»): «GOMME ›» dentro un pulsante come «MANUALE ›»
     private final Paint pillFill = new Paint(Paint.ANTI_ALIAS_FLAG), pillEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF pill = new RectF();
@@ -88,6 +89,7 @@ final class TyresTopView extends View {
         logVal.setTextSize(dp(20));   // misura fissa: il testo più lungo (pt «4 estações») è largo 88 su 90
         logVal.setColor(0xFFFFFFFF);
         logVal.setTextAlign(Paint.Align.CENTER);
+        kmVal.set(logVal);
         pillFill.setColor(0x336EDCFF);
         pillEdge.setStyle(Paint.Style.STROKE);
         pillEdge.setStrokeWidth(dp(1.5f));
@@ -252,23 +254,38 @@ final class TyresTopView extends View {
             c.drawText(v, x0, cy + dy + dp(30), val);
             if (uw > 0) c.drawText("bar", x0 + vw + dp(5), cy + dy + dp(30), unit);
         }
-        // registro del cambio gomme: sopra il muso dell'auto il pulsante (vetro azzurro, come «MANUALE ›»), tocco = registro;
-        // a destra del pulsante i km fatti
-        // 11/12/2026 (l'utente): pulsante + km percorsi sono un gruppo solo, centrato sull'asse della sagoma (prima il pulsante
-        // stava sull'asse e i km sporgevano a destra)
+        // registro del cambio gomme: sopra il muso dell'auto il pulsante (vetro azzurro, come «MANUALE ›»), tocco = registro
+        // 12/12/2026 (l'utente «il banner+km non è centrato ed i km vanno sotto la X»): i km stanno DENTRO lo stesso pulsante,
+        // che resta centrato sull'asse della sagoma (prima: gruppo pulsante + km, con il pulsante spostato a sinistra).
+        // Il bordo destro resta almeno 24 px prima della X di chiusura (a 366 dall'inizio della vista): il valore dei km
+        // si rimpicciolisce se serve (6 cifre: ~253 di pulsante, 29 liberi).
         float my = dp(6) + dp(30), mx = getWidth() / 2f;
-        float kmW = logKm.isEmpty() ? 0 : Math.max(logLab.measureText(tileKm), logVal.measureText(logKm));
-        float groupW = dp(106) + (kmW > 0 ? dp(14) + kmW : 0);
-        float lx = mx - groupW / 2f + dp(53), rx = mx - groupW / 2f + dp(106) + dp(14) + kmW / 2f;
-        pill.set(lx - dp(53), my - dp(30), lx + dp(53), my + dp(30));
+        boolean hasKm = !logKm.isEmpty();
+        float cellW = dp(106), kmPad = dp(14), kmW = 0, kmSize = dp(20);
+        if (hasKm) {
+            kmVal.setTextSize(kmSize);
+            kmW = Math.max(logLab.measureText(tileKm), kmVal.measureText(logKm));
+            float maxKmW = 2 * Math.min(dp(132), getWidth() - dp(24) - mx - dp(8)) - cellW - dp(1) - 2 * kmPad;
+            if (kmW > maxKmW && maxKmW > dp(40)) {
+                kmSize = kmSize * maxKmW / kmW;
+                kmVal.setTextSize(kmSize);
+                kmW = Math.max(logLab.measureText(tileKm), kmVal.measureText(logKm));
+            }
+        }
+        float total = cellW + (hasKm ? dp(1) + kmW + 2 * kmPad : 0);
+        float left = mx - total / 2f;
+        pill.set(left, my - dp(30), left + total, my + dp(30));
         boolean rem = !remWhen.isEmpty();
         c.drawRoundRect(pill, dp(18), dp(18), rem ? remFill : pillFill);
         c.drawRoundRect(pill, dp(18), dp(18), rem ? remEdge : pillEdge);
-        c.drawText(rem ? tileRem : tileLab, lx, my - dp(8), rem ? remLab : logLab);
-        c.drawText(rem ? remWhen : logType.isEmpty() ? tileNone : logType, lx, my + dp(16), logVal);
-        if (!logKm.isEmpty()) {
+        c.drawText(rem ? tileRem : tileLab, left + cellW / 2f, my - dp(8), rem ? remLab : logLab);
+        c.drawText(rem ? remWhen : logType.isEmpty() ? tileNone : logType, left + cellW / 2f, my + dp(16), logVal);
+        if (hasKm) {
+            float dx = left + cellW;
+            c.drawLine(dx, my - dp(18), dx, my + dp(18), rem ? remEdge : pillEdge);
+            float rx = dx + dp(1) + kmPad + kmW / 2f;
             c.drawText(tileKm, rx, my - dp(8), logLab);
-            c.drawText(logKm, rx, my + dp(16), logVal);
+            c.drawText(logKm, rx, my + dp(16), kmVal);
         }
     }
 }

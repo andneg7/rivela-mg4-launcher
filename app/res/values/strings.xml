@@ -303,6 +303,8 @@
     <string name="net_block_nodialog_msg" formatted="false">This radio does not allow the VPN consent: the 4G block cannot turn on.</string>
     <string name="net_block_app" formatted="false">Block</string>
     <string name="net_block_app_on" formatted="false">Blocked</string>
+    <string name="set_aa_call_banner" formatted="false">Hide the MG banner in Android Auto</string>
+    <string name="set_aa_call_banner_sub" formatted="false">With MG4Link, hides the MG banner and status pill when a call comes in.</string>
     <string name="upd_checked_today">last check today at %1$s</string>
     <string name="upd_checked_day">last check on %1$s at %2$s</string>
     <string name="log_send_title" formatted="false">Send the log now</string>

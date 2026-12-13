@@ -1416,7 +1416,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         // selettore della sorgente: pillola larga tutta la scheda, tocco al centro = elenco a tendina,
         // tocco sui lati (‹ ›, zone 88 × 64) = sorgente prima / dopo
         FrameLayout pill = new FrameLayout(c);
-        pill.setBackground(press(CHIP, 28));
+        pill.setBackground(press(CHIP, MEDIA_TOP_R));   // angoli concentrici con la scheda (via di mezzo tra 14 concentrico e 28 di prima)
         pill.setClickable(true);
         LinearLayout sel = Ui.row(c);
         sel.setGravity(Gravity.CENTER);
@@ -1624,11 +1624,14 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         mTopGap.requestLayout();
     }
 
+    /** angoli dei tasti nella scheda Musica: via di mezzo: concentrico sarebbe 14/12, prima 28/60 */
+    private static final int MEDIA_TOP_R = 21, MEDIA_BOT_R = 20;
+
     FrameLayout circle(Context c, int res, boolean main, View.OnClickListener l) {
         FrameLayout f = new FrameLayout(c);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
-        g.setCornerRadius(dp(60));   // pillola se largo, cerchio se quadrato
+        g.setCornerRadius(dp(MEDIA_BOT_R));   // concentrico con la scheda (30 - margine in basso 18)
         g.setColor(main ? WHITE : tint(CHIP));
         if (!main) trackMix(g, new int[]{CHIP}, new int[]{nightOf(CHIP)}, 0, 0, 0);
         f.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), g, null));
@@ -1702,7 +1705,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     /** zona sinistra o destra della pillola (88 × 64) con una freccia sottile grigia «‹» «›» alta 22 */
     private FrameLayout pillArrow(Context c, boolean next) {
         FrameLayout f = new FrameLayout(c);
-        f.setBackground(press(0, 28));
+        f.setBackground(press(0, MEDIA_TOP_R));
         f.setClickable(true);
         f.addView(new Chevron(c, !next, 3, 0xAAFFFFFF), Ui.margins(new FrameLayout.LayoutParams(dp(8 + 2 * 3), dp(22),
                 Gravity.CENTER_VERTICAL | (next ? Gravity.RIGHT : Gravity.LEFT)), next ? 0 : dp(27), 0, next ? dp(27) : 0, 0));
@@ -1964,15 +1967,15 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     }
 
     /**
-     * Tasto di vetro della scheda Auto (12/12, l'utente: stile del retronebbia): quadrato 56 (44 a mezza altezza), la vista
-     * dell'icona sta al centro (46 / 36, icona al 70 % = 32 / 25). Il tocco è del quadrato, il disegno resta alla vista.
+     * Tasto di vetro della scheda Auto (12/12, l'utente: stile del retronebbia): quadrato 68 (54 a mezza altezza), la vista
+     * dell'icona sta al centro (69 / 54, icona al 70 % = 48 / 38). Il tocco è del quadrato, il disegno resta alla vista.
      */
     private FrameLayout glassKey(Context c, View inner, View.OnClickListener l) {
         FrameLayout b = new FrameLayout(c);
         b.setClickable(true);
         b.setOnClickListener(l);
         b.setBackground(keyBg(false, 16));
-        b.addView(inner, new FrameLayout.LayoutParams(HeatButton.sizeFor(dp(32)), HeatButton.sizeFor(dp(32)), Gravity.CENTER));
+        b.addView(inner, new FrameLayout.LayoutParams(HeatButton.sizeFor(dp(48)), HeatButton.sizeFor(dp(48)), Gravity.CENTER));
         return b;
     }
 
@@ -2496,23 +2499,23 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
 
     /**
      * Posto del tasto di vetro n (0 riscaldamento batteria, 1 One pedal, 2 LKA), in basso a sinistra della scheda Auto:
-     * piena 56 × 56 a x 24, 104, 184 (24 liberi fra l'uno e l'altro) e 18 dal fondo; mezza 44 × 44 a x 16, 76, 136
-     * (16 liberi) e 16 dal fondo. La chiave del tagliando parte a x 394: restano 154 px liberi.
+     * piena 68 × 68 a x 24, 148, 272 (56 liberi fra l'uno e l'altro) e 18 dal fondo; mezza 54 × 54 a x 16, 106, 196
+     * (36 liberi) e 16 dal fondo. La chiave del tagliando parte a x 394: restano 54 px liberi (piena), 144 (mezza).
      */
     private FrameLayout.LayoutParams assistLp(FrameLayout.LayoutParams lp, int n) {
-        int box = dp(carHalf ? 44 : 56);
+        int box = dp(carHalf ? 54 : 68);   // 12/12 (l'utente, variante B distanziata): tasto 68 (54 a mezza)
         if (lp == null) lp = new FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM | Gravity.START);
         lp.width = lp.height = box;
-        lp.leftMargin = dp(carHalf ? 16 + n * 60 : 24 + n * 80);
+        lp.leftMargin = dp(carHalf ? 16 + n * 90 : 24 + n * 124);   // distanza tra i tasti 56 (36 a mezza)
         lp.bottomMargin = dp(carHalf ? 16 : 18);
         return lp;
     }
 
-    /** ridisegna un tasto di vetro alla misura piena o mezza: vista dell'icona 46 / 36 (icona = 70 % della vista, 32 / 25) */
+    /** ridisegna un tasto di vetro alla misura piena o mezza: vista dell'icona 69 / 54 (icona = 70 % della vista, 48 / 38) */
     private void relayKey(FrameLayout box, View inner, int n) {
         box.setLayoutParams(assistLp((FrameLayout.LayoutParams) box.getLayoutParams(), n));
         FrameLayout.LayoutParams ip = (FrameLayout.LayoutParams) inner.getLayoutParams();
-        ip.width = ip.height = HeatButton.sizeFor(dp(carHalf ? 25 : 32));
+        ip.width = ip.height = HeatButton.sizeFor(dp(carHalf ? 38 : 48));
         inner.setLayoutParams(ip);
         if (inner instanceof ImageView) paintAssist((ImageView) inner, inner.getTag() instanceof Integer ? (Integer) inner.getTag() : 0, inner == opdBtn && opdBlocked);
     }
@@ -2641,7 +2644,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     /** margini dell'area dell'auto (sinistra, sopra, destra, sotto): 0 a 2 colonne e a mezza altezza */
     private int[] carArea() {
         // chat B 11/12: fascia in basso riservata ai tasti riscaldamento, One pedal e LKA (l'auto non ci passa sopra)
-        if (carCols <= 2 || carHalf) return new int[]{0, 0, 0, dp(carHalf ? 56 : 84)};
+        if (carCols <= 2 || carHalf) return new int[]{0, 0, 0, dp(carHalf ? 78 : 94)};
         return new int[]{dp(16), dp(carCols == 3 ? 120 : 40), dp(16), dp(64)};
     }
 

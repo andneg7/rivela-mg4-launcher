@@ -1027,6 +1027,9 @@ public final class SettingsView extends FrameLayout {
                         : "Two fingers on the bar swiped to the screen edge hide it; from the edge inwards bring it back. With this switch they also switch Android Auto to full screen and back (MG4Link 2.3.1-beta1 or later)",
                 toggle(com.mg4.launcher.svc.AaTempStrip.fullscreenKey(c), on -> com.mg4.launcher.svc.AaTempStrip.setFullscreenKey(c, on))));
 
+        addRow(col, row(L.s(R.string.set_aa_call_banner), L.s(R.string.set_aa_call_banner_sub),
+                toggle(Prefs.hideAaCallBanner(c), prefs::setHideAaCallBanner)));
+
         // 30/11/2026 (l'utente, Chat T): quadro strumenti, frecce e pagine che si cambiano col joystick
         addLabel(col, it ? "Quadro strumenti" : "Instrument cluster", true);
         addRow(col, row(it ? "Navigazione sul quadro" : "Navigation on the cluster",
@@ -1495,6 +1498,13 @@ public final class SettingsView extends FrameLayout {
                 toggle(prefs.stayOnDab(), on -> {
                     prefs.setStayOnDab(on);
                     com.mg4.launcher.svc.MediaClient.stayOnDabChanged();
+                })));
+        addRow(col, row(it ? "Recupero radio muta" : "Silent radio recovery",
+                it ? "Se all'accensione la radio resta senza stazione, la sintonizza da sola (e riavvia il servizio radio se serve)"
+                        : "If the radio has no station at start-up, it tunes one by itself (and restarts the radio service if needed)",
+                toggle(prefs.silentRadioRecovery(), on -> {
+                    prefs.setSilentRadioRecovery(on);
+                    com.mg4.launcher.svc.MediaClient.silentRecoveryChanged();
                 })));
         addRow(col, row(it ? "Radio online solo con Wi-Fi" : "Web radio on Wi-Fi only",
                 it ? "Col 4G dell'auto la radio online resta in attesa e riparte col Wi-Fi (circa 40-150 MB all'ora)"
