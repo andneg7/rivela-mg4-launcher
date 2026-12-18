@@ -1,5 +1,26 @@
 # English release notes for the GitHub Releases (the app's popup uses app/assets/novita.txt, in Italian).
 # One section per version («# number»), one item per line («- text»), same order as app/assets/novita.txt.
 
+<<<<<<< HEAD
+# 1.0.1
+- Home: Battery widget with trip kWh and km; rear fog light and glass keys; «Android Auto» group.
+- Media: rewritten FM/DAB radio with tuning bar, player on the left, 6×3 favourites.
+- Your MG4: tyres with temperature and km reminders, service, battery heating, One pedal and LKA.
+- Energy: remote climate with the plug in, charging popup on the cluster, trip summary.
+- Phone: wireless charging icon and banner, messages on the cluster; OBD bridge through the phone (Rivela Notifiche).
+- Radio: if it stays silent at start-up it tunes a station by itself («Silent radio recovery» switch).
+- Car card: bigger battery heating, One pedal and LKA keys; Tyres: km inside the button. Android Auto: switch to hide the MG banner during calls.
+=======
+# 1.0.2
+- Wallpapers: new default Carbon wallpaper (day and night) with a diagonal weave; guide to custom wallpapers.
+- Home: the car remembers the chosen view; widget swap; status banner on the Car card keys; weather also updates while driving.
+- Navigation: card with MG4Link directions, new no-route icon and a "Home" line with distance and battery on arrival.
+- Climate: quick panel with airflow icons.
+- Energy: total cost of charges, Daze wallbox history, remote climate with the cable plugged in.
+- Radio: automatic recovery of a silent radio, more patient Wi-Fi search.
+- Phone: with MG4Link the car's Android Auto banner stays hidden.
+- System: "Your data" row with the folder path; anonymous "Report a problem" (off by default).
+>>>>>>> 43615bc1 (Copia pubblica: note di versione 1.0.2 in inglese e riga Casa)
+
 # 1.0.0
 - First public release of Rivela MG4 Launcher.

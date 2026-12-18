@@ -146,7 +146,7 @@ video appena l'auto esce da P**.
 La home è una griglia di riquadri che si spostano e cambiano misura (tieni premuto, poi *Sposta*): **Batteria**
 (carica, autonomia, stato della ricarica con un anello che pulsa mentre carica), **Meteo**, **Musica** (in più misure,
 con il cambio sorgente), **Navigazione** (frecce svolta per svolta o la mappa di Android Auto tramite MG4Link),
-l'**Auto** in 3D con porte, gomme e temperature, e **Gomme** con le quattro pressioni. In alto l'ora, le icone dei
+l'**Auto** in 3D con porte, gomme e temperature (ricorda la vista scelta a ogni avvio), e **Gomme** con le quattro pressioni. Senza un percorso attivo, il riquadro Navigazione mostra una riga **Casa** con la distanza e la batteria prevista all'arrivo. Toccando la temperatura nella barra si apre il **pannello rapido del clima** con le icone dei flussi d'aria. In alto l'ora, le icone dei
 messaggi (WhatsApp, Telegram, SMS con l'app del telefono) e il tasto per la foto dello schermo. La barra in basso ha
 sedili, volante, ventola, clima, musica, telecamera 360°, telefono e Android Auto; ogni tasto si può cambiare.
 
@@ -155,7 +155,7 @@ sedili, volante, ventola, clima, musica, telecamera 360°, telefono e Android Au
 ![Home col tema giorno](docs/img/home-day.webp)
 
 Temi automatico, giorno e notte. In automatico il launcher segue le luci dell'auto e l'ora del tramonto,
-e l'interfaccia dell'auto segue lo sfondo notte del launcher.
+e l'interfaccia dell'auto segue lo sfondo notte del launcher. Lo sfondo di serie è **Carbon** (giorno e notte, con trama diagonale); nelle Impostazioni c'è la guida per usare sfondi personali.
 
 ### La tua MG4
 
@@ -189,7 +189,7 @@ retromarcia, disegnati sulla MG4 vista dall'alto.
 ![Energia › Ricarica](docs/img/energy-charging.webp)
 
 **Ricarica:** stato del cavo, barra km/% con il limite di carica, ricarica programmata, corrente AC, sblocco della presa.
-Facoltativo: clima da remoto a fine ricarica di casa con la corrente della wallbox (spento di serie).
+Facoltativo: clima da remoto a fine ricarica di casa con la corrente della wallbox (spento di serie). Lo storico della wallbox può arrivare da V2C o da una wallbox Daze.
 
 ![Energia › Consumi](docs/img/energy-consumption.webp)
 
@@ -198,7 +198,7 @@ e lo storico dei viaggi.
 
 ![Storico ricariche](docs/img/charge-history.webp)
 
-**Storico ricariche** per mese: energia, numero di ricariche, giorno, ora, percentuali, kWh e costo. Salvato in
+**Storico ricariche** per mese: energia, numero di ricariche, giorno, ora, percentuali, kWh e costo (si può anche inserire il costo totale di una ricarica). Salvato in
 `Documenti/RivelaMG4`, quindi resta anche dopo una disinstallazione.
 
 ![Curva DC](docs/img/dc-curve.webp)
@@ -227,7 +227,7 @@ Spotify e Android Auto in un unico lettore.
 
 ![Telefono](docs/img/phone.webp)
 
-Chiamate in vivavoce, rubrica e chiamate recenti via Bluetooth, con l'abbinamento dentro il launcher.
+Chiamate in vivavoce, rubrica e chiamate recenti via Bluetooth, con l'abbinamento dentro il launcher. Con MG4Link il banner dell'auto in Android Auto resta nascosto.
 Funziona insieme ad Android Auto (MG4Link) e agli adattatori CarPlay.
 
 ### Impostazioni
@@ -248,6 +248,8 @@ Funziona insieme ad Android Auto (MG4Link) e agli adattatori CarPlay.
 
 **Voce:** l'assistente vocale offline (*«Ciao MG»*, basato su Vosk), il tasto voce del volante, i comandi vocali
 e il collegamento con la telemetria in diretta di ABRP.
+
+**Sistema › Segnala un problema:** rapporto anonimo allo sviluppatore, con due interruttori, entrambi spenti di serie.
 
 ---
 

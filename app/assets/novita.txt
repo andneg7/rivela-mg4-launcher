@@ -4,7 +4,8 @@
 # 1.0.2
 - Sfondi: nuovo sfondo di serie Carbon (giorno e notte) con trama diagonale; guida agli sfondi personali.
 - Home: l'auto ricorda la vista scelta; scambio dei widget; banner di stato sui tasti della scheda Auto; meteo aggiornato anche in viaggio.
-- Navigazione: scheda con le indicazioni di MG4Link e nuova icona senza percorso.
+- Navigazione: scheda con le indicazioni di MG4Link, nuova icona senza percorso e riga «Casa» con distanza e batteria all'arrivo.
+- Telefono: con MG4Link il banner dell'auto in Android Auto resta nascosto.
 - Clima: pannello rapido con le icone dei flussi.
 - Energia: costo totale delle ricariche, storico Wallbox Daze, clima remoto con presa.
 - Radio: recupero automatico della radio muta, ricerca Wi-Fi più paziente.
@@ -16,6 +17,8 @@
 - La tua MG4: gomme con temperatura e promemoria a km, tagliando, riscaldamento batteria, One pedal e LKA.
 - Energia: clima remoto con presa, popup di ricarica sul quadro, riepilogo del viaggio.
 - Telefono: icona e banner di carica wireless, messaggi sul quadro; ponte OBD tramite il telefono (Rivela Notifiche).
+- Radio: se all'accensione resta muta senza stazione, la sintonizza da sola (interruttore «Recupero radio muta»).
+- Scheda Auto: tasti riscaldamento batteria, One pedal e LKA più grandi; Gomme: km dentro il tasto. Android Auto: interruttore per nascondere il banner MG in chiamata.
 
 # 1.0.0
 - Prima versione pubblica del Rivela MG4 Launcher.

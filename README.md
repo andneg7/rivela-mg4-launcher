@@ -145,7 +145,7 @@ and plays with a native player that works on this head unit. The launcher adds a
 The home screen is a grid of tiles that you can move and resize (long press, then *Move*): **Battery** (state of charge,
 range, charging status with a ring that pulses while charging), **Weather**, **Music** (in several sizes, with source
 switching), **Navigation** (turn-by-turn arrows, or the Android Auto map through MG4Link), the **Car** in 3D with doors,
-tyres and temperatures, and **Tyres** with the four pressures. The top bar shows the time, message icons (WhatsApp,
+tyres and temperatures (it remembers the view you chose at every start), and **Tyres** with the four pressures. When no route is active, the Navigation tile shows a **Home** line with the distance and the expected battery on arrival. Tap the temperature in the bar to open the **quick climate panel** with airflow icons. The top bar shows the time, message icons (WhatsApp,
 Telegram, SMS through the companion phone app) and a screenshot button. The bottom bar holds seats, steering wheel,
 fan, climate, music, 360° camera, phone and Android Auto; each button can be changed.
 
@@ -154,7 +154,7 @@ fan, climate, music, 360° camera, phone and Android Auto; each button can be ch
 ![Home with the day theme](docs/img/home-day.webp)
 
 Automatic, day and night themes. In automatic mode the launcher follows the car's lights and the sunset time,
-and the car's own UI follows the launcher's night background.
+and the car's own UI follows the launcher's night background. The default wallpaper is **Carbon** (day and night, with a diagonal weave); the settings explain how to use your own wallpapers.
 
 ### Your MG4
 
@@ -188,7 +188,7 @@ drawn on a top view of the MG4.
 ![Energy › Charging](docs/img/energy-charging.webp)
 
 **Charging:** cable status, range/percentage bar with the charge limit, scheduled charging, AC current, charge port unlock.
-Optional: remote climate at the end of a home charge using wallbox power (off by default).
+Optional: remote climate at the end of a home charge using wallbox power (off by default). The wallbox history can come from V2C or from a Daze wallbox.
 
 ![Energy › Consumption](docs/img/energy-consumption.webp)
 
@@ -197,7 +197,7 @@ and a trip history.
 
 ![Charging history](docs/img/charge-history.webp)
 
-**Charging history** per month: energy, number of charges, day, time, percentages, kWh and cost. Stored in
+**Charging history** per month: energy, number of charges, day, time, percentages, kWh and cost (you can also enter the total cost of a charge). Stored in
 `Documents/RivelaMG4`, so it survives an uninstall.
 
 ![DC charging curve](docs/img/dc-curve.webp)
@@ -227,7 +227,7 @@ Spotify and Android Auto in a single player.
 ![Phone](docs/img/phone.webp)
 
 Hands-free calls, contacts and recent calls over Bluetooth, with pairing inside the launcher. Works alongside
-Android Auto (MG4Link) and CarPlay adapters.
+Android Auto (MG4Link) and CarPlay adapters. With MG4Link the car's own banner in Android Auto stays hidden.
 
 ### Settings
 
@@ -247,6 +247,8 @@ Android Auto (MG4Link) and CarPlay adapters.
 
 **Voice:** the offline voice assistant (*"Ciao MG"*, based on Vosk), the steering wheel voice button,
 voice commands and the ABRP live telemetry link.
+
+**System › Report a problem:** an anonymous report to the developer, with two switches, both off by default.
 
 ---
 

@@ -13,6 +13,7 @@ import android.text.TextUtils;
 import android.view.View;
 
 import com.mg4.launcher.L;
+import com.mg4.launcher.svc.CarLocation;
 import com.mg4.launcher.svc.ChargeHistory;
 import com.mg4.launcher.svc.Diag;
 import com.mg4.launcher.svc.EnergyMonitor;
@@ -63,6 +64,8 @@ final class NavCardView extends View {
     private final TextPaint roadP = text(Ui.MEDIUM, WHITE, true), exitP = text(Ui.MEDIUM, WHITE, true);
     private final TextPaint idleTitleP = text(Ui.MEDIUM, WHITE, true), idleSubP = text(Ui.REGULAR, SUB, true);
     private final TextPaint idleHintP = text(Ui.REGULAR, DIM, true);
+    /** riga «Casa» del riquadro senza percorso (l'utente 18/12) */
+    private final TextPaint idleHomeP = text(Ui.MEDIUM, WHITE, true);
     private final TextPaint[] labelP = new TextPaint[3], valueP = new TextPaint[3], subP = new TextPaint[3];
     private final Path arrow = new Path(), head = new Path(), side = new Path(), glyph = new Path();
     /** senza percorso: freccia piena «navigazione» (bordi arrotondati) al posto della freccia sottile */
@@ -78,7 +81,7 @@ final class NavCardView extends View {
     private float exitX, exitY;
 
     // testi e posizioni già pronti per onDraw
-    private String dist = "", action = "", exitNo = "", idleTitle = "", idleSub = "", idleHint = "";
+    private String dist = "", action = "", exitNo = "", idleTitle = "", idleSub = "", idleHint = "", idleHome = "", homeKey = "";
     private final String[] road = {"", ""};
     private final String[] label = new String[3], value = new String[3], sub = new String[3];
     private float distY, actionY, textX, roadY0, roadStep, colTop, colW, labelY, valueY, subY, blockH;
@@ -92,7 +95,9 @@ final class NavCardView extends View {
     /** WIDE: valori a righe (3 colonne, 692) da rowL a rowR; separatore verticale in sepX (0 = niente) */
     private boolean rows;
     private float rowL, rowR, sepX;
-    private float idleTitleY, idleSubY, idleHintY;
+    private float idleTitleY, idleSubY, idleHintY, idleHomeY, idleHomeX;
+    /** icona della casa a sinistra della riga «Casa» (disegnata, niente risorse) */
+    private final Path homeRoof = new Path(), homeBody = new Path();
     private float barFrac;
 
     // stato
@@ -229,7 +234,10 @@ final class NavCardView extends View {
                     : last.active() ? "nessuna indicazione da 120 s" : "navigazione finita");
             active = false;
             startDist = -1;
+            String hk = homeLine(true);
+            if (!hk.equals(homeKey)) idleBuilt = false;   // distanza o batteria cambiate: si rimisura
             if (!idleBuilt) {
+                homeKey = hk;
                 layoutIdle();
                 idleBuilt = true;
                 invalidate();
@@ -253,7 +261,18 @@ final class NavCardView extends View {
         boolean low = mode == HALF || mode == WIDE;
         float b = low ? dp(72) : dp(BOX) * 0.7f, bg = low ? dp(12) : dp(24);
         boxR = dp(BOX_R);
-        float content = b + bg + lineH(idleTitleP) + dp(6) + lineH(idleSubP) + dp(4) + lineH(idleHintP);
+        // riga «Casa»: solo con la posizione di casa e il GPS; se non sta nella larghezza si toglie la batteria
+        idleHome = "";
+        String full = homeLine(true), shortL = homeLine(false);
+        if (!full.isEmpty()) {
+            float hs = low ? 18 : 20;   // mezza altezza (259): 18 sp e spazio 4 per lasciare 18 px sotto
+            float tw = iw - dp(8) - lineH(idleHomeP) * 0.8f;   // la larghezza dell'icona e dello spazio non è del testo
+            idleHome = fit(idleHomeP, full, tw, hs, 14);
+            if (idleHome.endsWith("…")) idleHome = fit(idleHomeP, shortL, tw, hs, 14);   // non sta: solo la distanza
+        }
+        float homeGap = low ? dp(4) : dp(6);
+        float homeH = idleHome.isEmpty() ? 0 : homeGap + lineH(idleHomeP);
+        float content = b + bg + lineH(idleTitleP) + dp(6) + lineH(idleSubP) + dp(4) + lineH(idleHintP) + homeH;
         float y = Math.max(dp(PAD), (h - content) / 2f);
         box.set((w - b) / 2f, y, (w + b) / 2f, y + b);
         arrowKey = "idle";
@@ -264,6 +283,53 @@ final class NavCardView extends View {
         idleSubY = base(idleSubP, y, lineH(idleSubP));
         y += lineH(idleSubP) + dp(4);
         idleHintY = base(idleHintP, y, lineH(idleHintP));
+        if (!idleHome.isEmpty()) {
+            y += lineH(idleHintP) + homeGap;
+            idleHomeY = base(idleHomeP, y, lineH(idleHomeP));
+            // icona + spazio 8 + testo, tutto centrato; il quadrato dell'icona è alto 0,8 × la riga, allineato alla riga
+            float is = lineH(idleHomeP) * 0.8f, tw2 = idleHomeP.measureText(idleHome);
+            float x0 = (w - (is + dp(8) + tw2)) / 2f, y0 = y + (lineH(idleHomeP) - is) / 2f;
+            idleHomeX = x0 + is + dp(8) + tw2 / 2f;
+            homeRoof.rewind();
+            homeRoof.moveTo(x0, y0 + is * 0.5f);
+            homeRoof.lineTo(x0 + is * 0.5f, y0 + is * 0.04f);
+            homeRoof.lineTo(x0 + is, y0 + is * 0.5f);
+            homeRoof.close();
+            homeBody.rewind();
+            homeBody.setFillType(Path.FillType.EVEN_ODD);
+            homeBody.addRect(x0 + is * 0.17f, y0 + is * 0.5f, x0 + is * 0.83f, y0 + is * 0.96f, Path.Direction.CW);
+            homeBody.addRect(x0 + is * 0.42f, y0 + is * 0.68f, x0 + is * 0.58f, y0 + is * 0.96f, Path.Direction.CW);   // porta
+        }
+    }
+
+    /**
+     * «Casa ≈ 12 km · arrivo ~45 %»: distanza in linea d'aria dalla posizione di casa che {@link ChargeHistory} ricava
+     * dalle ricariche, batteria all'arrivo con lo stesso calcolo della scheda (consumo medio, altrimenti autonomia).
+     * Vuota senza casa, senza GPS recente o a meno di 100 m da casa. Solo da refresh (mai da onDraw).
+     */
+    private String homeLine(boolean withBattery) {
+        try {
+            double[] h = ChargeHistory.homePos();
+            android.location.Location l = CarLocation.last();
+            if (h == null || l == null || System.currentTimeMillis() - l.getTime() > 10 * 60_000L) return "";
+            double m = ChargeHistory.distanceM(l.getLatitude(), l.getLongitude(), h[0], h[1]);
+            if (m < 100) return "";
+            boolean it = L.it();
+            float km = (float) (m / 1000.0);
+            String d = km < 10 ? String.format(java.util.Locale.ROOT, "%.1f", km) : String.valueOf(Math.round(km));
+            String out = (it ? "Casa ≈ " : "Home ≈ ") + (it ? d.replace('.', ',') : d) + " km";
+            VehicleClient.State v = vehicle != null ? vehicle.last() : null;
+            if (withBattery && v != null && v.soc >= 0 && v.soc <= 100) {
+                float per100 = consumption(), need = Float.NaN;
+                if (!Float.isNaN(per100)) need = km * per100 / ChargeHistory.USABLE_KWH;
+                else if (v.rangeKm > 0 && v.soc > 0) need = km * v.soc / v.rangeKm;
+                if (!Float.isNaN(need)) out += (it ? " · arrivo ~" : " · arrive ~") + Math.max(0, Math.round(v.soc - need)) + " %";
+            }
+            return out;
+        } catch (RuntimeException e) {
+            Diag.error("navscheda.casa", e.toString());
+            return "";
+        }
     }
 
     /**
@@ -885,6 +951,11 @@ final class NavCardView extends View {
             c.drawText(idleTitle, w / 2f, idleTitleY, idleTitleP);
             c.drawText(idleSub, w / 2f, idleSubY, idleSubP);
             c.drawText(idleHint, w / 2f, idleHintY, idleHintP);
+            if (!idleHome.isEmpty()) {
+                c.drawText(idleHome, idleHomeX, idleHomeY, idleHomeP);
+                c.drawPath(homeRoof, headPaint);
+                c.drawPath(homeBody, headPaint);
+            }
             return;
         }
         if (ringOn) c.drawOval(ring, ringPaint);
