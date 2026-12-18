@@ -1,0 +1,1055 @@
+{
+ "versione": 1,
+ "titolo": "MG4 Electric MY23 — Manuale di uso e manutenzione",
+ "lingua": "it",
+ "file": "MG4_Manuale_my23_ITA.pdf",
+ "pagine": 322,
+ "scarto": 14,
+ "nota": "pagina = pagina del PDF (1 = prima); pagina stampata = pagina - scarto; * = equipaggiamento a richiesta",
+ "capitoli": [
+  {
+   "numero": 1,
+   "titolo": "Premessa",
+   "pagina": 15,
+   "voci": [
+    {
+     "titolo": "Introduzione",
+     "pagina": 16
+    },
+    {
+     "titolo": "Manuale Utente",
+     "pagina": 16
+    },
+    {
+     "titolo": "Stato al momento della stampa",
+     "pagina": 16
+    },
+    {
+     "titolo": "Simboli utilizzati",
+     "pagina": 17
+    },
+    {
+     "titolo": "Informazioni di identificazione",
+     "pagina": 18
+    },
+    {
+     "titolo": "Identificazione del veicolo",
+     "pagina": 18
+    },
+    {
+     "titolo": "Etichetta di identificazione del veicolo",
+     "pagina": 19
+    },
+    {
+     "titolo": "Istruzioni per l'uso del veicolo elettrico",
+     "pagina": 21
+    },
+    {
+     "titolo": "Effetti della temperatura ambiente",
+     "pagina": 21
+    },
+    {
+     "titolo": "Istruzioni per lo smaltimento del pacco batteria ad alta tensione",
+     "pagina": 21
+    },
+    {
+     "titolo": "Autonomia di guida",
+     "pagina": 22
+    },
+    {
+     "titolo": "Ricarica di equalizzazione",
+     "pagina": 23
+    },
+    {
+     "titolo": "Ricarica intelligente",
+     "pagina": 23
+    },
+    {
+     "titolo": "Comando interruzione energia in caso di incidente",
+     "pagina": 24
+    },
+    {
+     "titolo": "Sistema ad alta tensione",
+     "pagina": 24
+    },
+    {
+     "titolo": "Precauzioni in caso di incidente",
+     "pagina": 27
+    }
+   ]
+  },
+  {
+   "numero": 2,
+   "titolo": "Strumenti e comandi",
+   "pagina": 29,
+   "voci": [
+    {
+     "titolo": "Funzionamento del display informazioni strumenti",
+     "pagina": 30
+    },
+    {
+     "titolo": "Centro messaggi",
+     "pagina": 32
+    },
+    {
+     "titolo": "Messaggio di avviso",
+     "pagina": 33
+    },
+    {
+     "titolo": "Spie e indicatori",
+     "pagina": 35
+    },
+    {
+     "titolo": "Luci e interruttori",
+     "pagina": 49
+    },
+    {
+     "titolo": "Interruttore luci principale",
+     "pagina": 49
+    },
+    {
+     "titolo": "Regolazione del livello dei fari",
+     "pagina": 51
+    },
+    {
+     "titolo": "Interruttore a leva delle luci",
+     "pagina": 52
+    },
+    {
+     "titolo": "Indicatori di direzione",
+     "pagina": 55
+    },
+    {
+     "titolo": "Retronebbia",
+     "pagina": 56
+    },
+    {
+     "titolo": "Luci di emergenza",
+     "pagina": 56
+    },
+    {
+     "titolo": "Tergicristalli e lavacristalli",
+     "pagina": 57
+    },
+    {
+     "titolo": "Funzionamento del tergicristalli e lavacristalli del parabrezza",
+     "pagina": 57
+    },
+    {
+     "titolo": "T ergicristalli e lavacristalli del parabrezza",
+     "pagina": 58
+    },
+    {
+     "titolo": "T ergilunotto e lavalunotto",
+     "pagina": 59
+    },
+    {
+     "titolo": "Sistema di sterzo",
+     "pagina": 60
+    },
+    {
+     "titolo": "Regolazione della posizione del volante",
+     "pagina": 60
+    },
+    {
+     "titolo": "Servosterzo elettrico",
+     "pagina": 60
+    },
+    {
+     "titolo": "Commutazione della modalità di sterzata",
+     "pagina": 61
+    },
+    {
+     "titolo": "Clacson",
+     "pagina": 62
+    },
+    {
+     "titolo": "Specchietti retrovisori",
+     "pagina": 63
+    },
+    {
+     "titolo": "Specchietti retrovisori esterni",
+     "pagina": 63
+    },
+    {
+     "titolo": "Specchietto retrovisore interno",
+     "pagina": 65
+    },
+    {
+     "titolo": "Aletta parasole",
+     "pagina": 67
+    },
+    {
+     "titolo": "Finestrini",
+     "pagina": 68
+    },
+    {
+     "titolo": "Interruttore dell'alzacristalli elettrico",
+     "pagina": 68
+    },
+    {
+     "titolo": "Funzionamento dei finestrini",
+     "pagina": 69
+    },
+    {
+     "titolo": "Luci abitacolo",
+     "pagina": 71
+    },
+    {
+     "titolo": "Funzionamento manuale",
+     "pagina": 71
+    },
+    {
+     "titolo": "Funzionamento automatico",
+     "pagina": 71
+    },
+    {
+     "titolo": "Presa di alimentazione",
+     "pagina": 72
+    },
+    {
+     "titolo": "Presa di alimentazione della console anteriore",
+     "pagina": 72
+    },
+    {
+     "titolo": "Porta USB posteriore",
+     "pagina": 73
+    },
+    {
+     "titolo": "Sistema di ricarica wireless per telefoni cellulari *",
+     "pagina": 74
+    },
+    {
+     "titolo": "Ricarica wireless dei telefoni cellulari",
+     "pagina": 74
+    },
+    {
+     "titolo": "Sistema di monitoraggio conducente",
+     "pagina": 76
+    },
+    {
+     "titolo": "Sistema indiretto di segnalazione della stanchezza del conducente",
+     "pagina": 76
+    },
+    {
+     "titolo": "Vani portaoggetti",
+     "pagina": 78
+    },
+    {
+     "titolo": "Istruzioni per l'uso",
+     "pagina": 78
+    },
+    {
+     "titolo": "Vano portaoggetti anteriore",
+     "pagina": 78
+    },
+    {
+     "titolo": "Vani portaoggetti centrali",
+     "pagina": 79
+    },
+    {
+     "titolo": "Portaocchiali",
+     "pagina": 80
+    },
+    {
+     "titolo": "Portabevande",
+     "pagina": 81
+    },
+    {
+     "titolo": "Portabevande della console centrale",
+     "pagina": 81
+    }
+   ]
+  },
+  {
+   "numero": 3,
+   "titolo": "Climatizzatore e Sistemi Audio",
+   "pagina": 83,
+   "voci": [
+    {
+     "titolo": "Ventilazione",
+     "pagina": 84
+    },
+    {
+     "titolo": "Filtro A/C",
+     "pagina": 85
+    },
+    {
+     "titolo": "Bocchette",
+     "pagina": 85
+    },
+    {
+     "titolo": "Pannello comandi climatizzatore",
+     "pagina": 87
+    },
+    {
+     "titolo": "Pannello comandi",
+     "pagina": 87
+    },
+    {
+     "titolo": "Comando rapido A/C",
+     "pagina": 87
+    },
+    {
+     "titolo": "Pulsante sbrinamento/disappannamento",
+     "pagina": 87
+    },
+    {
+     "titolo": "Pulsante lunotto termico",
+     "pagina": 87
+    },
+    {
+     "titolo": "Interfaccia di controllo del climatizzatore",
+     "pagina": 89
+    },
+    {
+     "titolo": "Interfaccia di controllo del climatizzatore - Auto connessa *",
+     "pagina": 89
+    },
+    {
+     "titolo": "Attivazione/disattivazione del sistema",
+     "pagina": 89
+    },
+    {
+     "titolo": "Attivazione/disattivazione del riscaldamento*",
+     "pagina": 89
+    },
+    {
+     "titolo": "Attivazione/disattivazione del raffreddamento",
+     "pagina": 90
+    },
+    {
+     "titolo": "Modalità automatica",
+     "pagina": 90
+    },
+    {
+     "titolo": "Modalità di distribuzione dell'aria",
+     "pagina": 90
+    },
+    {
+     "titolo": "Modalità di ricircolo dell'aria",
+     "pagina": 91
+    },
+    {
+     "titolo": "Modalità Economy",
+     "pagina": 92
+    },
+    {
+     "titolo": "Regolazione della temperatura",
+     "pagina": 92
+    },
+    {
+     "titolo": "Regolazione della velocità della ventola",
+     "pagina": 92
+    },
+    {
+     "titolo": "Sistema Infotainment *",
+     "pagina": 93
+    },
+    {
+     "titolo": "Informazioni importanti sulla sicurezza",
+     "pagina": 93
+    },
+    {
+     "titolo": "Privacy e condivisione dei dati",
+     "pagina": 94
+    },
+    {
+     "titolo": "Precauzioni per l'uso dello schermo",
+     "pagina": 94
+    },
+    {
+     "titolo": "Funzioni di base",
+     "pagina": 95
+    },
+    {
+     "titolo": "T elefono Bluetooth",
+     "pagina": 100
+    },
+    {
+     "titolo": "Intrattenimento",
+     "pagina": 102
+    },
+    {
+     "titolo": "MG T ouchpoint",
+     "pagina": 108
+    },
+    {
+     "titolo": "Impostazioni veicolo",
+     "pagina": 108
+    },
+    {
+     "titolo": "Impostazioni",
+     "pagina": 108
+    }
+   ]
+  },
+  {
+   "numero": 4,
+   "titolo": "Sedili e sistemi di ritenuta",
+   "pagina": 113,
+   "voci": [
+    {
+     "titolo": "Sedili",
+     "pagina": 114
+    },
+    {
+     "titolo": "Posizioni del sedile e angolo dello schienale",
+     "pagina": 114
+    },
+    {
+     "titolo": "Poggiatesta",
+     "pagina": 115
+    },
+    {
+     "titolo": "Sedili anteriori",
+     "pagina": 116
+    },
+    {
+     "titolo": "Sedili posteriori",
+     "pagina": 118
+    },
+    {
+     "titolo": "Funzione di riscaldamento del sedile anteriore *",
+     "pagina": 119
+    },
+    {
+     "titolo": "Cinture di sicurezza",
+     "pagina": 120
+    },
+    {
+     "titolo": "Protezione fornita dalle cinture di sicurezza",
+     "pagina": 121
+    },
+    {
+     "titolo": "Indossare le cinture di sicurezza",
+     "pagina": 122
+    },
+    {
+     "titolo": "Bambini e cinture di sicurezza",
+     "pagina": 125
+    },
+    {
+     "titolo": "Pretensionatori delle cinture di sicurezza",
+     "pagina": 126
+    },
+    {
+     "titolo": "Controlli, manutenzione e sostituzione delle cinture di sicurezza",
+     "pagina": 128
+    },
+    {
+     "titolo": "Sistema di ritenuta supplementare degli airbag",
+     "pagina": 131
+    },
+    {
+     "titolo": "Panoramica",
+     "pagina": 131
+    },
+    {
+     "titolo": "Attivazione dell'airbag",
+     "pagina": 133
+    },
+    {
+     "titolo": "Condizioni in cui gli airbag non si attivano",
+     "pagina": 136
+    },
+    {
+     "titolo": "Manutenzione e sostituzione degli airbag",
+     "pagina": 139
+    },
+    {
+     "titolo": "Smaltimento degli airbag",
+     "pagina": 140
+    },
+    {
+     "titolo": "Sistemi di ritenuta per bambini",
+     "pagina": 141
+    },
+    {
+     "titolo": "Importanti istruzioni di sicurezza sull'uso dei sistemi di ritenuta per bambini",
+     "pagina": 141
+    },
+    {
+     "titolo": "Fissaggio dei sistemi di ritenuta per bambini",
+     "pagina": 144
+    },
+    {
+     "titolo": "Posizioni dei dispositivi di ritenuta per bambini approvate",
+     "pagina": 147
+    }
+   ]
+  },
+  {
+   "numero": 5,
+   "titolo": "Avviamento e guida",
+   "pagina": 155,
+   "voci": [
+    {
+     "titolo": "Chiavi",
+     "pagina": 156
+    },
+    {
+     "titolo": "Panoramica",
+     "pagina": 156
+    },
+    {
+     "titolo": "Sostituzione della batteria della smart key",
+     "pagina": 158
+    },
+    {
+     "titolo": "Sicura a prova di bambino",
+     "pagina": 160
+    },
+    {
+     "titolo": "Sistema antifurto",
+     "pagina": 161
+    },
+    {
+     "titolo": "Immobilizer",
+     "pagina": 161
+    },
+    {
+     "titolo": "Sistema antifurto della carrozzeria",
+     "pagina": 161
+    },
+    {
+     "titolo": "Portellone posteriore manuale",
+     "pagina": 165
+    },
+    {
+     "titolo": "Apertura di emergenza del portellone posteriore",
+     "pagina": 166
+    },
+    {
+     "titolo": "Avviamento e spegnimento del sistema di alimentazione",
+     "pagina": 167
+    },
+    {
+     "titolo": "Avviamento del sistema di alimentazione",
+     "pagina": 167
+    },
+    {
+     "titolo": "Spegnimento del sistema di alimentazione",
+     "pagina": 168
+    },
+    {
+     "titolo": "Guida economica ed ecologica",
+     "pagina": 169
+    },
+    {
+     "titolo": "Rodaggio",
+     "pagina": 169
+    },
+    {
+     "titolo": "Protezione dell'ambiente",
+     "pagina": 169
+    },
+    {
+     "titolo": "Guida economica",
+     "pagina": 169
+    },
+    {
+     "titolo": "Guida in condizioni ambientali speciali",
+     "pagina": 170
+    },
+    {
+     "titolo": "Controllo e manutenzione",
+     "pagina": 171
+    },
+    {
+     "titolo": "Requisiti di ricarica e scaricamento",
+     "pagina": 172
+    },
+    {
+     "titolo": "Ricarica domestica del veicolo",
+     "pagina": 174
+    },
+    {
+     "titolo": "Punti di ricarica installati",
+     "pagina": 174
+    },
+    {
+     "titolo": "Guida per la ricarica domestica",
+     "pagina": 174
+    },
+    {
+     "titolo": "Ricarica e consapevolezza delle condizioni mediche",
+     "pagina": 175
+    },
+    {
+     "titolo": "Presa di ricarica",
+     "pagina": 175
+    },
+    {
+     "titolo": "Etichetta di identificazione della ricarica elettrica",
+     "pagina": 177
+    },
+    {
+     "titolo": "Ricarica rapida",
+     "pagina": 180
+    },
+    {
+     "titolo": "Ricarica lenta",
+     "pagina": 180
+    },
+    {
+     "titolo": "Informazioni di ricarica",
+     "pagina": 183
+    },
+    {
+     "titolo": "Ricarica di equalizzazione",
+     "pagina": 184
+    },
+    {
+     "titolo": "T empi di ricarica",
+     "pagina": 185
+    },
+    {
+     "titolo": "Scaricamento",
+     "pagina": 189
+    },
+    {
+     "titolo": "Trasmissione elettrica",
+     "pagina": 191
+    },
+    {
+     "titolo": "Istruzioni per l'uso",
+     "pagina": 191
+    },
+    {
+     "titolo": "Comando del cambio",
+     "pagina": 191
+    },
+    {
+     "titolo": "Modalità di guida",
+     "pagina": 193
+    },
+    {
+     "titolo": "Rigenerazione di energia",
+     "pagina": 194
+    },
+    {
+     "titolo": "Modalità risparmio energia",
+     "pagina": 195
+    },
+    {
+     "titolo": "Modalità di protezione",
+     "pagina": 195
+    },
+    {
+     "titolo": "Funzione One-Pedal *",
+     "pagina": 197
+    },
+    {
+     "titolo": "Sistema frenante",
+     "pagina": 198
+    },
+    {
+     "titolo": "Panoramica",
+     "pagina": 198
+    },
+    {
+     "titolo": "Sistema con freno di stazionamento - Freno di stazionamento elettronico (EPB)",
+     "pagina": 200
+    },
+    {
+     "titolo": "Sistema frenante di assistenza",
+     "pagina": 202
+    },
+    {
+     "titolo": "Sistema cruise control adattivo",
+     "pagina": 208
+    },
+    {
+     "titolo": "Attivazione del cruise control adattivo",
+     "pagina": 209
+    },
+    {
+     "titolo": "Regolazione della distanza di sicurezza target del cruise control adattivo",
+     "pagina": 211
+    },
+    {
+     "titolo": "Regolazione della velocità target del Cruise Control adattivo",
+     "pagina": 211
+    },
+    {
+     "titolo": "Pausa/Standby del cruise control adattivo",
+     "pagina": 212
+    },
+    {
+     "titolo": "Disattivazione automatica del cruise control adattivo",
+     "pagina": 212
+    },
+    {
+     "titolo": "Esclusione del cruise control adattivo",
+     "pagina": 213
+    },
+    {
+     "titolo": "Ripristino del cruise control adattivo",
+     "pagina": 213
+    },
+    {
+     "titolo": "Cancellare la memoria della velocità target",
+     "pagina": 213
+    },
+    {
+     "titolo": "Ambienti di guida speciali",
+     "pagina": 214
+    },
+    {
+     "titolo": "Sistema di assistenza alla guida",
+     "pagina": 218
+    },
+    {
+     "titolo": "Descrizione della telecamera anteriore",
+     "pagina": 218
+    },
+    {
+     "titolo": "Descrizione del radar di rilevamento anteriore",
+     "pagina": 219
+    },
+    {
+     "titolo": "Riconoscimento segnale di limite velocità",
+     "pagina": 220
+    },
+    {
+     "titolo": "Sistema di assistenza al limite di velocità",
+     "pagina": 223
+    },
+    {
+     "titolo": "Sistema di ausilio corsia",
+     "pagina": 227
+    },
+    {
+     "titolo": "Sistema di ausilio ingorgo stradale",
+     "pagina": 230
+    },
+    {
+     "titolo": "Sistema anticollisione anteriore",
+     "pagina": 233
+    },
+    {
+     "titolo": "Sistema di allerta pedoni",
+     "pagina": 237
+    },
+    {
+     "titolo": "Ausilio al parcheggio",
+     "pagina": 238
+    },
+    {
+     "titolo": "Ausilio al parcheggio con sensore a ultrasuoni",
+     "pagina": 238
+    },
+    {
+     "titolo": "Sistema di visione a 360° *",
+     "pagina": 239
+    },
+    {
+     "titolo": "Sistema posteriore di assistenza alla guida *",
+     "pagina": 240
+    },
+    {
+     "titolo": "Panoramica del sistema",
+     "pagina": 240
+    },
+    {
+     "titolo": "Attivazione/Disattivazione delle funzioni del sistema",
+     "pagina": 241
+    },
+    {
+     "titolo": "Rilevamento angolo cieco",
+     "pagina": 241
+    },
+    {
+     "titolo": "Ausilio traffico trasversale posteriore",
+     "pagina": 243
+    },
+    {
+     "titolo": "Avviso di collisione posteriore",
+     "pagina": 245
+    },
+    {
+     "titolo": "Avviso apertura porta",
+     "pagina": 246
+    },
+    {
+     "titolo": "Sistema di monitoraggio della pressione degli pneumatici (TPMS)",
+     "pagina": 248
+    },
+    {
+     "titolo": "Trasporto del carico",
+     "pagina": 250
+    },
+    {
+     "titolo": "Caricamento del vano bagagli",
+     "pagina": 250
+    },
+    {
+     "titolo": "Carico interno",
+     "pagina": 251
+    },
+    {
+     "titolo": "Sicurezza generale del rimorchio",
+     "pagina": 251
+    }
+   ]
+  },
+  {
+   "numero": 6,
+   "titolo": "Informazioni di emergenza",
+   "pagina": 254,
+   "voci": [
+    {
+     "titolo": "Dispositivi di segnalazione di emergenza",
+     "pagina": 255
+    },
+    {
+     "titolo": "Triangolo di emergenza",
+     "pagina": 255
+    },
+    {
+     "titolo": "Recupero del veicolo",
+     "pagina": 256
+    },
+    {
+     "titolo": "Traino per il recupero",
+     "pagina": 256
+    },
+    {
+     "titolo": "Trasportatore o rimorchio",
+     "pagina": 259
+    },
+    {
+     "titolo": "e-Call - Assistenza di emergenza SOS",
+     "pagina": 260
+    },
+    {
+     "titolo": "Avviamento di emergenza",
+     "pagina": 262
+    },
+    {
+     "titolo": "Riparazione degli pneumatici",
+     "pagina": 265
+    },
+    {
+     "titolo": "Identificazione attrezzo (incluso attrezzo di riparazione pneumatici)",
+     "pagina": 265
+    },
+    {
+     "titolo": "Riparazione degli pneumatici",
+     "pagina": 266
+    },
+    {
+     "titolo": "Sostituzione dei fusibili",
+     "pagina": 269
+    },
+    {
+     "titolo": "Fusibile",
+     "pagina": 269
+    },
+    {
+     "titolo": "Scatola fusibili dell'abitacolo",
+     "pagina": 270
+    },
+    {
+     "titolo": "Scatola fusibili vano anteriore",
+     "pagina": 272
+    },
+    {
+     "titolo": "Sostituzione lampadina",
+     "pagina": 276
+    },
+    {
+     "titolo": "Specifiche lampadina",
+     "pagina": 276
+    },
+    {
+     "titolo": "Sostituzione",
+     "pagina": 276
+    }
+   ]
+  },
+  {
+   "numero": 7,
+   "titolo": "Assistenza e manutenzione",
+   "pagina": 282,
+   "voci": [
+    {
+     "titolo": "Manutenzione",
+     "pagina": 283
+    },
+    {
+     "titolo": "Manutenzione ordinaria",
+     "pagina": 283
+    },
+    {
+     "titolo": "Cofano",
+     "pagina": 286
+    },
+    {
+     "titolo": "Apertura del cofano",
+     "pagina": 286
+    },
+    {
+     "titolo": "Chiusura del cofano",
+     "pagina": 287
+    },
+    {
+     "titolo": "Allarme cofano aperto",
+     "pagina": 287
+    },
+    {
+     "titolo": "Vano anteriore",
+     "pagina": 288
+    },
+    {
+     "titolo": "Impianto di raffreddamento",
+     "pagina": 289
+    },
+    {
+     "titolo": "Controllo e rabbocco del refrigerante",
+     "pagina": 289
+    },
+    {
+     "titolo": "Specifiche del liquido refrigerante",
+     "pagina": 289
+    },
+    {
+     "titolo": "Batteria",
+     "pagina": 291
+    },
+    {
+     "titolo": "Manutenzione della batteria",
+     "pagina": 291
+    },
+    {
+     "titolo": "Sostituzione della batteria",
+     "pagina": 292
+    },
+    {
+     "titolo": "Pacco batteria ad alta tensione",
+     "pagina": 293
+    },
+    {
+     "titolo": "Precauzioni e limitazioni per l'uso della batteria",
+     "pagina": 293
+    },
+    {
+     "titolo": "Lavacristalli",
+     "pagina": 295
+    },
+    {
+     "titolo": "Controllo e rabbocco del liquido lavacristalli",
+     "pagina": 295
+    },
+    {
+     "titolo": "Ugelli di lavaggio",
+     "pagina": 296
+    },
+    {
+     "titolo": "Tergicristalli",
+     "pagina": 297
+    },
+    {
+     "titolo": "Spazzole del tergicristalli",
+     "pagina": 297
+    },
+    {
+     "titolo": "Sostituzione delle spazzole dei tergicristalli del parabrezza",
+     "pagina": 298
+    },
+    {
+     "titolo": "Sostituzione delle spazzole del tergilunotto",
+     "pagina": 299
+    },
+    {
+     "titolo": "Freni",
+     "pagina": 300
+    },
+    {
+     "titolo": "Controllo e rabbocco del liquido dei freni",
+     "pagina": 300
+    },
+    {
+     "titolo": "Specifiche del liquido dei freni",
+     "pagina": 301
+    },
+    {
+     "titolo": "Pneumatici",
+     "pagina": 302
+    },
+    {
+     "titolo": "Panoramica",
+     "pagina": 302
+    },
+    {
+     "titolo": "Cura degli pneumatici",
+     "pagina": 304
+    },
+    {
+     "titolo": "Indicatori di usura degli pneumatici",
+     "pagina": 305
+    },
+    {
+     "titolo": "Rotazione degli pneumatici",
+     "pagina": 306
+    },
+    {
+     "titolo": "Catene da neve",
+     "pagina": 306
+    },
+    {
+     "titolo": "Pulizia e cura del veicolo",
+     "pagina": 308
+    },
+    {
+     "titolo": "Esterni",
+     "pagina": 308
+    },
+    {
+     "titolo": "Pulizia degli interni",
+     "pagina": 311
+    }
+   ]
+  },
+  {
+   "numero": 8,
+   "titolo": "Dati tecnici",
+   "pagina": 312,
+   "voci": [
+    {
+     "titolo": "Dati tecnici relativi alle dimensioni",
+     "pagina": 313
+    },
+    {
+     "titolo": "Pesi",
+     "pagina": 315
+    },
+    {
+     "titolo": "Pesi trainabili",
+     "pagina": 316
+    },
+    {
+     "titolo": "Parametri del motore di trazione",
+     "pagina": 318
+    },
+    {
+     "titolo": "Liquidi e capacità raccomandati",
+     "pagina": 319
+    },
+    {
+     "titolo": "Tabella parametri allineamento delle quattro ruote (a vuoto)",
+     "pagina": 320
+    },
+    {
+     "titolo": "Ruote e pneumatici",
+     "pagina": 321
+    },
+    {
+     "titolo": "Pressione pneumatici (a freddo)",
+     "pagina": 322
+    }
+   ]
+  }
+ ]
+}

@@ -12,3 +12,4 @@ keys/*.p12
 keys/*.pem
 keys/*.pk8
 __pycache__/
+!releases/telefono/RivelaNotifiche.apk

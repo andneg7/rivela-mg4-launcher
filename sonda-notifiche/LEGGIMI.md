@@ -16,8 +16,8 @@ keytool -genkeypair -keystore ~/telefono.p12 -storetype PKCS12 -alias telefono -
 KEYSTORE=~/telefono.p12 KEY_PASS=<la tua password> KEY_ALIAS=telefono bash sonda-notifiche/build-sonda-notifiche.sh
 ```
 L'APK esce in `build/sonda-notifiche/RivelaNotifiche.apk`. Non usare la chiave di prova AOSP del launcher: Play Protect
-blocca sul telefono le app firmate con quella. Un APK firmato con la tua chiave non si installa sopra quello delle
-Release (firmato con la chiave dell'autore): prima va disinstallato.
+blocca sul telefono le app firmate con quella. Un APK firmato con la tua chiave non si installa sopra quello pronto in
+`releases/telefono/RivelaNotifiche.apk` (firmato con la chiave dell'autore): prima va disinstallato.
 
 ## Usare
 Installa l'APK sul telefono, aprilo, concedi l'**accesso alle notifiche** e scegli l'auto tra i dispositivi Bluetooth
@@ -41,8 +41,8 @@ keytool -genkeypair -keystore ~/telefono.p12 -storetype PKCS12 -alias telefono -
 KEYSTORE=~/telefono.p12 KEY_PASS=<your password> KEY_ALIAS=telefono bash sonda-notifiche/build-sonda-notifiche.sh
 ```
 The APK is written to `build/sonda-notifiche/RivelaNotifiche.apk`. Do not use the launcher's AOSP test key: Play
-Protect blocks phone apps signed with it. An APK signed with your key cannot update over the release one (signed with
-the author's key): uninstall that first.
+Protect blocks phone apps signed with it. An APK signed with your key cannot update over the ready-made one in
+`releases/telefono/RivelaNotifiche.apk` (signed with the author's key): uninstall that first.
 
 ## Use
 Install the APK on the phone, open it, grant **notification access** and pick the car among the paired Bluetooth

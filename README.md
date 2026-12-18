@@ -107,7 +107,8 @@ The 3D car on the home screen, in the *Vehicle* pages and in *Energy* matches yo
 Black Pearl, Camden Grey, Medal Silver, Hunter Green, Brighton Blue, Dynamic Red, Volcano Orange) and **3 sets of
 wheels** (Luxury/Trophy 18", X-Power, Luxury MY22 17"), plus the black roof switch. Hunter Green exists only with the
 X-Power wheels, and the X-Power always has a black roof, so the launcher does not let you pick other combinations.
-Choose them in *Settings › Car*.
+Choose them in *Settings › Car*. The image packages (`releases/auto/`, about 40 MB for all combinations) are downloaded
+by the launcher from this repository when needed; no token is needed.
 
 ### Phone messages on the home screen
 
@@ -117,8 +118,7 @@ The head unit cannot read the phone's messages by itself, so the launcher comes 
 phone, **Rivela Notifiche**. It sends the new WhatsApp, Telegram and SMS notifications to the car over Bluetooth, only
 while the phone is connected to the car, and works together with Android Auto and MG4Link.
 
-The app's source is in `sonda-notifiche/` and is built like the launcher (see [sonda-notifiche/LEGGIMI.md](sonda-notifiche/LEGGIMI.md)); a ready-made APK will be offered with the
-GitHub releases. It is signed with the author's own key, so a self-built one cannot update over it.
+The app's source is in `sonda-notifiche/` and is built like the launcher (see [sonda-notifiche/LEGGIMI.md](sonda-notifiche/LEGGIMI.md)); a ready-made APK is here: [RivelaNotifiche.apk](https://github.com/andneg7/rivela-mg4-launcher/raw/main/releases/telefono/RivelaNotifiche.apk) (`releases/telefono/`). It is signed with the author's own key, so a self-built one cannot update over it.
 
 - An icon for each app appears next to the clock when you have messages (white, coloured or in a circle).
 - Tap an icon to read sender and text of the latest messages; swipe down from the top to see them all.
@@ -161,7 +161,7 @@ and the car's own UI follows the launcher's night background. The default wallpa
 ![Your MG4](docs/img/my-mg4.webp)
 
 Long press the car on the home screen to open **Your MG4**: state of charge, range, tyre pressures and temperatures
-(summer/winter tyre sets), service reminder and the owner's manual.
+(summer/winter tyre sets), service reminder and the owner's manual (Italian PDF, `releases/manuale/`, downloaded by the launcher on first use).
 
 ### Vehicle
 

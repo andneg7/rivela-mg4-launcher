@@ -20,7 +20,7 @@ import com.mg4.launcher.svc.VehicleClient;
 
 /**
  * Pannello rapido del clima (Chat B, 18/12/2026, richiesta dell'utente): compare sopra la barra in basso toccando la
- * temperatura. AUTO, A/C, ricircolo, ventola − / + e direzione dell'aria (vetro, viso, piedi). Niente sbrinatori: ci
+ * temperatura. AUTO (con le tre tacche dell'aria in AUTO), A/C, ricircolo, barra della ventola (swipe) e direzione dell'aria (vetro, viso, piedi). Niente sbrinatori: ci
  * sono i tasti fisici. Stile come i popup di vetro del launcher (stessi colori e arrotondamenti di {@link Confirm}).
  * Si chiude toccando fuori o 8 s dopo l'ultimo tocco. Un solo pannello alla volta; {@link #close()} lo toglie subito.
  * Disegni creati una volta (nessuna allocazione in onDraw).
@@ -28,7 +28,7 @@ import com.mg4.launcher.svc.VehicleClient;
 final class ClimaPanel {
     private static final int GLASS_BLUE = 0xFF1F6BFF, GLASS_OFF = 0x29FFFFFF, WHITE = 0xFFFFFFFF, DIM = 0xB3FFFFFF;
     private static final long IDLE_MS = 8000;
-    private static final int TILE_W = 224, TILE_H = 168, GAP = 12;
+    private static final int TILE_W = 224, TILE_H = 168, GAP = 12, BAR_H = 112;
 
     private static ClimaPanel current;
 
@@ -41,14 +41,19 @@ final class ClimaPanel {
     private VehicleClient.State last;
     // pezzi che cambiano con lo stato dell'auto
     private LinearLayout autoTile, acTile, loopTile;
-    private TextView autoTv, acTv, loopLabel, fanTv;
+    private TextView autoTv, acTv, loopLabel;
     private ImageView loopIv;
-    private FanFill fanIv;
+    private FanBar fanBar;
+    private Notches autoNotches;
     private final LinearLayout[] dirTile = new LinearLayout[3];
     private final ImageView[] dirIcon = new ImageView[3];
     // livello della ventola appena scelto: si vede subito, senza aspettare l'auto
     private int localFan;
     private long localFanUntil;
+    // volume dell'aria in AUTO scelto con il tocco lungo: resta finché l'auto conferma (come la «A» della barra)
+    private int localAir = -1;
+    private long localAirUntil;
+    private static int lastAir = -1;   // ultimo valore noto, anche fra un'apertura e l'altra
 
     private ClimaPanel(FrameLayout root, Theme t, VehicleClient vehicle) {
         this.root = root;
@@ -96,8 +101,8 @@ final class ClimaPanel {
     // ------------------------------------------------------------------ costruzione
 
     private void build(View anchor) {
-        // 18/12/2026 (l'utente): tasti doppi (224 × 168) su due righe: sopra sei tasti, sotto la ventola con − e + larghi due tasti.
-        // Misure fisse in dp, senza la grandezza dei comandi: 6 × 224 + 5 × 12 + 44 = 1448 px su 1872
+        // 18/12/2026 (l'utente): sopra sei tasti (224 × 168), sotto la barra della ventola (1404 × 112).
+        // Misure fisse in dp, senza la grandezza dei comandi: larghezza 1404 + 44 = 1448 px su 1872, altezza 168 + 12 + 112 + 44 = 336
         LinearLayout card = Ui.column(c);
         int pad = Ui.dp(c, 22);
         card.setPadding(pad, pad, pad, pad);
@@ -109,6 +114,11 @@ final class ClimaPanel {
         autoTv = bigText("AUTO", 54);
         autoTile = tile(autoTv, null);
         autoTile.setOnClickListener(v -> { touched(); onAuto(); });
+        // tre tacche sotto la scritta; tocco lungo = volume dell'aria in AUTO al gradino dopo (come la «A» della barra)
+        autoNotches = new Notches(c);
+        autoTile.addView(autoNotches, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(c, 96), Ui.dp(c, 10)), 0, Ui.dp(c, 8), 0, 0));
+        autoTile.setOnLongClickListener(v -> { touched(); cycleAutoAir(); return true; });
+        autoTile.setContentDescription(tr("Clima in automatico (tieni premuto per il volume dell'aria in AUTO)", "Climate to AUTO (hold for AUTO air volume)"));
         acTv = bigText("A/C", 58);
         acTile = tile(acTv, null);
         acTile.setOnClickListener(v -> { touched(); onAc(); });
@@ -131,28 +141,10 @@ final class ClimaPanel {
         }
         card.addView(top, new LinearLayout.LayoutParams(-2, -2));
 
-        // ventola: − , icona con livello, +  (ognuno largo due tasti)
-        LinearLayout fan = Ui.row(c);
-        TextView minus = bigText("−", 96), plus = bigText("+", 96);
-        LinearLayout minusB = tile(minus, null), plusB = tile(plus, null);
-        minusB.setOnClickListener(v -> { touched(); stepFan(-1); });
-        plusB.setOnClickListener(v -> { touched(); stepFan(1); });
-        minusB.setContentDescription(tr("Ventola meno", "Fan down"));
-        plusB.setContentDescription(tr("Ventola più", "Fan up"));
-        LinearLayout mid = Ui.row(c);
-        mid.setGravity(Gravity.CENTER);
-        // 18/12/2026 (l'utente): solo il simbolo, che si riempie in proporzione al livello; «A» accanto se è automatica
-        fanIv = new FanFill(c);
-        mid.addView(fanIv, new LinearLayout.LayoutParams(Ui.dp(c, 120), Ui.dp(c, 120)));
-        fanTv = Ui.text(c, "A", 64, WHITE, Ui.MEDIUM);
-        fanTv.setSingleLine(true);
-        fanTv.setGravity(Gravity.CENTER);
-        fanTv.setVisibility(View.GONE);
-        mid.addView(fanTv, Ui.margins(new LinearLayout.LayoutParams(-2, -2), Ui.dp(c, 16), 0, 0, 0));
-        fan.addView(minusB, tileLp(0, 2));
-        fan.addView(mid, tileLp(gap, 2));
-        fan.addView(plusB, tileLp(gap, 2));
-        card.addView(fan, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, gap, 0, 0));
+        // ventola (18/12/2026, l'utente): una sola barra animata, si cambia il livello trascinando il dito
+        fanBar = new FanBar(c);
+        fanBar.setOnLevel(this::setFan);
+        card.addView(fanBar, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(c, 6 * TILE_W + 5 * GAP), Ui.dp(c, BAR_H)), 0, gap, 0, 0));
 
         card.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int[] at = new int[2], ro = new int[2];
@@ -247,24 +239,38 @@ final class ClimaPanel {
         Diag.put("clima.pannello", "A/C");
     }
 
-    /** come i tasti della barra: il livello resta fra 1 e il massimo dell'auto */
-    private void stepFan(int d) {
+    /** livello scelto con la barra: resta fra 1 e il massimo dell'auto, si vede subito e va all'auto solo se cambia */
+    private void setFan(int n) {
         VehicleClient.State s = last;
         if (s == null || !s.connected) return;
-        int max = Math.max(1, s.fanMax);
-        int cur = SystemClock.uptimeMillis() < localFanUntil && localFan > 0 ? localFan
-                : (s.hvacPower == 1 && s.fanLevel > 0 && s.fanLevel <= max ? s.fanLevel : 0);
-        int n = Math.max(1, Math.min(max, cur + d));
         localFan = n;
         localFanUntil = SystemClock.uptimeMillis() + 3000;
-        showFan(n);
+        touched();
         vehicle.setFanLevel(n);
         Diag.put("clima.pannello", "ventola " + n);
     }
 
-    private void showFan(int lvl) {
-        fanIv.setLevel(lvl, Math.max(1, last != null ? last.fanMax : 11));
-        fanTv.setVisibility(View.GONE);
+    /** tocco lungo su AUTO, come la «A» della barra: aria in AUTO basso → medio → alto → basso (vale anche col clima non in AUTO) */
+    private void cycleAutoAir() {
+        VehicleClient.State st = last;
+        if (st == null || !st.connected) return;
+        int cur = SystemClock.uptimeMillis() < localAirUntil && localAir >= 0 ? localAir : st.autoAir >= 0 ? st.autoAir : lastAir;
+        final int next = cur == VehicleClient.AUTO_AIR_LOW ? VehicleClient.AUTO_AIR_MID
+                : cur == VehicleClient.AUTO_AIR_MID ? VehicleClient.AUTO_AIR_HIGH : VehicleClient.AUTO_AIR_LOW;
+        localAir = next;
+        localAirUntil = SystemClock.uptimeMillis() + 5000;   // le tacche restano sul nuovo valore finché l'auto conferma
+        lastAir = next;
+        autoNotches.setLevel(notchCount(next));
+        Diag.put("clima.pannello", "aria AUTO " + next);
+        final VehicleClient v = vehicle;
+        new Thread(() -> {
+            if (!v.setAutoAirVolume(next)) Diag.error("clima.pannello", "aria in AUTO non impostata: " + next);
+        }, "mg4-auto-aria").start();
+    }
+
+    /** tacche accese: 1 basso, 2 medio, 3 alto; 0 valore non noto */
+    private static int notchCount(int v) {
+        return v == VehicleClient.AUTO_AIR_LOW ? 1 : v == VehicleClient.AUTO_AIR_MID ? 2 : v == VehicleClient.AUTO_AIR_HIGH ? 3 : 0;
     }
 
     // ------------------------------------------------------------------ stato
@@ -284,65 +290,149 @@ final class ClimaPanel {
         setOn(loopTile, loop == 0);   // acceso = ricircolo dell'aria interna
         boolean[] d = VehicleClient.directions(s.blowerMode);
         for (int i = 0; i < 3; i++) setOn(dirTile[i], on && d[i]);
+        int air = SystemClock.uptimeMillis() < localAirUntil && localAir >= 0 ? localAir : s.autoAir >= 0 ? s.autoAir : lastAir;
+        if (s.autoAir >= 0) {
+            lastAir = s.autoAir;
+            if (s.autoAir == localAir) localAirUntil = 0;   // l'auto ha confermato
+        }
+        autoNotches.setLevel(notchCount(air));
+        if (fanBar.isDragging()) return;   // mentre il dito è sulla barra non la tocca l'auto
         int max = Math.max(1, s.fanMax);
         boolean local = SystemClock.uptimeMillis() < localFanUntil && localFan > 0;
         boolean auto = !local && on && (s.autoOn == 1 || s.fanLevel == VehicleClient.FAN_AUTO);
         int lvl = local ? localFan : !on || auto ? 0 : s.fanLevel > 0 && s.fanLevel <= max ? s.fanLevel : 0;
-        fanIv.setLevel(auto ? max : lvl, max);   // automatica: simbolo pieno e «A» accanto
-        fanIv.setAlpha(on || local ? 1f : 0.5f);
-        int vis = auto ? View.VISIBLE : View.GONE;
-        if (fanTv.getVisibility() != vis) fanTv.setVisibility(vis);
+        fanBar.setState(lvl, max, auto, on || local);
     }
 
-    // ------------------------------------------------------------------ icone della direzione
+    // ------------------------------------------------------------------ barra e tacche
 
-    /** simbolo della ventola che si riempie a spicchio (da ore 12, in senso orario) in proporzione al livello */
-    private static final class FanFill extends View {
-        /** misure del disegno (riquadro 48): centro del mozzo e raggio che copre tutte le pale */
-        private static final float CX = 23.76f, CY = 24.64f, R_ALL = 30f;
-        private final android.graphics.RectF oval = new android.graphics.RectF();
-        private final Drawable glyph, body;
-        private final Path clip = new Path();
-        private int level, max = 1;
+    /** tre tacche orizzontali (come quelle sotto la «A» della barra); {@code level} accese (0..3) */
+    private static final class Notches extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF r = new android.graphics.RectF();
+        private int level;
 
-        FanFill(Context c) {
-            super(c);
-            glyph = c.getResources().getDrawable(R.drawable.clima_ventola, null).mutate();
-            glyph.setTint(WHITE);
-            body = c.getResources().getDrawable(R.drawable.clima_ventola_sagoma, null).mutate();
-            body.setTint(WHITE);
-        }
+        Notches(Context c) { super(c); }
 
-        void setLevel(int l, int m) {
-            l = Math.max(0, l);
-            m = Math.max(1, m);
-            if (l == level && m == max) return;
+        void setLevel(int l) {
+            if (l == level) return;
             level = l;
-            max = m;
-            setContentDescription(level > 0 ? (L.it() ? "Ventola " : "Fan ") + level + "/" + max : (L.it() ? "Ventola spenta" : "Fan off"));
             invalidate();
         }
 
         @Override protected void onDraw(Canvas cv) {
-            int w = getWidth(), h = getHeight();
-            glyph.setBounds(0, 0, w, h);
-            body.setBounds(0, 0, w, h);
-            if (level > 0) {
-                float k = w / 48f, f = Math.min(1f, level / (float) max);
-                cv.save();
-                if (f < 1f) {
-                    float cx = CX * k, cy = CY * k, r = R_ALL * k;
-                    oval.set(cx - r, cy - r, cx + r, cy + r);
-                    clip.reset();
-                    clip.moveTo(cx, cy);
-                    clip.arcTo(oval, -90f, 360f * f, false);
-                    clip.close();
-                    cv.clipPath(clip);
-                }
-                body.draw(cv);
-                cv.restore();
+            float h = getHeight(), gap = h * 1.1f, w = (getWidth() - 2 * gap) / 3f;
+            for (int i = 0; i < 3; i++) {
+                float x = i * (w + gap);
+                r.set(x, 0, x + w, h);
+                p.setColor(i < level ? WHITE : 0x59FFFFFF);
+                cv.drawRoundRect(r, h / 2f, h / 2f, p);
             }
+        }
+    }
+
+    /**
+     * Barra della ventola: pillola di vetro che si riempie di blu da sinistra in proporzione al livello (con un po' di
+     * animazione), un trattino per gradino, simbolo a sinistra e numero («A» in automatica) a destra. Il livello si
+     * cambia toccando o trascinando il dito: la barra segue, all'auto va solo il livello nuovo. Tutto è creato una volta.
+     */
+    private static final class FanBar extends View {
+        interface OnLevel { void set(int level); }
+
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), track = new Paint(Paint.ANTI_ALIAS_FLAG),
+                tick = new Paint(), txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF rect = new android.graphics.RectF();
+        private final Path clip = new Path();
+        private final Paint.FontMetrics fm = new Paint.FontMetrics();   // creato una volta, non in onDraw
+        private final Drawable glyph;
+        private OnLevel listener;
+        private int level, max = 1, sent = -1;
+        private boolean auto, dragging;
+        private float shown, target;   // frazione riempita: quella mostrata rincorre quella voluta
+        private String label = "OFF";
+
+        FanBar(Context c) {
+            super(c);
+            track.setColor(GLASS_OFF);
+            fill.setColor(GLASS_BLUE);
+            tick.setColor(0x33000000);
+            txt.setColor(WHITE);
+            txt.setTextAlign(Paint.Align.RIGHT);
+            txt.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 48, c.getResources().getDisplayMetrics()));
+            glyph = c.getResources().getDrawable(R.drawable.clima_ventola, null).mutate();
+            glyph.setTint(WHITE);
+        }
+
+        void setOnLevel(OnLevel l) { listener = l; }
+
+        boolean isDragging() { return dragging; }
+
+        void setState(int lvl, int m, boolean isAuto, boolean on) {
+            level = Math.max(0, lvl);
+            max = Math.max(1, m);
+            auto = isAuto;
+            target = auto ? 1f : Math.min(1f, level / (float) max);
+            label = auto ? "A" : level > 0 ? String.valueOf(level) : "OFF";
+            setAlpha(on ? 1f : 0.5f);
+            setContentDescription(auto ? (L.it() ? "Ventola automatica" : "Fan automatic")
+                    : level > 0 ? (L.it() ? "Ventola " : "Fan ") + level + "/" + max : (L.it() ? "Ventola spenta" : "Fan off"));
+            postInvalidateOnAnimation();
+        }
+
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+            rect.set(0, 0, w, h);
+            clip.reset();
+            float r = Math.min(w, h) * 0.2857f;   // 32 su 112, come i tasti
+            clip.addRoundRect(rect, r, r, Path.Direction.CW);
+        }
+
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) {
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                dragging = true;
+                sent = -1;
+            }
+            if (dragging && (a == android.view.MotionEvent.ACTION_DOWN || a == android.view.MotionEvent.ACTION_MOVE)) {
+                int w = Math.max(1, getWidth());
+                int n = Math.max(1, Math.min(max, Math.round(e.getX() / w * max)));
+                if (n != sent) {
+                    sent = n;
+                    level = n;
+                    auto = false;
+                    target = n / (float) max;
+                    label = String.valueOf(n);
+                    invalidate();
+                    if (listener != null) listener.set(n);
+                }
+            }
+            if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) dragging = false;
+            return true;
+        }
+
+        @Override protected void onDraw(Canvas cv) {
+            int w = getWidth(), h = getHeight();
+            float r = h * 0.2857f;
+            cv.drawRoundRect(rect, r, r, track);
+            if (Math.abs(target - shown) < 0.004f) shown = target;
+            else {
+                shown += (target - shown) * 0.3f;
+                postInvalidateOnAnimation();
+            }
+            cv.save();
+            cv.clipPath(clip);
+            fill.setAlpha(auto ? 150 : 255);   // in automatica piena ma più tenue
+            cv.drawRect(0, 0, w * shown, h, fill);
+            for (int i = 1; i < max; i++) {
+                float x = w * i / (float) max;
+                cv.drawRect(x - 1f, 0, x + 1f, h, tick);
+            }
+            cv.restore();
+            int g = (int) (h * 0.64f), gx = (int) (h * 0.28f), gy = (h - g) / 2;
+            glyph.setBounds(gx, gy, gx + g, gy + g);
             glyph.draw(cv);
+            txt.getFontMetrics(fm);
+            cv.drawText(label, w - h * 0.3f, h / 2f - (fm.ascent + fm.descent) / 2f, txt);
         }
     }
 }

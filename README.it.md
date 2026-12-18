@@ -108,7 +108,8 @@ L'auto in 3D nella home, nelle pagine *Veicolo* e in *Energia* è uguale alla tu
 (Dover White, Black Pearl, Camden Grey, Medal Silver, Hunter Green, Brighton Blue, Dynamic Red, Volcano Orange) e
 **3 serie di cerchi** (Luxury/Trophy 18", X-Power, Luxury MY22 17"), più l'interruttore del tetto nero. L'Hunter Green
 esiste solo con i cerchi X-Power e la X-Power ha sempre il tetto nero, quindi il launcher non lascia scegliere altre
-combinazioni. Si scelgono in *Impostazioni › Auto*.
+combinazioni. Si scelgono in *Impostazioni › Auto*. I pacchetti di immagini (`releases/auto/`, circa 40 MB per tutte le combinazioni) li
+scarica il launcher da questo repository quando servono, senza token.
 
 ### I messaggi del telefono nella home
 
@@ -118,8 +119,7 @@ La radio da sola non legge i messaggi del telefono, quindi il launcher ha una pi
 **Rivela Notifiche**. Manda all'auto via Bluetooth le notifiche nuove di WhatsApp, Telegram e SMS, solo quando il
 telefono è collegato all'auto, e funziona insieme ad Android Auto e MG4Link.
 
-Il codice dell'app è in `sonda-notifiche/` e si compila come il launcher (vedi [sonda-notifiche/LEGGIMI.md](sonda-notifiche/LEGGIMI.md)); l'APK pronto arriverà con le Release di
-GitHub. È firmato con la chiave dell'autore, quindi uno compilato da sé non si aggiorna sopra di esso.
+Il codice dell'app è in `sonda-notifiche/` e si compila come il launcher (vedi [sonda-notifiche/LEGGIMI.md](sonda-notifiche/LEGGIMI.md)); l'APK pronto è qui: [RivelaNotifiche.apk](https://github.com/andneg7/rivela-mg4-launcher/raw/main/releases/telefono/RivelaNotifiche.apk) (`releases/telefono/`). È firmato con la chiave dell'autore, quindi uno compilato da sé non si aggiorna sopra di esso.
 
 - Accanto all'ora compare un'icona per ogni app con messaggi (bianca, colorata o nel cerchio).
 - Toccando l'icona si leggono mittente e testo degli ultimi messaggi; con uno swipe dall'alto si vedono tutti.
@@ -162,7 +162,7 @@ e l'interfaccia dell'auto segue lo sfondo notte del launcher. Lo sfondo di serie
 ![La tua MG4](docs/img/my-mg4.webp)
 
 Tenendo premuta l'auto nella home si apre **La tua MG4**: carica, autonomia, pressione e temperatura delle gomme
-(treni estivo/invernale), promemoria del tagliando e libretto di uso e manutenzione.
+(treni estivo/invernale), promemoria del tagliando e libretto di uso e manutenzione (PDF in italiano, `releases/manuale/`, scaricato dal launcher al primo uso).
 
 ### Veicolo
 

@@ -1,6 +1,12 @@
 # Novità mostrate nel popup al primo avvio dopo un aggiornamento.
 # Una sezione per versione («# numero»), una novità per riga («- testo»). Righe brevi: è un popup in auto.
 
+# 1.0.3
+- Clima: nel pannello rapido la ventola si regola con uno swipe sulla barra; in AUTO il tasto mostra le tre tacche dell'aria.
+- «Segnala un problema»: invio più affidabile (voci filtrate, problemi già bloccati non perdono errori nuovi).
+- Auto 2D e manuale: i pacchetti delle auto e il manuale d'uso si scaricano dal repository pubblico, senza token.
+- Rivela Notifiche: l'APK per il telefono è nel repository (releases/telefono).
+
 # 1.0.2
 - Sfondi: nuovo sfondo di serie Carbon (giorno e notte) con trama diagonale; guida agli sfondi personali.
 - Home: l'auto ricorda la vista scelta; scambio dei widget; banner di stato sui tasti della scheda Auto; meteo aggiornato anche in viaggio.

@@ -14,7 +14,7 @@ import android.view.View;
  */
 public final class QrView extends View {
     /** Il link codificato nella matrice (stesso file Drive a ogni versione nuova dell'app del telefono). */
-    public static final String URL = "https://github.com/andneg7/rivela-mg4-launcher/releases";
+    public static final String URL = "https://github.com/andneg7/rivela-mg4-launcher/raw/main/releases/telefono/RivelaNotifiche.apk";
 
     private static final String[] MATRIX = {
             "1111111011001010101110110110001111111",

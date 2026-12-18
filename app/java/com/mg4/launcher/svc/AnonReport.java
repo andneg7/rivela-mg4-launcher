@@ -53,10 +53,14 @@ public final class AnonReport {
     private static final String KEY_ON = "anon_invio", KEY_AUTO = "anon_auto", KEY_ASKED = "anon_chiesto", KEY_ID = "anon_id";
     private static final String KEY_DAY = "anon_giorno", KEY_COUNT = "anon_conta", KEY_LAST = "anon_ultimo", KEY_LAST_R = "anon_ultimo_";
     private static final String KEY_PENDING = "anon_attesa", KEY_PENDING_AT = "anon_attesa_dal";
+    private static final String KEY_TRIES = "anon_attesa_prove", KEY_NEXT = "anon_attesa_dopo";
     private static final long TICK_MS = 30_000, FIRST_MS = 20_000, DELAY_MS = 30_000;
     private static final long MIN_GAP_MS = 2 * 3600_000L, SAME_GAP_MS = 12 * 3600_000L;
     private static final int MAX_DAY = 3, MAX_EVENTS = 300, MAX_CHARS = 250_000, TIMEOUT_MS = 20_000, ATTEMPTS = 3;
     private static final long ATTEMPT_PAUSE_MS = 10_000;
+    /** errori che non sono di rete (postino 5xx, eccezioni): al massimo 4 prove, con pausa 5, 10, 20 minuti, poi il problema si lascia */
+    private static final int MAX_TRIES = 4;
+    private static final long RETRY_BASE_MS = 5 * 60_000L;
 
     /** Voci del registro tolte intere: il valore potrebbe dire chi è, dove è o con chi parla. */
     static final Pattern DROP_KEY = Pattern.compile("(?i)(targa|plate|tester|nome|name|telefon|phone|rubrica|contatt"
@@ -117,7 +121,7 @@ public final class AnonReport {
     /** Il primo interruttore; spento, si spegne anche quello automatico (come in Rivela 360 non si può mandare da soli senza l'altro). */
     public static void setEnabled(Context c, boolean on) {
         SharedPreferences.Editor e = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).putBoolean(KEY_ASKED, true);
-        if (!on) e.putBoolean(KEY_AUTO, false).remove(KEY_PENDING);
+        if (!on) e.putBoolean(KEY_AUTO, false).remove(KEY_PENDING).remove(KEY_TRIES).remove(KEY_NEXT);
         e.apply();
         Diag.put("anon.invio", on ? "acceso" : "spento");
     }
@@ -204,7 +208,7 @@ public final class AnonReport {
             try {
                 if (autoEnabled(app)) {
                     app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_PENDING, "crash")
-                            .putLong(KEY_PENDING_AT, System.currentTimeMillis()).commit();
+                            .putLong(KEY_PENDING_AT, System.currentTimeMillis()).remove(KEY_TRIES).remove(KEY_NEXT).commit();
                 }
             } catch (Throwable ignored) {
                 // durante il crash non si deve fare un secondo danno: il crash originale prosegue comunque
@@ -228,9 +232,15 @@ public final class AnonReport {
         long errors = Diag.errorCount();
         if (errors > errorsSeen) {
             errorsSeen = errors;
-            if (prefs.getString(KEY_PENDING, "").isEmpty()) {   // un problema in attesa alla volta: il primo
-                prefs.edit().putString(KEY_PENDING, lastErrorReason()).putLong(KEY_PENDING_AT, System.currentTimeMillis()).apply();
-                Diag.put("anon.problema", prefs.getString(KEY_PENDING, ""));
+            String fresh = lastErrorReason();
+            String waiting = prefs.getString(KEY_PENDING, "");
+            if (waiting.isEmpty()) {
+                setPending(fresh);
+            } else if (!waiting.equals("crash") && !waiting.equals(fresh) && !allowed(waiting)) {
+                // quello in attesa è bloccato dai limiti: un errore nuovo non si perde, prende il suo posto (il rapporto
+                // contiene comunque gli errori recenti); il crash invece resta, è il motivo più importante
+                prefs.edit().putString(KEY_PENDING, fresh).remove(KEY_TRIES).remove(KEY_NEXT).apply();
+                Diag.put("anon.problema", fresh + " (al posto di " + waiting + ", bloccato dai limiti)");
             }
         }
         String reason = prefs.getString(KEY_PENDING, "");
@@ -239,24 +249,55 @@ public final class AnonReport {
         long since = prefs.getLong(KEY_PENDING_AT, now);
         if (since > now) since = now;   // orologio dell'auto tornato indietro
         if (now - since < DELAY_MS) return;
+        long next = prefs.getLong(KEY_NEXT, 0);
+        if (next > now + RETRY_BASE_MS * 8) next = 0;   // orologio dell'auto tornato indietro
+        if (now < next) return;         // pausa dopo una prova fallita (non di rete)
         if (!allowed(reason)) return;   // resta in attesa: si riprova più tardi
         if (!Offline.canTry()) return;  // pausa comune di rete aperta
         try {
             int code = postWithRetry(app, name(app, reason), build(app));
-            prefs.edit().remove(KEY_PENDING).apply();
-            count(reason);
             if (code == 200 || code == 201) {
                 Offline.ok();
+                clearPending();
+                count(reason);
                 Diag.put("anon.invio", reason + ": mandato alle " + stamp("HH:mm"));
             } else if (code == 429) {   // il postino dice che oggi basta: non si insiste
+                clearPending();
+                count(reason);
                 Diag.put("anon.invio", reason + ": limite del giorno raggiunto (postino)");
-            } else {
-                Diag.error("anon.invio", reason + ": postino HTTP " + code);
+            } else if (code >= 500 || code == 408) {   // guasto del postino: si riprova più tardi, senza contare
+                retryLater(reason, "postino HTTP " + code);
+            } else {   // 400 e simili: il rapporto non verrebbe accettato mai, inutile riprovare; non conta nei 3 al giorno
+                clearPending();
+                Diag.put("anon.invio", reason + ": postino HTTP " + code + " (rapporto lasciato)");   // put, non error: un errore qui farebbe un nuovo problema
             }
         } catch (Exception e) {
-            // senza rete (o postino che non risponde) il problema resta in attesa, come in Rivela 360
-            if (!Offline.failed("rapporti anonimi", e)) Diag.put("anon.invio", reason + ": non mandato (" + Diag.netError(e) + ")");
+            // senza rete il problema resta in attesa, come in Rivela 360 (la pausa la gestisce Offline)
+            if (!Offline.failed("rapporti anonimi", e)) retryLater(reason, Diag.netError(e));
         }
+    }
+
+    /** nuovo problema in attesa (uno solo alla volta) */
+    private void setPending(String reason) {
+        prefs.edit().putString(KEY_PENDING, reason).putLong(KEY_PENDING_AT, System.currentTimeMillis())
+                .remove(KEY_TRIES).remove(KEY_NEXT).apply();
+        Diag.put("anon.problema", reason);
+    }
+
+    private void clearPending() {
+        prefs.edit().remove(KEY_PENDING).remove(KEY_TRIES).remove(KEY_NEXT).apply();
+    }
+
+    /** errore non di rete: pausa che raddoppia (5, 10, 20 minuti) e dopo {@link #MAX_TRIES} prove si lascia il problema */
+    private void retryLater(String reason, String why) {
+        int tries = prefs.getInt(KEY_TRIES, 0) + 1;
+        if (tries >= MAX_TRIES) {
+            clearPending();
+            Diag.put("anon.invio", reason + ": non mandato dopo " + tries + " prove (" + why + ")");
+            return;
+        }
+        prefs.edit().putInt(KEY_TRIES, tries).putLong(KEY_NEXT, System.currentTimeMillis() + (RETRY_BASE_MS << (tries - 1))).apply();
+        Diag.put("anon.invio", reason + ": non mandato (" + why + "), prova " + tries + " di " + MAX_TRIES);
     }
 
     /** limiti del telefono: al giorno, distanza tra due invii, stesso problema (come {@code AutoReport.allowed} di Rivela 360) */
@@ -396,7 +437,11 @@ public final class AnonReport {
                 continue;
             }
             int eq = row.indexOf(" = ");
-            if (eq > 0 && row.substring(0, eq).matches("[A-Za-z0-9_.\\-]+")) keep = !DROP_KEY.matcher(row.substring(0, eq)).find();
+            if (eq > 0 && !row.substring(0, eq).matches(".*\\s.*")) {
+                // nuova voce (qualsiasi carattere nel nome, anche «/»): si tiene solo se il nome è semplice e non è tra quelle tolte
+                String key = row.substring(0, eq);
+                keep = key.matches("[A-Za-z0-9_.\\-]+") && !DROP_KEY.matcher(key).find();
+            }
             // riga senza «chiave = »: continua il valore di prima (stack degli errori), resta solo se resta quella
             if (keep) sb.append(clean(row, extra)).append('\n');
         }

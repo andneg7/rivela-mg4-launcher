@@ -9,6 +9,7 @@
 | Font Rajdhani (Indian Type Foundry) | `app/assets/fonts` | SIL Open Font License 1.1, see `app/assets/fonts/OFL-Rajdhani.txt` |
 | Voice prompts / Risposte vocali | `app/assets/voce` | Generated with Chatterbox (Resemble AI, MIT) guided by the CC0 «paola» recordings (OHF-Voice/voice-datasets); see `tools/voce/genera-voce.py` |
 | EGM96 geoid (Europe excerpt) | `app/res/raw/geoide_europa.bin` | Public domain (NGA/NASA) |
+| Owner's manual MG4 Electric MY23 (Italian PDF) / Manuale di uso e manutenzione | `releases/manuale/` | © SAIC Motor / MG Motor. **Not covered by this project's licenses** / non coperto dalle licenze di questo progetto; kept only so that the launcher's manual page works, removed on request of the rights holder / presente solo perché funzioni la pagina del manuale, rimosso su richiesta del titolare |
 | Sectigo / USERTrust root certificates | `app/res/raw/*.crt` | Public root CA certificates |
 | Android build tools (aapt2, d8, apksig), `android-all` (Robolectric) | downloaded by `tools/scarica-strumenti.sh`, not in the repository | Apache License 2.0 |
 
