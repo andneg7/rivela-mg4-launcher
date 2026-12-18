@@ -126,6 +126,10 @@ public final class Confirm {
         } else {
             LinearLayout list = Ui.column(c);
             View current = null;
+            // 14/12/2026: con 6 o 7 voci le righe si stringono un po' (min 52) perché stiano tutte nella lista senza tagliare l'ultima
+            int viewH = listHeight(c, hasMsg, 420), gap = Ui.dp(c, 8);
+            int rowH = Ui.tp(c, 64);
+            if (options.length > 5 && options.length <= 7) rowH = Math.max(Ui.tp(c, 52), Math.min(rowH, (viewH - gap * (options.length - 1)) / options.length));
             for (int i = 0; i < options.length; i++) {
                 final int index = i;
                 TextView b = Ui.oneLine(choice(c, t, options[i], 22, i == selected));
@@ -134,11 +138,11 @@ public final class Confirm {
                 b.setBackground(choiceBg(c, t, i == selected, 16));
                 b.setOnClickListener(v -> choose.accept(index));
                 if (i == selected) current = b;
-                list.addView(b, Ui.margins(new LinearLayout.LayoutParams(-1, Ui.tp(c, 64)), 0, i > 0 ? Ui.dp(c, 8) : 0, 0, 0));
+                list.addView(b, Ui.margins(new LinearLayout.LayoutParams(-1, rowH), 0, i > 0 ? gap : 0, 0, 0));
             }
             ScrollView scroll = scroller(c, list);
             scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-            s.card.addView(scroll, Ui.margins(new LinearLayout.LayoutParams(-1, listHeight(c, hasMsg, 420)), 0, Ui.dp(c, 22), 0, 0));
+            s.card.addView(scroll, Ui.margins(new LinearLayout.LayoutParams(-1, viewH), 0, Ui.dp(c, 22), 0, 0));
             final View target = current;
             if (target != null) scroll.post(() -> scroll.scrollTo(0, Math.max(0, target.getTop() - Ui.dp(c, 8))));
         }

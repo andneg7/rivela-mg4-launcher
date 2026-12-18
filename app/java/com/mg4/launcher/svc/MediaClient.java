@@ -839,7 +839,6 @@ public final class MediaClient {
 
     // radio muta all'accensione (13/12/2026): sorgente Radio ma il servizio non dà né stato né stazione in onda
     private static final long SILENT_TUNE_MS = 20_000, SILENT_RESTART_MS = 15_000;
-    private Boolean silentRecoveryCache;
     private long silentSince, silentTuneAt;
     private int silentStage;   // 0 niente, 1 sintonizzata una stazione, 2 servizio riavviato (non si ripete)
 
@@ -850,7 +849,7 @@ public final class MediaClient {
      * servizio risponde ma getCurrentRadioInfo è vuoto. Dopo {@value #SILENT_TUNE_MS} ms così, con la radio sorgente
      * attiva, si sintonizza l'ultima stazione (DAB, poi FM, poi un preferito); se dopo {@value #SILENT_RESTART_MS} ms
      * è ancora vuota si riavvia il servizio radio una volta ({@link #restartRadioService}). Mai con il clima da remoto
-     * o con la radio online accesa. Interruttore: Impostazioni › Sistema › Radio. Thread del media.
+     * o con la radio online accesa. Sempre attivo (nessun interruttore). Thread del media.
      */
     private void silentRadio(boolean hasStation, boolean isActive) {
         long nowMs = android.os.SystemClock.uptimeMillis();
@@ -865,8 +864,6 @@ public final class MediaClient {
             silentSince = 0;
             return;
         }
-        if (silentRecoveryCache == null) silentRecoveryCache = new com.mg4.launcher.ui.Prefs(ctx).silentRadioRecovery();
-        if (!silentRecoveryCache) return;
         if (silentSince == 0) {
             silentSince = nowMs;
             Diag.put("radio.muta.inizio", clock() + " sorgente Radio senza stazione né stato (servizio collegato da "
@@ -985,23 +982,6 @@ public final class MediaClient {
     }
 
     /** Impostazioni › "Resta sul DAB" cambiata: la applica subito al servizio radio (se c'è un launcher attivo). */
-    private Boolean boxMediaCache;
-
-    /** interruttore «Copertina e avanzamento dal box» (Impostazioni › Media), letto una volta e poi tenuto */
-    private boolean boxMediaOn() {
-        if (boxMediaCache == null) boxMediaCache = new com.mg4.launcher.ui.Prefs(ctx).boxMedia();
-        return boxMediaCache;
-    }
-
-    public static void boxMediaChanged() {
-        MediaClient m = instance;
-        if (m != null) m.boxMediaCache = null;
-    }
-
-    public static void silentRecoveryChanged() {
-        MediaClient m = instance;
-        if (m != null) m.silentRecoveryCache = null;
-    }
 
     public static void stayOnDabChanged() {
         MediaClient m = instance;
@@ -2011,7 +1991,7 @@ public final class MediaClient {
         }
         // 11/12 (chat D, box di un tester): il box ha durata e posizione, la sessione dell'auto no; se il ponte del box li
         // manda per questo stesso brano si usano quelli
-        BoxMedia.setEnabled(boxMediaOn());
+        BoxMedia.setEnabled(true);
         long boxDur = BoxMedia.durationFor(s.title), boxPos = BoxMedia.positionFor(s.title);
         if (boxDur > 0 && boxPos >= 0) {
             s.durationMs = boxDur;

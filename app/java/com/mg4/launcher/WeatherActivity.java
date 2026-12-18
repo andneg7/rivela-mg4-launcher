@@ -112,7 +112,7 @@ public final class WeatherActivity extends Activity {
     private void refresh(boolean user) {
         main.removeCallbacks(tick);
         Weather.Data cached = Weather.cached(this);
-        if (!user && cached != null && System.currentTimeMillis() - cached.fetchedAt < 10 * 60_000) {
+        if (!user && cached != null && System.currentTimeMillis() - cached.fetchedAt < 10 * 60_000 && !Weather.moved(this)) {
             main.postDelayed(tick, 15 * 60_000);
             return;
         }

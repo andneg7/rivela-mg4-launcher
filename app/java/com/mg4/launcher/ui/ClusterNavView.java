@@ -253,9 +253,10 @@ public final class ClusterNavView extends View {
             roadNum = lastMotorway;
             return;
         }
-        boolean exit = s.type == T_EXIT || r.toLowerCase(Locale.ROOT).startsWith("uscita") || r.toLowerCase(Locale.ROOT).startsWith("exit");
-        roadCls = exit && !lastMotorway.isEmpty() ? 'A' : 0;
-        roadNum = roadCls == 'A' ? lastMotorway : "";
+        // l'utente 14/12 (svincolo di Castelletto Ticino): all'uscita il cartello «A26» era sbagliato, la strada che si
+        // lascia non è quella dell'indicazione. All'uscita niente cartello (lastMotorway resta per le altre regole).
+        roadCls = 0;
+        roadNum = "";
     }
 
     private void buildArrow(NavGuide.State s) {

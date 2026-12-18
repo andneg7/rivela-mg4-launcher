@@ -140,7 +140,7 @@ final class WeatherTile extends LinearLayout {
     private void maybeFetch() {
         Weather.Data d = Weather.cached(getContext());
         long now = System.currentTimeMillis();
-        if (d != null && now - d.fetchedAt < FRESH_MS) return;
+        if (d != null && now - d.fetchedAt < FRESH_MS && !Weather.moved(getContext())) return;
         if (loading || now - lastTry < RETRY_MS) return;
         lastTry = now;
         loading = true;

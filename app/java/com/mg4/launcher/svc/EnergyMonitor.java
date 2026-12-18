@@ -593,10 +593,11 @@ public final class EnergyMonitor {
             v2cAt = SystemClock.elapsedRealtime() + V2C_AFTER_END_MS;
         }
         if (charging) v2cAt = 0;   // ripartita: si legge alla fine di questa
-        if (v2cAt > 0 && (demo || !V2cSync.linked(app))) v2cAt = 0;   // wallbox non collegata: niente da leggere
-        if (v2cAt > 0 && SystemClock.elapsedRealtime() >= v2cAt && !V2cSync.busy()) {   // occupata: al giro dopo
+        if (v2cAt > 0 && (demo || !(V2cSync.linked(app) || DazeSync.linked(app)))) v2cAt = 0;   // wallbox non collegata: niente da leggere
+        if (v2cAt > 0 && SystemClock.elapsedRealtime() >= v2cAt && !V2cSync.busy() && !DazeSync.busy()) {   // occupata: al giro dopo
             v2cAt = 0;
-            V2cSync.sync(app, true, null);   // in sottofondo, sul suo thread
+            if (DazeSync.linked(app)) DazeSync.sync(app, true, null);   // in sottofondo, sul suo thread
+            else V2cSync.sync(app, true, null);
             Diag.put("v2c.dopoRicarica", "lettura avviata alle " + new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date()));
         }
         histCharging = charging;

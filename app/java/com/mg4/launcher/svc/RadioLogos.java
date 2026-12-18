@@ -192,7 +192,7 @@ public final class RadioLogos {
         File f = new File(dir, k + ".png");
         Bitmap b = load(f);
         long now = System.currentTimeMillis();
-        if (b == null && url != null && url.startsWith("http") && online(app) && now - netFailAt > NET_PAUSE_MS
+        if (b == null && url != null && url.startsWith("http") && now - netFailAt > NET_PAUSE_MS
                 && now - misses.getLong(k, 0) > RETRY_MS) {
             // gli indirizzi in chiaro (http) non sono permessi al launcher: si prova la stessa immagine in https
             String u = url.startsWith("http://") ? "https://" + url.substring(7) : url;
@@ -246,14 +246,6 @@ public final class RadioLogos {
         Diag.put("radio.loghi", "copia svuotata");
     }
 
-    public static boolean online(Context c) {
-        return c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE).getBoolean("loghiInternet", true);
-    }
-
-    public static void setOnline(Context c, boolean on) {
-        c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE).edit().putBoolean("loghiInternet", on).apply();
-    }
-
     // ---------------------------------------------------------------- nel thread dei loghi
 
     private void find(String key, String name, String n) {
@@ -261,7 +253,7 @@ public final class RadioLogos {
         if (key != null) b = load(new File(dir, "k_" + simple(key) + ".png"));
         if (b == null && !n.isEmpty()) b = usb(n);
         if (b == null && !n.isEmpty()) b = load(new File(dir, "n_" + n + ".png"));
-        if (b == null && !n.isEmpty() && n.length() >= 2 && online(app)
+        if (b == null && !n.isEmpty() && n.length() >= 2
                 && System.currentTimeMillis() - netFailAt > NET_PAUSE_MS
                 && System.currentTimeMillis() - misses.getLong(n, 0) > RETRY_MS) {
             netError = false;

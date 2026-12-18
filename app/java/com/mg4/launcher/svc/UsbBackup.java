@@ -47,9 +47,11 @@ public final class UsbBackup {
     /** chiavi mai copiate: token, chiavi delle API, valori cifrati (non si decifrano dopo una reinstallazione), dati del canale */
     private static final Pattern SECRET_KEY = Pattern.compile(
             "(?i)(.*(token|chiave|secret|segret|password|apikey).*|seg\\..*|log_id|ghRepo|dismissedUpdate|novitaVersione)");
+    /** 14/12/2026: data dell'ultimo salvataggio riuscito (solo per Impostazioni, non va nel salvataggio) */
+    private static final String LAST_PREFS = "usbUltimoSalvataggio", LAST_KEY = "quando";
     /** file delle preferenze che sono solo stato interno o cache: non si copiano */
     private static final Set<String> SKIP_PREFS = new HashSet<>(java.util.Arrays.asList(
-            "mg4salvavita", "radio_repair", "loghiNonTrovati"));
+            "mg4salvavita", "radio_repair", "loghiNonTrovati", LAST_PREFS));
     /** margine di spazio libero richiesto oltre ai file */
     private static final long SPARE_BYTES = 1024 * 1024;
 
@@ -73,6 +75,22 @@ public final class UsbBackup {
             this.dir = dir;
             this.time = time;
         }
+    }
+
+    // ------------------------------------------------------------------ dove sono i dati
+
+    /** Ora dell'ultimo salvataggio su USB riuscito, 0 se mai fatto (Impostazioni › «I tuoi dati»). */
+    public static long lastSaved(Context ctx) {
+        return ctx.getApplicationContext().getSharedPreferences(LAST_PREFS, Context.MODE_PRIVATE).getLong(LAST_KEY, 0L);
+    }
+
+    /** {numero di file, byte} di Documenti/RivelaMG4 (consumi, ricariche, viaggi, gomme, tagliandi…). Fuori dal thread principale. */
+    public static long[] docsInfo() {
+        List<File> docs = new ArrayList<>();
+        listFiles(DocsFile.DIR, docs, 0);
+        long bytes = 0;
+        for (File f : docs) bytes += f.length();
+        return new long[]{docs.size(), bytes};
     }
 
     // ------------------------------------------------------------------ chiavetta
@@ -176,6 +194,7 @@ public final class UsbBackup {
                 for (File f : logs) copy(f, new File(logDir, f.getName()));
                 r.code = OK;
                 r.dir = dir;
+                c.getSharedPreferences(LAST_PREFS, Context.MODE_PRIVATE).edit().putLong(LAST_KEY, System.currentTimeMillis()).apply();
                 Diag.put("backup.salva", dir + " · " + r.prefs + " impostazioni, " + r.files + " registri, " + r.walls
                         + " immagini degli sfondi, " + (logs.size() + 1) + " log");
                 return r;

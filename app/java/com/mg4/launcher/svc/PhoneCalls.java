@@ -17,8 +17,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.telecom.TelecomManager;
 
-import com.mg4.launcher.ui.Prefs;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -276,7 +274,7 @@ public final class PhoneCalls {
     // Fino alla 1.0.3.9 il launcher mandava true all'inizio (il contrario di quello che serve). Ora, se davanti c'è
     // il launcher, manda false a ogni cambio delle chiamate (e ancora dopo 800 ms, perché il true del servizio può
     // arrivare dopo il nostro); a fine chiamata rimette true, il valore di quando si accende l'auto.
-    // Con l'opzione attiva si interviene anche in squillo sulla sola proiezione MG4Link.
+    // Si interviene anche in squillo sulla sola proiezione MG4Link.
     // Il banner può comparire per un attimo: la SystemUI lo apre prima che il launcher veda la chiamata.
     // Log: telefono.schermataSerie, telefono.primoPiano.
     private static final int SAIC_CALL_VIEW_HIDE = 19;
@@ -319,16 +317,15 @@ public final class PhoneCalls {
         boolean ringing = hasIncomingCall();
         if (!ringing && !aaClaimed) return false;
         boolean projected = MG4LINK.equals(top) && isAaProjection();
-        boolean enabled = projected && Prefs.hideAaCallBanner(app);
+        // sempre attivo con MG4Link (l'utente 18/12/2026: niente interruttore)
+        boolean enabled = projected;
         if (aaClaimed && !enabled) {
             MAIN.removeCallbacks(REASSERT);
-            aaClaimed = !callViewHide(true, top, projected ? "interruttore AA spento" : "uscita dalla proiezione AA");
+            aaClaimed = !callViewHide(true, top, "uscita dalla proiezione AA");
             return true;
         }
         if (!projected) return false;
-        if (!enabled) {
-            Diag.put("telefono.schermataSerie", "non inviato: interruttore spento · davanti " + top);
-        } else if (ringing && (!aaClaimed || reassert)) {
+        if (ringing && (!aaClaimed || reassert)) {
             if (callViewHide(false, top, reassert ? "riaffermazione AA a 800 ms" : "squillo in proiezione AA")) {
                 aaClaimed = true;
                 if (!reassert) scheduleReassert();

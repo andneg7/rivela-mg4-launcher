@@ -616,7 +616,7 @@ public final class MainActivity extends Activity implements HomeHost, AppsView.H
         AnonReport.markAsked(this);
         Diag.put("anon.consenso", "chiesto");
         Confirm.show(root, theme, L.s(R.string.anon_ask_title), L.s(R.string.anon_ask_msg), L.s(R.string.anon_ask_no),
-                L.s(R.string.anon_ask_yes), () -> AnonReport.setEnabled(this, true));
+                L.s(R.string.anon_ask_yes), () -> AnonReport.setBoth(this, true));   // come Rivela 360: «Sì» accende invio e invio automatico
     }
 
     /** righe «- …» sotto «# versione» in assets/novita.txt; vuoto se la versione non c'è */

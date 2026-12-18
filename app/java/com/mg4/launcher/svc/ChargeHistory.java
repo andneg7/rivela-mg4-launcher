@@ -115,6 +115,11 @@ public final class ChargeHistory {
          */
         public final String wb;
         public final float wbCost;
+        /**
+         * 14/12/2026 (l'utente, richiesta di un tester): costo totale scritto a mano in euro (sconti, buoni, dispersione), NaN se
+         * non scritto. Se c'è vince su tutto: sul costo della wallbox e su kWh × prezzo.
+         */
+        public final float manualCost;
 
         Entry(long start, long end, float socFrom, float socTo, float kwh, boolean dc, char how, float kw, double[] pos) {
             this(start, end, socFrom, socTo, kwh, dc, how, kw, Float.NaN, pos == null ? Double.NaN : pos[0],
@@ -128,20 +133,28 @@ public final class ChargeHistory {
 
         Entry(long start, long end, float socFrom, float socTo, float kwh, boolean dc, char how, float kw, float price,
               double lat, double lon, char where, String operator, String wb, float wbCost) {
+            this(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, operator, wb, wbCost, Float.NaN);
+        }
+
+        Entry(long start, long end, float socFrom, float socTo, float kwh, boolean dc, char how, float kw, float price,
+              double lat, double lon, char where, String operator, String wb, float wbCost, float manualCost) {
             this.start = start; this.end = end; this.socFrom = socFrom; this.socTo = socTo; this.kwh = kwh;
             this.dc = dc; this.how = how; this.kw = kw; this.price = price; this.lat = lat; this.lon = lon; this.where = where;
             this.operator = cleanOperator(operator);
             this.wb = wb == null ? "" : wb;
             this.wbCost = wbCost;
+            this.manualCost = manualCost;
         }
 
-        Entry withPrice(float p) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, p, lat, lon, where, operator, wb, wbCost); }
+        Entry withPrice(float p) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, p, lat, lon, where, operator, wb, wbCost, manualCost); }
 
-        Entry withWhere(char w) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, w, operator, wb, wbCost); }
+        Entry withWhere(char w) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, w, operator, wb, wbCost, manualCost); }
 
-        Entry withOperator(String o) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, o, wb, wbCost); }
+        Entry withOperator(String o) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, o, wb, wbCost, manualCost); }
 
-        Entry withPos(double la, double lo) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, la, lo, where, operator, wb, wbCost); }
+        Entry withPos(double la, double lo) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, la, lo, where, operator, wb, wbCost, manualCost); }
+
+        Entry withManualCost(float c) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, operator, wb, wbCost, c); }
 
         /** con in più una sessione della wallbox: kWh e costo della wallbox (sommati se più sessioni), fine come sotto */
         Entry withWallbox(String id, long wEnd, float wKwh, float wCost) {
@@ -153,7 +166,7 @@ public final class ChargeHistory {
             long e = end;
             if (how != SEEN && wEnd > start) e = first ? wEnd : Math.max(end, wEnd);
             return new Entry(start, e, socFrom, socTo, k, dc, how, kw, price, lat, lon, where == AUTO ? AT_HOME : where,
-                    operator, first ? id : wb + "+" + id, c);
+                    operator, first ? id : wb + "+" + id, c, manualCost);
         }
 
         /** abbinata ad almeno una sessione della wallbox V2C */
@@ -183,6 +196,11 @@ public final class ChargeHistory {
 
         /** costo in euro, NaN se il prezzo non è noto */
         public float cost() {
+            return hasManualCost() ? manualCost : calcCost();   // scritto a mano: vale sopra tutto (14/12/2026)
+        }
+
+        /** costo calcolato (wallbox o kWh × prezzo), senza il costo scritto a mano */
+        float calcCost() {
             if (!Float.isNaN(wbCost)) return wbCost;   // il costo calcolato dalla wallbox V2C (24/11/2026)
             // casa: 0 vuol dire prezzo non ancora scritto; fuori casa 0 vuol dire gratis (24/11/2026, Lidl)
             if (home()) return priceHome > 0f ? kwh * priceHome : Float.NaN;
@@ -190,7 +208,10 @@ public final class ChargeHistory {
         }
 
         /** ricarica fuori casa gratis (prezzo scritto 0) */
-        public boolean free() { return !home() && price == 0f; }
+        public boolean free() { return hasManualCost() ? manualCost == 0f : !home() && price == 0f; }
+
+        /** costo totale scritto a mano */
+        public boolean hasManualCost() { return !Float.isNaN(manualCost) && manualCost >= 0f; }
 
         String line() {
             return String.format(Locale.ROOT, "%s|%s|%.1f|%.1f|%.2f|%s|%c|%s|%s|%s|%s|%c|%s", stamp(start), stamp(end), socFrom, socTo, kwh,
@@ -198,7 +219,8 @@ public final class ChargeHistory {
                     Float.isNaN(price) ? "-" : String.format(Locale.ROOT, "%.3f", price),
                     hasPos() ? String.format(Locale.ROOT, "%.5f", lat) : "-", hasPos() ? String.format(Locale.ROOT, "%.5f", lon) : "-", where,
                     operator.isEmpty() ? "-" : operator)
-                    + "|" + (wb.isEmpty() ? "-" : wb) + "|" + (Float.isNaN(wbCost) ? "-" : String.format(Locale.ROOT, "%.3f", wbCost));
+                    + "|" + (wb.isEmpty() ? "-" : wb) + "|" + (Float.isNaN(wbCost) ? "-" : String.format(Locale.ROOT, "%.3f", wbCost))
+                    + "|" + (Float.isNaN(manualCost) ? "-" : String.format(Locale.ROOT, "%.2f", manualCost));
         }
 
         /** riga per il log: come quella del file ma senza coordinate (solo se è di casa) */
@@ -223,8 +245,9 @@ public final class ChargeHistory {
                 String op = p.length > 12 && !p[12].trim().equals("-") ? p[12] : "";
                 String wbIds = p.length > 13 && !p[13].trim().equals("-") ? p[13].trim() : "";
                 float wbC = p.length > 14 && !p[14].trim().equals("-") ? Float.parseFloat(p[14]) : Float.NaN;
+                float man = p.length > 15 && !p[15].trim().equals("-") ? Float.parseFloat(p[15]) : Float.NaN;
                 return new Entry(a, b, Float.parseFloat(p[2]), Float.parseFloat(p[3]), Float.parseFloat(p[4]),
-                        "DC".equals(p[5].trim()), p[6].trim().isEmpty() ? OFF : p[6].trim().charAt(0), kw, pr, la, lo, w, op, wbIds, wbC);
+                        "DC".equals(p[5].trim()), p[6].trim().isEmpty() ? OFF : p[6].trim().charAt(0), kw, pr, la, lo, w, op, wbIds, wbC, man);
             } catch (Exception e) {
                 return null;   // riga rovinata o scritta a mano male: si salta
             }
@@ -323,6 +346,23 @@ public final class ChargeHistory {
         }
         writeAsync();
     }
+
+    /** costo totale scritto a mano per una ricarica (€), riconosciuta dall'inizio; NaN lo toglie e torna il calcolo */
+    public static void setManualCost(long start, float cost) {
+        synchronized (LOCK) {
+            for (int i = 0; i < list.size(); i++) {
+                Entry e = list.get(i);
+                if (e.start != start) continue;
+                list.set(i, e.withManualCost(cost));
+                Diag.put("ricariche.costoManuale", stamp(start) + " → " + (Float.isNaN(cost) ? "tolto" : cost + " €"));
+            }
+            version++;
+        }
+        writeAsync();
+    }
+
+    /** costo calcolato di una ricarica, senza quello scritto a mano (per mostrarlo nel campo) */
+    public static float calcCost(Entry e) { return e.calcCost(); }
 
     /** scelta a mano per una ricarica: {@link #AT_HOME}, {@link #AWAY} o {@link #AUTO} */
     public static void setWhere(long start, char where) {
@@ -718,7 +758,7 @@ public final class ChargeHistory {
             Entry x = list.get(i);
             if (x.how != WALLBOX || e.dc || !wbInside(x.start, x.end, e.start, e.end)) continue;
             Entry m = new Entry(e.start, e.end, e.socFrom, e.socTo, x.kwh, false, e.how, e.kw, e.price, e.lat, e.lon,
-                    x.where, e.operator, x.wb, x.wbCost);
+                    x.where, e.operator, x.wb, x.wbCost, x.manualCost);
             list.set(i, m);
             sort(list);
             learnHome();
@@ -882,7 +922,7 @@ public final class ChargeHistory {
     private static String text() {
         StringBuilder b = new StringBuilder("# Rivela MG4 Launcher: storico delle ricariche\n"
                 + "# inizio|fine|% da|% a|kWh|AC o DC|m vista tutta, p vista in parte, r ad auto spenta|kW medi|€ al kWh (solo fuori casa)"
-                + "|latitudine|longitudine|H a casa, A fuori casa (scelti a mano), - automatico|operatore|sessioni wallbox V2C|costo wallbox; - se non noti"
+                + "|latitudine|longitudine|H a casa, A fuori casa (scelti a mano), - automatico|operatore|sessioni wallbox V2C|costo wallbox; - se non noti|costo totale a mano in € (vince su tutto); - se non scritto"
                 + " (come: m vista, p vista in parte, r ad auto spenta, w solo dalla wallbox)\n");
         b.append(String.format(Locale.ROOT, "#prezzi|%.3f\n", priceHome));
         double[] h = homePos;

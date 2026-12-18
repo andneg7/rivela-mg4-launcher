@@ -70,6 +70,8 @@ public final class ClusterWindow {
      * Messaggi per {@link #MSG_POP_MS}, poi torna alla pagina di prima (se nel frattempo non si è mosso il joystick).
      */
     private static final long MSG_POP_MS = 8_000;
+    /** una indicazione di navigazione più recente di così vale come guida attiva (come la scheda della home) */
+    private static final long NAV_BUSY_MS = 20_000;
     /**
      * l'utente 01/12 23:33: con Android Auto davanti (MG4Link o AllGo) la pagina Messaggi non si apre da sola: i messaggi
      * li mostra già Android Auto. Pacchetto di MG4Link/AllGo come in MediaClient; si legge nel giro bg della scheda.
@@ -381,6 +383,13 @@ public final class ClusterWindow {
         if (!fresh || view == null || !pagesOn(app)) return;
         if (aaFront) {   // Android Auto davanti: niente apertura da sola (il messaggio resta nelle pagine col joystick)
             Diag.putQuiet("quadro.messaggio", "non aperta: Android Auto davanti");
+            return;
+        }
+        // l'utente 14/12: la navigazione ha la precedenza sui messaggi. Con una guida attiva la pagina non si apre da sola
+        // (il messaggio resta nelle pagine col joystick e nell'icona della home).
+        NavGuide.State g = NavGuide.last();
+        if (g != null && g.active() && android.os.SystemClock.elapsedRealtime() - g.at < NAV_BUSY_MS) {
+            Diag.putQuiet("quadro.messaggio", "non aperta: navigazione attiva");
             return;
         }
         if (shown != MSG_PAGE) {   // sempre la pagina 1: il messaggio più nuovo

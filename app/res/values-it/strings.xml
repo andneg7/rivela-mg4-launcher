@@ -11,12 +11,26 @@
     <string name="log_upload_error">Log non mandato (%1$s): ci riprovo dopo</string>
     <string name="log_upload_off" formatted="false">Log automatici spenti: parte solo con Manda ora</string>
     <string name="log_upload_nokey" formatted="false">Questa versione non può mandare i log</string>
-    <string name="anon_title" formatted="false">Invia rapporti di diagnosi (anonimi)</string>
-    <string name="anon_sub" formatted="false">Spento di serie. Versione, stato ed errori del launcher con un codice casuale; niente targa, posizione, nomi, numeri, reti Wi-Fi</string>
-    <string name="anon_ask_title" formatted="false">Rapporti di diagnosi anonimi</string>
-    <string name="anon_ask_msg" formatted="false">Vuoi aiutare a migliorare il launcher? Se accetti, all\'accensione e dopo un errore (al massimo 6 volte al giorno) parte un rapporto anonimo: versione, stato ed errori del launcher, con un codice casuale. Non contiene targa, telaio, posizione, nomi, numeri di telefono, reti Wi-Fi o Bluetooth. Puoi cambiare idea in Impostazioni › Sistema › Diagnostica e log.</string>
+    <string name="anon_title" formatted="false">Invio dei rapporti di diagnosi (anonimi)</string>
+    <string name="anon_sub" formatted="false">Spento di serie. Mai posizione (GPS), foto, video, targa, telaio, nome, e-mail</string>
+    <string name="anon_auto_title" formatted="false">Invio automatico in caso di anomalia</string>
+    <string name="problem_title" formatted="false">Segnala un problema</string>
+    <string name="problem_sub" formatted="false">Manda il rapporto anonimo allo sviluppatore</string>
+    <string name="problem_btn" formatted="false">Segnala</string>
+    <string name="problem_off" formatted="false">Invio spento: accendi «Invio dei rapporti di diagnosi (anonimi)»</string>
+    <string name="problem_sent_btn" formatted="false">Inviato ✓</string>
+    <string name="problem_sent_at">Rapporto anonimo inviato alle %1$s · codice %2$s. Grazie.</string>
+    <string name="problem_limit" formatted="false">Limite di oggi raggiunto: riprova domani</string>
+    <string name="problem_failed">Invio non riuscito: %1$s</string>
+    <string name="anon_ask_title" formatted="false">Contribuire a migliorare Rivela MG4 Launcher?</string>
+    <string name="anon_ask_msg" formatted="false">Con il consenso, il launcher manda allo sviluppatore un breve rapporto anonimo quando tocchi «Segnala» e, da solo, quando rileva un\'anomalia (ad es. un crash).
+
+Si invia: versione del launcher e del firmware, impostazioni, registro eventi, errori.
+Non si invia mai: posizione (GPS), foto, video, targa, telaio, nome, e-mail.
+
+La scelta si può cambiare in ogni momento: Impostazioni › Sistema › Diagnostica e log.</string>
     <string name="anon_ask_no" formatted="false">No, grazie</string>
-    <string name="anon_ask_yes" formatted="false">Sì, invia</string>
+    <string name="anon_ask_yes" formatted="false">Sì, attiva l\'invio</string>
     <string name="btn_back" formatted="false">Indietro</string>
     <string name="btn_check" formatted="false">Cerca ora</string>
     <string name="btn_install">Installa %1$s</string>
@@ -193,6 +207,10 @@
     <string name="log_saved_usb" formatted="false">Log scritto anche sulla chiavetta:</string>
     <string name="log_saved" formatted="false">Log scritto in:</string>
     <string name="log_usb_hint" formatted="false">Lo vuoi sulla chiavetta? Inseriscila e premi ancora Scrivi log.</string>
+    <string name="data_where_row" formatted="false">I tuoi dati</string>
+    <string name="data_where_sub">Consumi, ricariche, viaggi, gomme, tagliandi e promemoria sono salvati nella memoria dell\'auto, cartella %3$s (%1$s): restano anche se disinstalli il launcher. %2$s</string>
+    <string name="data_where_never" formatted="false">Sulla chiavetta USB non c\'è ancora nessuna copia: usa «Salva su USB».</string>
+    <string name="data_where_last">Ultima copia su USB: %1$s.</string>
     <string name="backup_title" formatted="false">Salvataggio su USB</string>
     <string name="backup_row" formatted="false">Impostazioni e registri</string>
     <string name="backup_sub" formatted="false">Copia sulla chiavetta impostazioni, sfondi, consumi, ricariche, gomme e log. «Ripristina» li rimette dopo una reinstallazione</string>
@@ -303,8 +321,6 @@
     <string name="net_block_nodialog_msg" formatted="false">Questa radio non permette il consenso VPN: il blocco 4G non può attivarsi.</string>
     <string name="net_block_app" formatted="false">Blocca</string>
     <string name="net_block_app_on" formatted="false">Bloccata</string>
-    <string name="set_aa_call_banner" formatted="false">Nascondi il banner MG in Android Auto</string>
-    <string name="set_aa_call_banner_sub" formatted="false">Con MG4Link nasconde il banner e la pillola MG quando arriva una chiamata.</string>
     <string name="upd_checked_today">ultimo controllo oggi alle %1$s</string>
     <string name="upd_checked_day">ultimo controllo il %1$s alle %2$s</string>
     <string name="log_send_title" formatted="false">Manda il log adesso</string>

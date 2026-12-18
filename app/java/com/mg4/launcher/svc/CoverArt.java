@@ -59,14 +59,6 @@ public final class CoverArt {
         work = new Handler(t.getLooper());
     }
 
-    public static boolean enabled(Context c) {
-        return c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE).getBoolean("radioCopertine", true);
-    }
-
-    public static void setEnabled(Context c, boolean on) {
-        c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE).edit().putBoolean("radioCopertine", on).apply();
-    }
-
     /** cerca la copertina per il titolo ICY; station = nome della stazione (per scartare gli annunci), cc = paese */
     public void find(String icyTitle, String station, String cc, Callback cb) {
         wanted = icyTitle == null ? "" : icyTitle;
@@ -85,7 +77,7 @@ public final class CoverArt {
 
     private Bitmap lookup(String icy, String station, String cc) throws Exception {
         String[] at = split(icy);
-        if (at == null || !enabled(app)) return null;
+        if (at == null) return null;
         if (norm(at[0]).equals(norm(station)) || norm(at[1]).equals(norm(station))) return null;
         String key = norm(at[0]) + "|" + norm(at[1]);
         synchronized (mem) {

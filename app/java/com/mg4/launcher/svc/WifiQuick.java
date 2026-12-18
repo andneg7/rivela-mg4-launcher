@@ -171,12 +171,21 @@ public final class WifiQuick {
 
     // ---- ricerca automatica dopo l'accensione (18/11/2026) -------------------------------------------------------
     // Android, dopo l'accensione, cerca le reti con pause sempre più lunghe: lo spot del telefono acceso dopo l'auto
-    // arriva tardi. Per 2 minuti, ogni 10 s (contati dall'inizio di un tentativo), si fa la stessa ricerca del tasto
+    // arriva tardi. Per 60 minuti (pause crescenti, vedi autoEvery; contate dall'inizio di un tentativo), si fa la stessa ricerca del tasto
     // «Wi-Fi rapido» in modo automatico (senza accendere il Wi-Fi, senza messaggi), solo se non c'è già un Wi-Fi
-    // collegato con Internet. Si ferma appena collegato, dopo 2 minuti, senza reti salvate o con il Wi-Fi spento.
+    // collegato con Internet. Si ferma appena collegato, dopo 60 minuti, senza reti salvate o con il Wi-Fi spento.
     // Interruttore: Prefs.wifiAutoSearch() (preferenza «wifiAutoRicerca», acceso di serie). Log: wifi.auto.
 
-    private static final long AUTO_FOR_MS = 120_000, AUTO_EVERY_MS = 10_000;
+    // 14/12/2026 (chat N): dopo un clima remoto di oltre 10 minuti i 2 minuti erano finiti e la rete salvata non veniva
+    // più cercata. Ora la ricerca dura 60 minuti con pause crescenti: ogni 10 s per i primi 2 minuti, ogni 30 s fino
+    // a 15 minuti, poi ogni 60 s (un tentativo è uno scan di pochi secondi: consumo basso).
+    private static final long AUTO_FOR_MS = 3_600_000;
+
+    private static long autoEvery(long elapsed) {
+        if (elapsed < 120_000) return 10_000;
+        if (elapsed < 900_000) return 30_000;
+        return 60_000;
+    }
     private static boolean autoStarted;
 
     public static synchronized void startAuto(Context c) {
@@ -192,7 +201,7 @@ public final class WifiQuick {
         Diag.put("wifi.auto", "parte alle " + hm.format(new java.util.Date(t0)));
         Thread t = new Thread(() -> {
             int tries = 0;
-            String why = "2 minuti passati";
+            String why = "60 minuti passati";
             try {
                 while (System.currentTimeMillis() - t0 < AUTO_FOR_MS) {
                     if (wifiWithInternet(app)) {
@@ -208,10 +217,10 @@ public final class WifiQuick {
                         if (r == R_WIFI_OFF) { why = "Wi-Fi spento"; break; }
                         if (r == R_NO_SAVED) { why = "nessuna rete salvata"; break; }
                     }
-                    long wait = AUTO_EVERY_MS - (System.currentTimeMillis() - start);
+                    long wait = autoEvery(start - t0) - (System.currentTimeMillis() - start);
                     if (wait > 0) Thread.sleep(wait);
                 }
-                if (why.startsWith("2 minuti") && wifiWithInternet(app)) why = "collegato alle " + hm.format(new java.util.Date());
+                if (why.startsWith("60 minuti") && wifiWithInternet(app)) why = "collegato alle " + hm.format(new java.util.Date());
             } catch (Throwable e) {
                 why = "errore " + e;
             }

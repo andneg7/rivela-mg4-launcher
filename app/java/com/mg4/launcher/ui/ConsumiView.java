@@ -15,6 +15,7 @@ import com.mg4.launcher.L;
 import com.mg4.launcher.R;
 import com.mg4.launcher.svc.ChargeHistory;
 import com.mg4.launcher.svc.EnergyMonitor;
+import com.mg4.launcher.svc.DazeSync;
 import com.mg4.launcher.svc.V2cSync;
 
 import java.util.ArrayList;
@@ -568,9 +569,10 @@ final class ConsumiView extends LinearLayout {
         homeTv.setText(ChargeHistory.homePos() == null ? (it ? "Posizione casa ?" : "Home location ?")
                 : ChargeHistory.homeManual() ? (it ? "Casa: a mano" : "Home: by hand") : (it ? "Casa: automatica" : "Home: automatic"));
         wbTv.setText(wallboxLabel());
-        wbTv.setTextColor(V2cSync.linked(getContext()) && !wallboxError() ? 0xFF8FB8FF : SUB);
+        wbTv.setTextColor((V2cSync.linked(getContext()) || DazeSync.linked(getContext())) && !wallboxError() ? 0xFF8FB8FF : SUB);
         // con la wallbox collegata, si legge da sola guardando le ricariche (al più ogni mezz'ora)
-        V2cSync.sync(getContext(), false, () -> post(() -> { builtVersion = -1; update(); }));
+        if (DazeSync.linked(getContext())) DazeSync.sync(getContext(), false, () -> post(() -> { builtVersion = -1; update(); }));
+        else V2cSync.sync(getContext(), false, () -> post(() -> { builtVersion = -1; update(); }));
         // elenco: si rifà solo se cambia il mese o lo storico (non a ogni secondo)
         int ver = ChargeHistory.version();
         if (builtMonth == shownMonth && builtVersion == ver) return;
@@ -611,17 +613,18 @@ final class ConsumiView extends LinearLayout {
                 : e.how == ChargeHistory.OFF ? (it ? "ad auto spenta" : "car switched off") : (it ? "vista in parte" : "partly seen");
         // 24/11/2026: misurata dalla wallbox V2C (kWh della wallbox); solo dalla wallbox se l'auto non l'ha vista
         if (e.how == ChargeHistory.WALLBOX) how = it ? "dalla wallbox" : "from the wallbox";
-        else if (e.fromWallbox()) how = how + " · V2C";
+        else if (e.fromWallbox()) how = how + (DazeSync.linked(getContext()) ? " · Daze" : " · V2C");
         // 23/11/2026 (utente 20:36): potenza media solo per le ricariche rapide (DC), accanto alla durata
         if (e.dc && !Float.isNaN(e.kw)) how = how + " · " + f1(e.kw) + (it ? " kW medi" : " kW average");
         r.addView(cell(c, f1(e.kwh) + " kWh", how, WHITE), Ui.lpWeight(0, -2, COLS[2]));
         // costo: casa col prezzo unico; le altre col prezzo di ciascuna, «Prezzo?» finché non è scritto
-        boolean noPrice = !e.home() && Float.isNaN(e.price);
+        boolean noPrice = !e.home() && Float.isNaN(e.price) && !e.hasManualCost();
         // 23/11/2026 (utente 22:56): fuori casa, se è scritto, l'operatore della colonnina al posto di «Rapida» / «Fuori casa»
         String type = e.home() ? (it ? "Casa" : "Home") : !e.operator.isEmpty() ? e.operator
                 : e.dc ? (it ? "Rapida" : "Fast") : (it ? "Fuori casa" : "Away");
         // 24/11/2026: prezzo 0 fuori casa = gratis (Lidl)
-        if (!e.home() && !noPrice && !e.free()) type += " · " + String.format(L.locale(), "%.2f", e.price) + " €/kWh";
+        if (!e.home() && !noPrice && !e.free() && !Float.isNaN(e.price) && !e.hasManualCost())
+            type += " · " + String.format(L.locale(), "%.2f", e.price) + " €/kWh";
         String top = noPrice ? (it ? "Prezzo?" : "Price?") : e.free() ? (it ? "Gratis" : "Free") : euro(e.cost());
         LinearLayout last = (LinearLayout) cell(c, top, type, noPrice ? ORANGE : WHITE);
         ((TextView) last.getChildAt(1)).setTextColor(e.home() ? BLUE : e.dc ? ORANGE : GREEN);
@@ -652,6 +655,7 @@ final class ConsumiView extends LinearLayout {
 
     /** ultimo esito della wallbox: un errore (chiave, rete, limite…) */
     private boolean wallboxError() {
+        if (DazeSync.linked(getContext()) || (!V2cSync.linked(getContext()) && DazeSync.failed(getContext()))) return DazeSync.failed(getContext());
         String r = V2cSync.result(getContext());
         return r.startsWith("Errore") || r.startsWith("Chiave") || r.startsWith("V2C") || r.startsWith("Troppe") || r.startsWith("Nessuna");
     }
@@ -660,7 +664,12 @@ final class ConsumiView extends LinearLayout {
     private String wallboxLabel() {
         boolean it = L.it();
         Context c = getContext();
-        if (!V2cSync.linked(c)) return "Wallbox V2C";
+        if (DazeSync.linked(c)) {
+            if (DazeSync.busy()) return "Daze …";
+            if (wallboxError()) return it ? "Daze: errore" : "Daze: error";
+            return "Daze · " + ChargeHistory.wallboxCount() + " ✓";
+        }
+        if (!V2cSync.linked(c)) return DazeSync.failed(c) ? (it ? "Daze: errore" : "Daze: error") : "Wallbox";
         if (V2cSync.busy()) return "V2C …";
         if (wallboxError()) return it ? "V2C: errore" : "V2C: error";
         return "V2C · " + ChargeHistory.wallboxCount() + " ✓";
@@ -670,7 +679,16 @@ final class ConsumiView extends LinearLayout {
     private String wallboxText() {
         boolean it = L.it();
         Context c = getContext();
-        if (!V2cSync.linked(c)) return it ? "Wallbox V2C: non collegata" : "V2C wallbox: not linked";
+        if (DazeSync.linked(c)) {
+            if (DazeSync.busy()) return it ? "Wallbox Daze: leggo le sessioni…" : "Daze wallbox: reading sessions…";
+            long dl = DazeSync.last(c);
+            if (dl <= 0) return it ? "Wallbox Daze: collegata" : "Daze wallbox: linked";
+            int dn = ChargeHistory.wallboxCount();
+            return (it ? "Wallbox Daze: " : "Daze wallbox: ") + (DazeSync.failed(c) ? DazeSync.result(c)
+                    : dn + (it ? (dn == 1 ? " ricarica abbinata" : " ricariche abbinate") : " charges matched"))
+                    + " · " + new java.text.SimpleDateFormat("d MMM HH:mm", L.locale()).format(new java.util.Date(dl));
+        }
+        if (!V2cSync.linked(c)) return it ? "Wallbox: non collegata" : "Wallbox: not linked";
         if (V2cSync.busy()) return it ? "Wallbox V2C: leggo le sessioni…" : "V2C wallbox: reading sessions…";
         long last = V2cSync.last(c);
         String r = V2cSync.result(c);
@@ -689,7 +707,18 @@ final class ConsumiView extends LinearLayout {
         if (confirmRoot == null) return;
         boolean it = L.it();
         Context c = getContext();
-        if (!V2cSync.linked(c)) { writeWallboxKey(); return; }
+        if (DazeSync.linked(c)) { askDaze(); return; }
+        if (!V2cSync.linked(c)) {
+            Confirm.pick(confirmRoot, t, it ? "Quale wallbox?" : "Which wallbox?",
+                    (it ? "V2C si collega con una chiave API ufficiale. Daze usa un accesso non ufficiale al suo cloud: può smettere di funzionare se Daze lo cambia."
+                            : "V2C links with an official API key. Daze uses an unofficial login to its cloud: it may stop working if Daze changes it.")
+                            + (DazeSync.failed(c) ? "\n" + DazeSync.result(c) : ""),
+                    new String[]{"V2C", "Daze (Dazebox)"}, -1, L.s(R.string.btn_cancel), i -> {
+                        if (i == 0) postDelayed(this::writeWallboxKey, 350);
+                        if (i == 1) postDelayed(this::writeDazeEmail, 350);
+                    });
+            return;
+        }
         String name = V2cSync.deviceName(c);
         String[] opt = {it ? "Sincronizza adesso" : "Sync now", it ? "Cambia la chiave" : "Change the key", it ? "Scollega la wallbox" : "Unlink the wallbox"};
         Confirm.pick(confirmRoot, t, "Wallbox V2C" + (name.isEmpty() ? "" : " · " + name),
@@ -705,6 +734,59 @@ final class ConsumiView extends LinearLayout {
                     }
                     if (i == 1) postDelayed(this::writeWallboxKey, 350);
                     if (i == 2) postDelayed(this::askUnlink, 350);
+                    update();
+                });
+    }
+
+    /** wallbox Daze già collegata: sincronizza adesso, o scollega */
+    private void askDaze() {
+        if (confirmRoot == null) return;
+        boolean it = L.it();
+        Context c = getContext();
+        String name = DazeSync.siteName(c);
+        String[] opt = {it ? "Sincronizza adesso" : "Sync now", it ? "Scollega la wallbox" : "Unlink the wallbox"};
+        Confirm.pick(confirmRoot, t, "Wallbox Daze" + (name.isEmpty() ? "" : " · " + name),
+                (it ? "Accesso non ufficiale al cloud di Daze. Le sessioni si abbinano da sole alle ricariche dell'auto: kWh e costo sono quelli della wallbox. Ultimo esito: "
+                        : "Unofficial access to the Daze cloud. Sessions are matched to the car's charges: kWh and cost come from the wallbox. Last result: ")
+                        + (DazeSync.result(c).isEmpty() ? "—" : DazeSync.result(c)) + "\n" + wallboxText(),
+                opt, -1, L.s(R.string.btn_cancel), i -> {
+                    if (i == 0) {
+                        DazeSync.sync(c, true, () -> post(() -> { builtVersion = -1; update(); }));
+                        Confirm.toast(confirmRoot, t, it ? "Leggo le sessioni della wallbox…" : "Reading wallbox sessions…");
+                    }
+                    if (i == 1) postDelayed(() -> Confirm.show(confirmRoot, t, it ? "Scollegare la wallbox?" : "Unlink the wallbox?",
+                            it ? "L'accesso si cancella dall'auto. Le ricariche già abbinate restano con i numeri della wallbox."
+                                    : "The login is deleted from the car. Charges already matched keep the wallbox numbers.",
+                            L.s(R.string.btn_cancel), it ? "Scollega" : "Unlink", () -> { DazeSync.unlink(getContext()); update(); }), 350);
+                    update();
+                });
+    }
+
+    /** collegare Daze, passo 1: email dell'account Daze (la stessa dell'app Daze) */
+    private void writeDazeEmail() {
+        if (confirmRoot == null) return;
+        boolean it = L.it();
+        Confirm.input(confirmRoot, t, it ? "Account Daze: email" : "Daze account: email",
+                it ? "L'email con cui accedi all'app Daze. Non vale l'accesso con Google. Resta solo sull'auto."
+                        : "The email you use in the Daze app. Google sign-in does not work. It stays on the car only.",
+                "", "email", L.s(R.string.btn_cancel), it ? "Avanti" : "Next", true, mail -> {
+                    if (mail == null || !mail.contains("@")) { Confirm.toast(confirmRoot, t, it ? "Email non valida" : "Invalid email"); return; }
+                    postDelayed(() -> writeDazePassword(mail.trim()), 350);
+                });
+    }
+
+    /** passo 2: la password serve una volta sola e non si salva (si tiene solo il token di accesso) */
+    private void writeDazePassword(String mail) {
+        if (confirmRoot == null) return;
+        boolean it = L.it();
+        Context c = getContext();
+        Confirm.input(confirmRoot, t, it ? "Account Daze: password" : "Daze account: password",
+                it ? "Serve una volta sola e non viene salvata: sull'auto resta solo il token di accesso. Si vede mentre la scrivi."
+                        : "Used once and not saved: only the access token stays on the car. It is visible while you type.",
+                "", "password", L.s(R.string.btn_cancel), it ? "Collega" : "Link", true, pass -> {
+                    if (pass == null || pass.isEmpty()) { Confirm.toast(confirmRoot, t, it ? "Password vuota" : "Empty password"); return; }
+                    DazeSync.login(c, mail, pass, () -> post(() -> { builtVersion = -1; update(); }));
+                    Confirm.toast(confirmRoot, t, it ? "Accedo a Daze e leggo le sessioni…" : "Signing in to Daze and reading sessions…");
                     update();
                 });
     }
@@ -787,7 +869,8 @@ final class ConsumiView extends LinearLayout {
         String when = new java.text.SimpleDateFormat(it ? "d MMMM 'alle' HH:mm" : "d MMMM, HH:mm", L.locale()).format(new java.util.Date(e.start));
         String[] opt = {it ? "A casa" : "At home", it ? "Fuori casa: prezzo…" : "Away: price…", it ? "In automatico" : "Automatic",
                 e.operator.isEmpty() ? (it ? "Operatore della colonnina…" : "Charging operator…") : (it ? "Operatore: " : "Operator: ") + e.operator,
-                e.hasPos() ? (it ? "Luogo: salva di nuovo qui" : "Place: save here again") : (it ? "Luogo: salva la posizione di adesso" : "Place: save the current location")};
+                e.hasPos() ? (it ? "Luogo: salva di nuovo qui" : "Place: save here again") : (it ? "Luogo: salva la posizione di adesso" : "Place: save the current location"),
+                e.hasManualCost() ? (it ? "Costo totale: " : "Total cost: ") + euro(e.manualCost) : (it ? "Costo totale (€)…" : "Total cost (€)…")};
         int sel = e.where == ChargeHistory.AT_HOME ? 0 : e.where == ChargeHistory.AWAY ? 1 : 2;
         Confirm.pick(confirmRoot, t, it ? "Ricarica del " + when : "Charge of " + when,
                 (it ? "Adesso è " : "Now it is ") + (e.home() ? (it ? "a casa" : "at home") : (it ? "fuori casa" : "away"))
@@ -802,6 +885,7 @@ final class ConsumiView extends LinearLayout {
                         postDelayed(() -> askChargePrice(e), 350);
                     }
                     if (i == 3) postDelayed(() -> askOperator(e), 350);
+                    if (i == 5) postDelayed(() -> askTotalCost(e), 350);
                     if (i == 4) {
                         if (ChargeHistory.setPosHere(e.start)) Confirm.toast(confirmRoot, t, it ? "Luogo della ricarica salvato" : "Charge place saved");
                         else Confirm.toast(confirmRoot, t, it ? "Posizione dell'auto non disponibile" : "Car location not available");
@@ -904,6 +988,30 @@ final class ConsumiView extends LinearLayout {
                     float v = parseEuro(text);
                     if (v < 0f || v > 5f) { Confirm.toast(confirmRoot, t, it ? "Prezzo non valido" : "Invalid price"); return; }
                     ChargeHistory.setPrice(e.start, v);
+                    update();
+                });
+    }
+
+    /**
+     * Costo totale di una ricarica scritto a mano (sconti, buoni, dispersione): vale al posto di kWh × prezzo e del costo
+     * della wallbox; vuoto lo toglie e torna il calcolo. 14/12/2026 (l'utente, richiesta di un tester).
+     */
+    private void askTotalCost(ChargeHistory.Entry e) {
+        if (confirmRoot == null) return;
+        boolean it = L.it();
+        String when = new java.text.SimpleDateFormat(it ? "d MMMM 'alle' HH:mm" : "d MMMM, HH:mm", L.locale()).format(new java.util.Date(e.start));
+        float calc = e.hasManualCost() ? ChargeHistory.calcCost(e) : e.cost();
+        Confirm.input(confirmRoot, t, it ? "Costo totale di questa ricarica" : "Total cost of this charge",
+                (it ? "Ricarica del " + when + ", " + f1(e.kwh) + " kWh" + (Float.isNaN(calc) ? "" : ", calcolato " + euro(calc))
+                        + ". Scrivi in euro quanto hai speso davvero, per esempio 12,50. Vuoto = di nuovo il calcolo."
+                        : "Charge of " + when + ", " + f1(e.kwh) + " kWh" + (Float.isNaN(calc) ? "" : ", calculated " + euro(calc))
+                        + ". Type in euro what you really paid, for example 12.50. Empty = back to the calculation."),
+                e.hasManualCost() ? String.format(L.locale(), "%.2f", e.manualCost) : "", "12,50", L.s(R.string.btn_cancel),
+                it ? "Salva" : "Save", text -> {
+                    if (text == null || text.trim().isEmpty()) { ChargeHistory.setManualCost(e.start, Float.NaN); update(); return; }
+                    float v = parseEuro(text);
+                    if (v < 0f || v > 9999f) { Confirm.toast(confirmRoot, t, it ? "Costo non valido" : "Invalid cost"); return; }
+                    ChargeHistory.setManualCost(e.start, v);
                     update();
                 });
     }

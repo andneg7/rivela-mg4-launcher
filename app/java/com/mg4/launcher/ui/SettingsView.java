@@ -993,6 +993,15 @@ public final class SettingsView extends FrameLayout {
                     host.settingsChanged(true);
                     showSection(section);
                 })));
+        // 18/12/2026 (l'utente, Chat B): cosa apre il tocco sulla temperatura nella barra
+        addRow(col, row(it ? "Tocco sulla temperatura" : "Tap on the temperature",
+                it ? "Pannello rapido del clima sopra la barra, oppure il clima di serie a schermo intero"
+                        : "Quick climate panel above the bar, or the stock climate app full screen",
+                seg(it ? new String[]{"Pannello rapido", "Clima di serie"} : new String[]{"Quick panel", "Stock climate"},
+                        prefs.climaQuickPanel() ? 0 : 1, -1, i -> {
+                            prefs.setClimaQuickPanel(i == 0);
+                            showSection(section);
+                        })));
         // 24/11/2026 (utente): tasto retronebbia sempre sulla scheda dell'auto in home, tolto l'interruttore
         // 07/12/2026 (l'utente, Chat N): sottosezione Android Auto: striscia, gesto e riquadro Navigazione (solo spostati)
         addLabel(col, "Android Auto", true);
@@ -1026,9 +1035,6 @@ public final class SettingsView extends FrameLayout {
                 it ? "Due dita sulla barra verso il bordo la nascondono; dal bordo verso l'interno la richiamano. Con questo interruttore portano anche Android Auto a schermo intero e viceversa (MG4Link 2.3.1-beta1 o successivo)"
                         : "Two fingers on the bar swiped to the screen edge hide it; from the edge inwards bring it back. With this switch they also switch Android Auto to full screen and back (MG4Link 2.3.1-beta1 or later)",
                 toggle(com.mg4.launcher.svc.AaTempStrip.fullscreenKey(c), on -> com.mg4.launcher.svc.AaTempStrip.setFullscreenKey(c, on))));
-
-        addRow(col, row(L.s(R.string.set_aa_call_banner), L.s(R.string.set_aa_call_banner_sub),
-                toggle(Prefs.hideAaCallBanner(c), prefs::setHideAaCallBanner)));
 
         // 30/11/2026 (l'utente, Chat T): quadro strumenti, frecce e pagine che si cambiano col joystick
         addLabel(col, it ? "Quadro strumenti" : "Instrument cluster", true);
@@ -1490,7 +1496,7 @@ public final class SettingsView extends FrameLayout {
 
     private void buildLogos(Context c, LinearLayout col) {
         boolean it = L.it();
-        // radio: resta sul DAB (service following dell'auto) e preferiti non ricevibili visibili o nascosti
+        // radio: resta sul DAB (service following dell'auto)
         addLabel(col, "Radio", true);
         addRow(col, row(it ? "Resta sul DAB" : "Stay on DAB",
                 it ? "Non passa da sola all'FM quando il DAB si perde (garage, gallerie)"
@@ -1499,44 +1505,14 @@ public final class SettingsView extends FrameLayout {
                     prefs.setStayOnDab(on);
                     com.mg4.launcher.svc.MediaClient.stayOnDabChanged();
                 })));
-        addRow(col, row(it ? "Recupero radio muta" : "Silent radio recovery",
-                it ? "Se all'accensione la radio resta senza stazione, la sintonizza da sola (e riavvia il servizio radio se serve)"
-                        : "If the radio has no station at start-up, it tunes one by itself (and restarts the radio service if needed)",
-                toggle(prefs.silentRadioRecovery(), on -> {
-                    prefs.setSilentRadioRecovery(on);
-                    com.mg4.launcher.svc.MediaClient.silentRecoveryChanged();
-                })));
         addRow(col, row(it ? "Radio online solo con Wi-Fi" : "Web radio on Wi-Fi only",
                 it ? "Col 4G dell'auto la radio online resta in attesa e riparte col Wi-Fi (circa 40-150 MB all'ora)"
                         : "On the car's 4G the web radio waits and resumes on Wi-Fi (about 40-150 MB per hour)",
                 toggle(com.mg4.launcher.svc.WebRadio.get(c).wifiOnly(),
                         on -> com.mg4.launcher.svc.WebRadio.get(c).setWifiOnly(on))));
-        addRow(col, row(it ? "Copertina e avanzamento dal box" : "Cover and progress from the box",
-                it ? "Con Rivela Ponte Box sul box Android, la scheda Media mostra copertina e barra del brano che suona sul box"
-                        : "With Rivela Ponte Box on the Android box, the Media card shows the cover and progress of the track playing on the box",
-                toggle(prefs.boxMedia(), on -> {
-                    prefs.setBoxMedia(on);
-                    com.mg4.launcher.svc.MediaClient.boxMediaChanged();
-                })));
-        addRow(col, row(it ? "Preferiti sempre visibili" : "Favourites always visible",
-                it ? "Le stazioni non ricevibili restano al loro posto, sbiadite"
-                        : "Stations out of range stay in their place, dimmed",
-                toggle(prefs.favsAlwaysVisible(), on -> {
-                    prefs.setFavsAlwaysVisible(on);
-                    host.settingsChanged(false);
-                })));
 
         // 1.0.1.125: loghi riscritti (svc/RadioLogos): logo DAB della radio, chiavetta, poi radio-browser.info
         addLabel(col, it ? "Loghi delle stazioni" : "Station logos", true);
-        addRow(col, row(it ? "Cerca i loghi su Internet" : "Look up logos online",
-                it ? "Quelli che mancano si cercano per nome su radio-browser.info e restano salvati"
-                        : "Missing ones are looked up by name on radio-browser.info and kept",
-                toggle(com.mg4.launcher.svc.RadioLogos.online(c), on -> com.mg4.launcher.svc.RadioLogos.setOnline(c, on))));
-        // 1.0.1.127: copertina del brano in onda sulla radio online
-        addRow(col, row(it ? "Copertine dei brani (radio online)" : "Song covers (web radio)",
-                it ? "Cercate per artista e titolo nel catalogo pubblico di iTunes · " + com.mg4.launcher.svc.CoverArt.count(c) + " salvate"
-                        : "Looked up by artist and title in the public iTunes catalogue · " + com.mg4.launcher.svc.CoverArt.count(c) + " saved",
-                toggle(com.mg4.launcher.svc.CoverArt.enabled(c), on -> com.mg4.launcher.svc.CoverArt.setEnabled(c, on))));
         addRow(col, row(it ? "Loghi salvati" : "Saved logos", com.mg4.launcher.svc.RadioLogos.summary(c, it),
                 button(it ? "Svuota" : "Clear", BT_GLASS, v -> Confirm.show(this, gt,
                         it ? "Svuotare i loghi salvati?" : "Clear the saved logos?",
@@ -1683,6 +1659,12 @@ public final class SettingsView extends FrameLayout {
         ch.addView(text(it ? "le tue immagini dalla cartella «sfondi» della chiavetta USB, 1920 × 720" : "your pictures from the \u201csfondi\u201d folder of the USB stick, 1920 × 720",
                 15, true, Ui.REGULAR), Ui.margins(new LinearLayout.LayoutParams(-2, -2), dp(18), 0, 0, 0));
         wallBox.addView(ch, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, dp(22), 0, 0));
+        // 18/12/2026: guida agli sfondi personali (cartella, formati, misura, dove trovarli)
+        wallBox.addView(text(it ? "Metti le foto (JPG, PNG o WebP, di qualsiasi peso) nella cartella «sfondi» della chiavetta e collegala all'auto. "
+                + "La misura ideale è 1920 × 720: le altre si ritagliano qui. Tante immagini, per esempio «carbon fiber texture», su Unsplash, Pexels e Wallhaven."
+                : "Put the pictures (JPG, PNG or WebP, any file size) in the \u201csfondi\u201d folder of the USB stick and plug it into the car. "
+                + "The ideal size is 1920 × 720: others are cropped here. Plenty of images, for example \u201ccarbon fiber texture\u201d, on Unsplash, Pexels and Wallhaven.",
+                15, true, Ui.REGULAR), Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, dp(6), 0, 0));
         LinearLayout mine = Ui.row(c);
         mine.setGravity(Gravity.TOP);
         int[] ids = Walls.ids(c);
@@ -2255,6 +2237,20 @@ public final class SettingsView extends FrameLayout {
                 : (it ? "Dati in diretta al pianificatore di viaggio (da collegare)" : "Live data to the route planner (not linked)")));
         // 26/11/2026 (chat N): impostazioni, registri e log su chiavetta USB, e ritorno (svc/UsbBackup)
         addLabel(col, L.s(R.string.backup_title), true);
+        // 14/12/2026 (chat E, tester BarbyMax): dove stanno consumi, ricariche, viaggi, gomme e tagliandi
+        LinearLayout whereRow = row(L.s(R.string.data_where_row), L.f(R.string.data_where_sub, "…", dataLastText(c), com.mg4.launcher.svc.DocsFile.DIR.getAbsolutePath()), new View(c));
+        TextView whereSub = (TextView) ((ViewGroup) whereRow.getChildAt(0)).getChildAt(1);
+        whereSub.setSingleLine(false);
+        addRow(col, whereRow);
+        Context whereApp = c.getApplicationContext();
+        new Thread(() -> {
+            long[] info = com.mg4.launcher.svc.UsbBackup.docsInfo();
+            String size = info[1] < 1024 * 1024 ? Math.max(1, info[1] / 1024) + " kB"
+                    : String.format(java.util.Locale.ROOT, "%.1f MB", info[1] / 1048576.0);
+            String txt = L.f(R.string.data_where_sub, info[0] + (it ? " file · " : info[0] == 1 ? " file · " : " files · ") + size, dataLastText(whereApp),
+                    com.mg4.launcher.svc.DocsFile.DIR.getAbsolutePath());
+            main.post(() -> { if (whereSub.isAttachedToWindow()) whereSub.setText(txt); });
+        }, "mg4-dati").start();
         LinearLayout bb = Ui.row(c);
         TextView bkSave = button(L.s(R.string.btn_backup_save), BT_BLUE, null);
         bb.addView(bkSave, Ui.margins(Ui.lp(-2, dp(62)), 0, 0, dp(16), 0));
@@ -2341,33 +2337,43 @@ public final class SettingsView extends FrameLayout {
             // 03/12/2026 (Chat N): build pubblico, al posto dei log automatici (che lì non hanno un canale):
             // rapporti anonimi, spenti di serie, con la spiegazione di cosa si manda
             addRow(content, row(L.s(R.string.anon_title), L.s(R.string.anon_sub),
-                    toggle(com.mg4.launcher.svc.AnonReport.enabled(c), on -> com.mg4.launcher.svc.AnonReport.setEnabled(c, on))));
+                    toggle(com.mg4.launcher.svc.AnonReport.enabled(c), on -> {
+                        com.mg4.launcher.svc.AnonReport.setEnabled(c, on);
+                        showSection(section);   // spento, anche l'invio automatico si spegne
+                    })));
         } else {
             LinearLayout lr = row(L.s(R.string.log_upload_on), "", toggle(host.logs().enabled(), on -> host.logs().setEnabled(on)));
             if (!LogUploader.configured()) lr.getChildAt(1).setEnabled(false);
             logUploadSub = (TextView) ((ViewGroup) lr.getChildAt(0)).getChildAt(1);
             addRow(content, lr);
         }
-        // invio a mano, anche con i log automatici spenti. 29/11/2026 (l'utente): prima la spunta compariva appena
-        // premuto, anche se il log poi non partiva; ora il tasto aspetta la risposta di GitHub
-        boolean itl = L.it();
-        TextView sendBtn = button(L.s(R.string.log_send_now), BT_BLUE, null);
-        sendBtn.setOnClickListener(v -> {
-            sendBtn.setEnabled(false);
-            sendBtn.setAlpha(0.45f);
-            sendBtn.setText(L.s(R.string.log_sending));
-            if (sendSub != null) sendSub.setText(L.s(R.string.log_sending_sub));
-            LogUploader.sendNow((outcome, detail) -> showSendOutcome(sendBtn, outcome, detail));
-        });
-        if (!LogUploader.configured()) sendBtn.setEnabled(false);
-        // 27/11/2026 (l'utente): nome del tester accanto a «Invia adesso», nella stessa riga (la pagina non ha spazio per
-        // una riga in più); facoltativo, vuoto di serie, finisce in cima a ogni log («Tester: …»)
-        LinearLayout sendBtns = Ui.row(c);
-        sendBtns.addView(button(testerLabel(itl), BT_GLASS, v -> askTesterName(itl)), Ui.margins(Ui.lp(-2, dp(62)), 0, 0, dp(12), 0));
-        sendBtns.addView(sendBtn);
-        LinearLayout sendRow = row(L.s(R.string.log_send_title), L.s(R.string.log_send_sub), sendBtns);
-        sendSub = (TextView) ((ViewGroup) sendRow.getChildAt(0)).getChildAt(1);
-        addRow(content, sendRow);
+        if (com.mg4.launcher.svc.AnonReport.available()) {
+            // 04/12/2026 (Chat N, l'utente): build pubblico, «Segnala un problema» al posto di «Manda il log adesso»
+            // (che lì non ha un canale); stessa riga, l'altezza della pagina non cambia
+            buildProblemRow(c);
+        } else {
+            // invio a mano, anche con i log automatici spenti. 29/11/2026 (l'utente): prima la spunta compariva appena
+            // premuto, anche se il log poi non partiva; ora il tasto aspetta la risposta di GitHub
+            boolean itl = L.it();
+            TextView sendBtn = button(L.s(R.string.log_send_now), BT_BLUE, null);
+            sendBtn.setOnClickListener(v -> {
+                sendBtn.setEnabled(false);
+                sendBtn.setAlpha(0.45f);
+                sendBtn.setText(L.s(R.string.log_sending));
+                if (sendSub != null) sendSub.setText(L.s(R.string.log_sending_sub));
+                LogUploader.sendNow((outcome, detail) -> showSendOutcome(sendBtn, outcome, detail));
+            });
+            // 14/12/2026 (Chat N, segnalazione di un tester «il tasto non funziona»): senza canale dei log (build senza token) il
+            // tasto era spento ma identico a uno acceso, e il tocco non faceva niente; ora risponde «Non mandato» e dice perché
+            // 27/11/2026 (l'utente): nome del tester accanto a «Invia adesso», nella stessa riga (la pagina non ha spazio per
+            // una riga in più); facoltativo, vuoto di serie, finisce in cima a ogni log («Tester: …»)
+            LinearLayout sendBtns = Ui.row(c);
+            sendBtns.addView(button(testerLabel(itl), BT_GLASS, v -> askTesterName(itl)), Ui.margins(Ui.lp(-2, dp(62)), 0, 0, dp(12), 0));
+            sendBtns.addView(sendBtn);
+            LinearLayout sendRow = row(L.s(R.string.log_send_title), L.s(R.string.log_send_sub), sendBtns);
+            sendSub = (TextView) ((ViewGroup) sendRow.getChildAt(0)).getChildAt(1);
+            addRow(content, sendRow);
+        }
         logSaveBtn = button(L.s(R.string.btn_save), BT_GLASS, v -> saveLog());
         // Coordinatore 06/12/2026 (l'utente «sposta»): l'interruttore della sonda notifiche sta nella riga «Salva», come il nome
         // del tester accanto a «Invia adesso»: una riga in meno e il riquadro del log non perde 78 px (spenta di serie)
@@ -2395,6 +2401,73 @@ public final class SettingsView extends FrameLayout {
         box.setFillViewport(true);   // il testo occupa tutto il riquadro: si tocca anche sotto l'ultima riga
         box.addView(diagText);
         content.addView(box, Ui.lpWeight(-1, 0, 1));
+    }
+
+    /**
+     * «Manda il rapporto» (build pubblico), come «Salva e invia i log diagnostici» di Rivela 360: il rapporto anonimo parte
+     * subito se «Invia rapporti di diagnosi (anonimi)» è acceso; senza anteprima, senza nome, senza coda.
+     */
+    private void buildProblemRow(Context c) {
+        TextView reportBtn = button(L.s(R.string.problem_btn), BT_BLUE, v -> sendReport((TextView) v));
+        // 14/12/2026 (l'utente «come Rivela 360»): l'invio automatico (vale solo con il primo interruttore) sta nella stessa riga,
+        // come la sonda notifiche nella riga «Salva»: la pagina non ha posto per una riga in più
+        LinearLayout btns = Ui.row(c);
+        btns.addView(Ui.oneLine(text(L.s(R.string.anon_auto_title), 17, true, Ui.REGULAR)), Ui.margins(Ui.lp(-2, -2), 0, 0, dp(12), 0));
+        btns.addView(toggle(com.mg4.launcher.svc.AnonReport.autoEnabled(c), on -> {
+            if (on && !com.mg4.launcher.svc.AnonReport.enabled(c)) com.mg4.launcher.svc.AnonReport.setEnabled(c, true);
+            com.mg4.launcher.svc.AnonReport.setAuto(c, on);
+            showSection(section);   // acceso, si accende anche il primo interruttore
+        }), Ui.margins(Ui.lp(dp(88), dp(48)), 0, 0, dp(20), 0));
+        btns.addView(reportBtn);
+        LinearLayout r = row(L.s(R.string.problem_title), L.s(R.string.problem_sub), btns);
+        sendSub = (TextView) ((ViewGroup) r.getChildAt(0)).getChildAt(1);
+        addRow(content, r);
+    }
+
+    private void sendReport(TextView btn) {
+        Context app = getContext().getApplicationContext();
+        if (!com.mg4.launcher.svc.AnonReport.enabled(app)) {   // come Rivela 360: spento, niente parte
+            if (sendSub != null) sendSub.setText(L.s(R.string.problem_off));
+            return;
+        }
+        btn.setEnabled(false);
+        btn.setAlpha(0.45f);
+        btn.setText(L.s(R.string.log_sending));
+        new Thread(() -> {
+            int code;
+            String err = "";
+            try {
+                code = com.mg4.launcher.svc.AnonReport.sendManual(app);
+                if (code != 200 && code != 201 && code != 429) Diag.error("anon.manuale", "postino HTTP " + code);
+            } catch (Exception e) {
+                code = -1;
+                err = Diag.netError(e);
+                Diag.put("anon.manuale", "non mandato: " + err);
+            }
+            int result = code;
+            String why = err;
+            main.post(() -> showReportOutcome(btn, result, why));
+        }, "mg4-rapporto-manuale").start();
+    }
+
+    private void showReportOutcome(TextView btn, int code, String err) {
+        if (!btn.isAttachedToWindow()) return;   // pagina già chiusa
+        btn.setAlpha(1f);
+        String line;
+        if (code == 200 || code == 201) {
+            btn.setText(L.s(R.string.problem_sent_btn));
+            line = L.f(R.string.problem_sent_at, new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date()),
+                    com.mg4.launcher.svc.AnonReport.code(getContext()));
+        } else {
+            btn.setText(L.s(R.string.log_not_sent_btn));
+            line = code == 429 ? L.s(R.string.problem_limit) : L.f(R.string.problem_failed, code < 0 ? err : "HTTP " + code);
+        }
+        if (sendSub != null) sendSub.setText(line);
+        btn.postDelayed(() -> {
+            if (!btn.isAttachedToWindow()) return;
+            btn.setEnabled(true);
+            btn.setText(L.s(R.string.problem_btn));
+        }, 5000);
     }
 
     /**
@@ -2468,6 +2541,14 @@ public final class SettingsView extends FrameLayout {
             b.setEnabled(!busy);
             b.setAlpha(busy ? 0.5f : 1f);
         }
+    }
+
+    /** Frase sull'ultima copia su USB (data) o sul fatto che non è mai stata fatta. */
+    private static String dataLastText(Context c) {
+        long t = com.mg4.launcher.svc.UsbBackup.lastSaved(c);
+        if (t == 0) return L.s(R.string.data_where_never);
+        return L.f(R.string.data_where_last, new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.ITALY)
+                .format(new java.util.Date(t)));
     }
 
     private static void backupText(TextView sub, String s) {
@@ -3089,7 +3170,7 @@ public final class SettingsView extends FrameLayout {
         btn.postDelayed(() -> {
             if (!btn.isAttachedToWindow()) return;
             btn.setText(L.s(R.string.log_send_now));
-            btn.setEnabled(LogUploader.configured());
+            btn.setEnabled(true);
         }, 5000);
     }
 

@@ -858,18 +858,15 @@ final class MediaScreen2 extends FrameLayout {
 
     private void showFavorites(MediaClient.State m) {
         List<MediaClient.Station> all = favsFor(m);
-        // Impostazioni › "Preferiti sempre visibili" spento: le stazioni non ricevibili si nascondono (solo se c'è
-        // l'elenco delle stazioni trovate); il numero sulla casella resta quello del preferito
-        boolean keep = prefs.favsAlwaysVisible();
+        // i preferiti non ricevibili restano sempre visibili (sbiaditi); il numero sulla casella è quello del preferito
         List<MediaClient.Station> favs = new ArrayList<>();
         List<Integer> nums = new ArrayList<>();
         for (int i = 0; i < all.size(); i++) {
             MediaClient.Station s = all.get(i);
-            if (!keep && !m.stations.isEmpty() && !receivable(m, s)) continue;
             favs.add(s);
             nums.add(i + 1);
         }
-        StringBuilder sig = new StringBuilder().append(keep ? 'v' : 'h').append('|').append(m.radioBand).append('|').append(m.stationKey).append('|');
+        StringBuilder sig = new StringBuilder().append('v').append('|').append(m.radioBand).append('|').append(m.stationKey).append('|');
         for (MediaClient.Station s : favs) sig.append(s.key).append(s.logo != null ? '+' : '-').append(receivable(m, s) ? 'r' : 'x').append(',');
         if (sig.toString().equals(favSig)) return;
         favSig = sig.toString();

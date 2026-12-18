@@ -24,31 +24,39 @@ import java.util.regex.Pattern;
 
 /**
  * 03/12/2026 (Chat N, coordinatore e l'utente): rapporti di diagnosi ANONIMI, solo nel build pubblico.
+ * 14/12/2026 (l'utente «esattamente come Rivela 360 pubblica»): stesse regole di Rivela 360 ({@code LogShare} e
+ * {@code AutoReport} di rivela360-src), stesso postino.
  * <p>Il build pubblico non ha token: il rapporto va con un POST HTTPS al «postino» (Cloudflare Worker di Rivela 360,
  * {@link AnonConfig#URL}, campo {@code app=launcher}), che lo scrive nella cartella {@code launcher/<codice>/} della
  * repository dei log. Nel build dell'utente {@code AnonConfig.URL} è vuoto: questa classe non fa niente e restano
  * {@link LogUploader} e {@link LogChannel} come prima.
- * <p><b>Consenso.</b> Spento di serie. Al primo avvio il launcher chiede una volta se mandarli (MainActivity); poi si
- * cambia in Impostazioni › Sistema › Diagnostica e log.
- * <p><b>Cosa contiene.</b> Versione del launcher, versione di Android e del firmware della radio, lingua, i valori del
- * registro di {@link Diag}, gli ultimi 150 eventi e gli errori recenti, con il codice casuale di 12 caratteri
- * dell'installazione. <b>Cosa non contiene.</b> Niente logcat, niente crash delle altre app, niente nome del tester;
- * le voci del registro su posizione, navigazione, telefono, messaggi, contatti, Bluetooth, Wi-Fi, rete, targa,
- * ricariche e canali/chiavi sono tolte intere ({@link #DROP_KEY}); nel resto {@link #clean} toglie e-mail, indirizzi
- * web (resta solo il nome del sito), telaio, targhe, coordinate, MAC, IP, numeri di telefono, testi tra virgolette,
- * codici lunghi, la targa scritta in Impostazioni e il codice dei log dell'utente.
- * <p><b>Quando.</b> Un controllo ogni 2 minuti: il primo all'accensione (appena l'auto risponde, al più tardi dopo
- * 3 minuti), poi solo dopo un errore nuovo, al massimo uno ogni 30 minuti e 6 al giorno in UTC (il limite del postino). Senza
- * rete si riprova al giro dopo; niente coda su disco. Su emulatore, telefono o firmware sconosciuto non parte.
+ * <p><b>Consenso, come Rivela 360.</b> Due interruttori, spenti di serie: «Invia rapporti di diagnosi (anonimi)» (vale per
+ * il tasto «Manda il rapporto») e «Invio automatico in caso di anomalia» (serve anche il primo). Al primo avvio il
+ * launcher chiede una volta: «Sì» li accende tutti e due, «No» li lascia spenti (MainActivity). Si cambiano in
+ * Impostazioni › Sistema › Diagnostica e log.
+ * <p><b>Cosa contiene</b> (lo stesso rapporto leggero a mano e in automatico). Versione del launcher, di Android e del
+ * firmware della radio, lingua, i valori del registro di {@link Diag}, gli ultimi 300 eventi e gli errori recenti, con il
+ * codice casuale di 12 caratteri dell'installazione. <b>Cosa non contiene.</b> Niente logcat, niente crash delle altre
+ * app, niente nome; le voci del registro su posizione, navigazione, telefono, messaggi, contatti, Bluetooth, Wi-Fi, rete,
+ * targa, ricariche e canali/chiavi sono tolte intere ({@link #DROP_KEY}); nel resto {@link #clean} toglie e-mail,
+ * indirizzi web (resta solo il nome del sito), telaio, targhe, coordinate, MAC, IP, numeri di telefono, testi tra
+ * virgolette, codici lunghi, la targa scritta in Impostazioni e il codice dei log dell'utente.
+ * <p><b>Invio automatico, come {@code AutoReport} di Rivela 360.</b> Solo quando c'è un problema (errore nuovo nel
+ * registro o crash del processo, quest'ultimo mandato all'avvio dopo): 30 secondi dopo, così nel rapporto finisce anche
+ * quello che succede subito dopo. Al massimo 3 al giorno (giorno del telefono), uno ogni 2 ore, lo stesso motivo una volta
+ * ogni 12 ore; in più il limite di 6 al giorno del postino, in comune con l'invio a mano. Senza rete il problema resta in
+ * attesa (uno solo, il primo) e si riprova al giro dopo e all'avvio. All'accensione non parte niente da solo. Su
+ * emulatore, telefono o firmware sconosciuto non parte.
  */
 public final class AnonReport {
     private static final String PREFS = "mg4launcher";
-    private static final String KEY_ON = "anon_invio", KEY_ASKED = "anon_chiesto", KEY_ID = "anon_id";
-    private static final String KEY_DAY = "anon_giorno", KEY_COUNT = "anon_conta";
-    private static final long TICK_MS = 2 * 60_000, FIRST_MIN_MS = 20_000, FIRST_MAX_MS = 3 * 60_000;
-    private static final long ERROR_GAP_MS = 30 * 60_000;
-    private static final int PER_DAY = 6, MAX_EVENTS = 150, MAX_CHARS = 120_000, TIMEOUT_MS = 20_000;
-    private static final String CAR_READY_KEY = "veicolo.soc";
+    private static final String KEY_ON = "anon_invio", KEY_AUTO = "anon_auto", KEY_ASKED = "anon_chiesto", KEY_ID = "anon_id";
+    private static final String KEY_DAY = "anon_giorno", KEY_COUNT = "anon_conta", KEY_LAST = "anon_ultimo", KEY_LAST_R = "anon_ultimo_";
+    private static final String KEY_PENDING = "anon_attesa", KEY_PENDING_AT = "anon_attesa_dal";
+    private static final long TICK_MS = 30_000, FIRST_MS = 20_000, DELAY_MS = 30_000;
+    private static final long MIN_GAP_MS = 2 * 3600_000L, SAME_GAP_MS = 12 * 3600_000L;
+    private static final int MAX_DAY = 3, MAX_EVENTS = 300, MAX_CHARS = 250_000, TIMEOUT_MS = 20_000, ATTEMPTS = 3;
+    private static final long ATTEMPT_PAUSE_MS = 10_000;
 
     /** Voci del registro tolte intere: il valore potrebbe dire chi è, dove è o con chi parla. */
     static final Pattern DROP_KEY = Pattern.compile("(?i)(targa|plate|tester|nome|name|telefon|phone|rubrica|contatt"
@@ -78,19 +86,16 @@ public final class AnonReport {
     private static final Pattern URL_RX = Pattern.compile("(?i)\\b(https?)://([A-Za-z0-9.-]+)[^\\s,;)»]*");
     private static final String REMOVED = "[tolto]";
 
-    private static volatile AnonReport current;
-
     private final Context app;
     private final SharedPreferences prefs;
     private HandlerThread thread;
     private Handler worker;
-    private long startedAt, lastErrorSendAt = -ERROR_GAP_MS, errorsAtLastSend;
-    private boolean firstDone;
+    private long errorsSeen;
+    private Thread.UncaughtExceptionHandler previousHandler;
 
     public AnonReport(Context c) {
         app = c.getApplicationContext();
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        current = this;
     }
 
     /** true solo nel build pubblico (indirizzo del postino scritto da build.sh) */
@@ -98,16 +103,34 @@ public final class AnonReport {
         return AnonConfig.URL.startsWith("https://");
     }
 
+    /** primo interruttore: «Invia rapporti di diagnosi (anonimi)» (serve al tasto «Manda il rapporto» e all'invio automatico) */
     public static boolean enabled(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ON, false);
     }
 
+    /** secondo interruttore: «Invio automatico in caso di anomalia»; vale solo con il primo acceso */
+    public static boolean autoEnabled(Context c) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return p.getBoolean(KEY_ON, false) && p.getBoolean(KEY_AUTO, false);
+    }
+
+    /** Il primo interruttore; spento, si spegne anche quello automatico (come in Rivela 360 non si può mandare da soli senza l'altro). */
     public static void setEnabled(Context c, boolean on) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).putBoolean(KEY_ASKED, true).apply();
+        SharedPreferences.Editor e = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).putBoolean(KEY_ASKED, true);
+        if (!on) e.putBoolean(KEY_AUTO, false).remove(KEY_PENDING);
+        e.apply();
         Diag.put("anon.invio", on ? "acceso" : "spento");
-        AnonReport r = current;
-        Handler w = r != null ? r.worker : null;
-        if (on && w != null) w.post(() -> r.firstDone = false);   // il primo rapporto parte al giro dopo
+    }
+
+    public static void setAuto(Context c, boolean on) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO, on).putBoolean(KEY_ASKED, true).apply();
+        Diag.put("anon.auto", on ? "acceso" : "spento");
+    }
+
+    /** risposta «Sì» alla domanda del primo avvio: tutti e due gli interruttori (come Rivela 360) */
+    public static void setBoth(Context c, boolean on) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).putBoolean(KEY_AUTO, on).putBoolean(KEY_ASKED, true).apply();
+        Diag.put("anon.invio", on ? "acceso (con l'invio automatico)" : "spento");
     }
 
     /** true se al primo avvio bisogna ancora chiedere il consenso (solo build pubblico, una volta sola) */
@@ -120,8 +143,14 @@ public final class AnonReport {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ASKED, true).apply();
     }
 
+    /** codice dell'installazione, da dire a chi legge (es. in un issue su GitHub) */
+    public static String code(Context c) {
+        return installId(c.getApplicationContext());
+    }
+
     /** codice casuale dell'installazione: 12 caratteri esadecimali, generato al primo uso (non è il telaio) */
-    String installId() {
+    static String installId(Context c) {
+        SharedPreferences prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String id = prefs.getString(KEY_ID, "");
         if (id.matches("[0-9a-f]{12}")) return id;
         byte[] b = new byte[6];
@@ -143,9 +172,11 @@ public final class AnonReport {
         thread = new HandlerThread("mg4-anon-report");
         thread.start();
         worker = new Handler(thread.getLooper());
-        startedAt = SystemClock.elapsedRealtime();
-        worker.postDelayed(tick, FIRST_MIN_MS);
-        Diag.put("anon.invio", enabled(app) ? "acceso" : "spento");
+        // crash del processo: come in Rivela 360 resta «in attesa» e parte al prossimo avvio (commit: il processo sta per finire)
+        previousHandler = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new CrashMark(app, previousHandler));
+        worker.postDelayed(tick, FIRST_MS);
+        Diag.put("anon.invio", autoEnabled(app) ? "acceso (automatico)" : enabled(app) ? "acceso (solo a mano)" : "spento");
     }
 
     public void stop() {
@@ -153,7 +184,33 @@ public final class AnonReport {
         if (thread != null) thread.quitSafely();
         worker = null;
         thread = null;
-        if (current == this) current = null;
+        // il gestore dei crash resta quello di prima solo se nessun altro ci si è messo sopra
+        if (Thread.getDefaultUncaughtExceptionHandler() instanceof CrashMark) Thread.setDefaultUncaughtExceptionHandler(previousHandler);
+        previousHandler = null;
+    }
+
+    /** Scrive «crash» come problema in attesa (solo se l'invio automatico è acceso) e passa il crash al gestore di prima. */
+    private static final class CrashMark implements Thread.UncaughtExceptionHandler {
+        private final Context app;
+        private final Thread.UncaughtExceptionHandler previous;
+
+        CrashMark(Context app, Thread.UncaughtExceptionHandler previous) {
+            this.app = app;
+            this.previous = previous;
+        }
+
+        @Override
+        public void uncaughtException(Thread thread, Throwable error) {
+            try {
+                if (autoEnabled(app)) {
+                    app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_PENDING, "crash")
+                            .putLong(KEY_PENDING_AT, System.currentTimeMillis()).commit();
+                }
+            } catch (Throwable ignored) {
+                // durante il crash non si deve fare un secondo danno: il crash originale prosegue comunque
+            }
+            if (previous != null) previous.uncaughtException(thread, error);
+        }
     }
 
     private final Runnable tick = new Runnable() {
@@ -165,66 +222,120 @@ public final class AnonReport {
         }
     };
 
-    /** Ogni 2 minuti: c'è un motivo per mandare adesso? Solo sul thread del worker. */
+    /** Ogni 30 secondi: c'è un problema da mandare? Solo sul thread del worker. */
     private void decide() {
-        if (!enabled(app)) return;
-        long now = SystemClock.elapsedRealtime();
-        if (!firstDone) {
-            if (Diag.has(CAR_READY_KEY) || now - startedAt >= FIRST_MAX_MS) {
-                if (send("accensione")) firstDone = true;
-            }
-            return;
-        }
-        if (Diag.errorCount() > errorsAtLastSend && now - lastErrorSendAt >= ERROR_GAP_MS) {
-            if (send("errore nuovo")) lastErrorSendAt = now;
-        }
-    }
-
-    /** true se il rapporto è partito o non va ripetuto (limite del giorno, rifiuto del postino). */
-    private boolean send(String why) {
-        // giorno in UTC, come il conto del postino (così il limite di 6 non scatta prima del previsto dopo mezzanotte)
-        SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
-        utc.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-        String day = utc.format(new Date());
-        if (!day.equals(prefs.getString(KEY_DAY, ""))) prefs.edit().putString(KEY_DAY, day).putInt(KEY_COUNT, 0).apply();
-        int count = prefs.getInt(KEY_COUNT, 0);
-        if (count >= PER_DAY) {
-            Diag.putQuiet("anon.limite", "6 rapporti oggi: i prossimi domani");
-            errorsAtLastSend = Diag.errorCount();
-            return true;
-        }
-        if (!Offline.canTry()) return false;   // pausa comune di rete aperta: si riprova al giro dopo
+        if (!autoEnabled(app)) return;
         long errors = Diag.errorCount();
+        if (errors > errorsSeen) {
+            errorsSeen = errors;
+            if (prefs.getString(KEY_PENDING, "").isEmpty()) {   // un problema in attesa alla volta: il primo
+                prefs.edit().putString(KEY_PENDING, lastErrorReason()).putLong(KEY_PENDING_AT, System.currentTimeMillis()).apply();
+                Diag.put("anon.problema", prefs.getString(KEY_PENDING, ""));
+            }
+        }
+        String reason = prefs.getString(KEY_PENDING, "");
+        if (reason.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        long since = prefs.getLong(KEY_PENDING_AT, now);
+        if (since > now) since = now;   // orologio dell'auto tornato indietro
+        if (now - since < DELAY_MS) return;
+        if (!allowed(reason)) return;   // resta in attesa: si riprova più tardi
+        if (!Offline.canTry()) return;  // pausa comune di rete aperta
         try {
-            int code = post(build());
+            int code = postWithRetry(app, name(app, reason), build(app));
+            prefs.edit().remove(KEY_PENDING).apply();
+            count(reason);
             if (code == 200 || code == 201) {
-                prefs.edit().putInt(KEY_COUNT, count + 1).apply();
-                errorsAtLastSend = errors;
                 Offline.ok();
-                Diag.put("anon.invio", why + ": mandato alle " + stamp("HH:mm"));
-                return true;
+                Diag.put("anon.invio", reason + ": mandato alle " + stamp("HH:mm"));
+            } else if (code == 429) {   // il postino dice che oggi basta: non si insiste
+                Diag.put("anon.invio", reason + ": limite del giorno raggiunto (postino)");
+            } else {
+                Diag.error("anon.invio", reason + ": postino HTTP " + code);
             }
-            if (code == 429) {   // il postino dice che oggi basta
-                prefs.edit().putInt(KEY_COUNT, PER_DAY).apply();
-                errorsAtLastSend = errors;
-                Diag.put("anon.invio", why + ": limite del giorno raggiunto (postino)");
-                return true;
-            }
-            Diag.error("anon.invio", why + ": postino HTTP " + code);
-            errorsAtLastSend = Diag.errorCount();   // questo errore non fa ripartire un altro invio
-            return true;
         } catch (Exception e) {
-            if (!Offline.failed("rapporti anonimi", e)) Diag.put("anon.invio", why + ": non mandato (" + Diag.netError(e) + ")");
-            return false;
+            // senza rete (o postino che non risponde) il problema resta in attesa, come in Rivela 360
+            if (!Offline.failed("rapporti anonimi", e)) Diag.put("anon.invio", reason + ": non mandato (" + Diag.netError(e) + ")");
         }
     }
 
-    private int post(String report) throws Exception {
+    /** limiti del telefono: al giorno, distanza tra due invii, stesso problema (come {@code AutoReport.allowed} di Rivela 360) */
+    private boolean allowed(String reason) {
+        long now = System.currentTimeMillis();
+        String day = stamp("yyyyMMdd");
+        int n = day.equals(prefs.getString(KEY_DAY, "")) ? prefs.getInt(KEY_COUNT, 0) : 0;
+        if (n >= MAX_DAY) return false;
+        long last = prefs.getLong(KEY_LAST, 0), lastR = prefs.getLong(KEY_LAST_R + reason, 0);
+        if (last > now) last = 0;     // orologio dell'auto tornato indietro
+        if (lastR > now) lastR = 0;
+        return now - last >= MIN_GAP_MS && now - lastR >= SAME_GAP_MS;
+    }
+
+    private void count(String reason) {
+        long now = System.currentTimeMillis();
+        String day = stamp("yyyyMMdd");
+        int n = day.equals(prefs.getString(KEY_DAY, "")) ? prefs.getInt(KEY_COUNT, 0) : 0;
+        prefs.edit().putString(KEY_DAY, day).putInt(KEY_COUNT, n + 1).putLong(KEY_LAST, now).putLong(KEY_LAST_R + reason, now).apply();
+    }
+
+    /** Il «dove» dell'ultimo errore (riga «hh:mm:ss  dove: messaggio» sotto «ERRORI RECENTI»), come parola corta per il nome del file. */
+    private static String lastErrorReason() {
+        String last = "";
+        boolean inErrors = false;
+        for (String row : Diag.dump().split("\n")) {
+            if (row.equals("ERRORI RECENTI")) inErrors = true;
+            else if (inErrors && row.matches("\\d\\d:\\d\\d:\\d\\d  .*")) last = row.substring(10);
+        }
+        int colon = last.indexOf(':');
+        return cleanReason(colon > 0 ? last.substring(0, colon) : last);
+    }
+
+    /** parola corta in minuscolo per il nome del file (come {@code AutoReport.clean} di Rivela 360) */
+    static String cleanReason(String r) {
+        String s = r == null ? "" : r.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9-]", "-");
+        if (s.isEmpty()) s = "problem";
+        return s.length() > 24 ? s.substring(0, 24) : s;
+    }
+
+    /** nome del file come Rivela 360: «aaaa-mm-gg_hh-mm-ss_versione.txt», con «_auto-motivo» per quelli automatici */
+    private static String name(Context app, String autoReason) {
+        return stamp("yyyy-MM-dd_HH-mm-ss") + "_" + versionName(app).replace(' ', '-')
+                + (autoReason != null ? "_auto-" + autoReason : "") + ".txt";
+    }
+
+    /**
+     * Invio a mano («Manda il rapporto»): il rapporto leggero subito, senza anteprima e senza coda. Torna il codice HTTP del
+     * postino. Da chiamare fuori dal thread principale. Non conta nei limiti del telefono (restano quelli del postino).
+     */
+    public static int sendManual(Context c) throws Exception {
+        Context app = c.getApplicationContext();
+        if (!enabled(app)) throw new IllegalStateException("off");
+        int code = postWithRetry(app, name(app, null), build(app));
+        Diag.put("anon.manuale", "HTTP " + code + " alle " + stamp("HH:mm"));
+        return code;
+    }
+
+    /** fino a 3 tentativi a 10 secondi di distanza se la rete fa un intoppo (come {@code LogShare.send} di Rivela 360) */
+    private static int postWithRetry(Context app, String fileName, String report) throws Exception {
+        Exception last = null;
+        for (int i = 0; i < ATTEMPTS; i++) {
+            if (i > 0) Thread.sleep(ATTEMPT_PAUSE_MS);
+            try {
+                return post(app, fileName, report);
+            } catch (java.net.UnknownHostException | java.net.SocketTimeoutException | java.net.ConnectException e) {
+                last = e;   // errore di rete passeggero: si riprova
+            }
+        }
+        throw last;
+    }
+
+    /** POST al postino. Torna il codice HTTP. */
+    static int post(Context app, String fileName, String report) throws Exception {
         JSONObject body = new JSONObject()
                 .put("app", "launcher")
-                .put("id", installId())
-                .put("name", stamp("yyyy-MM-dd_HH-mm-ss") + ".txt")
-                .put("version", versionName())
+                .put("id", installId(app))
+                .put("name", fileName)
+                .put("version", versionName(app))
                 .put("report", report);
         byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
         HttpURLConnection c = (HttpURLConnection) new URL(AnonConfig.URL).openConnection();
@@ -250,14 +361,15 @@ public final class AnonReport {
     // ------------------------------------------------------------------ il rapporto
 
     /** Il rapporto anonimo (inizia con «=== », come vuole il postino). */
-    String build() {
+    static String build(Context app) {
+        SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         List<String> extra = new ArrayList<>();
         extra.add(new com.mg4.launcher.ui.Prefs(app).plate());
         extra.add(new com.mg4.launcher.ui.Prefs(app).testerName());
         extra.add(prefs.getString("log_id", ""));   // codice dei log del build dell'utente, se l'auto lo aveva
         String[] ex = extra.toArray(new String[0]);
         StringBuilder sb = new StringBuilder();
-        sb.append("=== Rivela MG4 Launcher ").append(versionName()).append(" · rapporto anonimo ===\n");
+        sb.append("=== Rivela MG4 Launcher ").append(versionName(app)).append(" · rapporto anonimo ===\n");
         sb.append(stamp("dd/MM/yyyy HH:mm")).append(" · lingua ").append(Locale.getDefault().getLanguage()).append('\n');
         sb.append(clean("Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ") · " + Build.MODEL
                 + " · " + Build.DISPLAY, ex)).append("\n\n");
@@ -305,7 +417,7 @@ public final class AnonReport {
     }
 
     /** la chiave (o il «dove» di un errore) dopo l'ora: si tiene se non è nell'elenco delle voci tolte */
-    private static boolean keepEvent(String row) {
+    static boolean keepEvent(String row) {
         if (!row.matches("\\d\\d:\\d\\d:\\d\\d  .*")) return false;
         String rest = row.substring(10);
         int cut = rest.indexOf(" = ");
@@ -327,7 +439,7 @@ public final class AnonReport {
         return s;
     }
 
-    private String versionName() {
+    static String versionName(Context app) {
         try {
             return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
         } catch (Exception e) {
@@ -335,7 +447,7 @@ public final class AnonReport {
         }
     }
 
-    private static String stamp(String pattern) {
+    static String stamp(String pattern) {
         return new SimpleDateFormat(pattern, Locale.ROOT).format(new Date());
     }
 }

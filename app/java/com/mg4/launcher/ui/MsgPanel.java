@@ -285,6 +285,7 @@ final class MsgPanel {
             gone = true;
             row.animate().translationX(dir * row.getWidth()).alpha(0f).setDuration(160).withEndAction(() -> {
                 MsgProbe.dismiss(msg);
+                MsgProbe.dismissOnPhone(msg);   // l'utente 14/12: chiusa sull'auto = chiusa anche sul telefono (come col joystick)
                 int at = panel.indexOfChild(row);
                 if (at < 0) return;   // riquadro già chiuso
                 View before = panel.getChildAt(at - 1), after = panel.getChildAt(at + 1);

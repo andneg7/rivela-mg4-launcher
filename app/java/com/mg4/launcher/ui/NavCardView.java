@@ -2,11 +2,12 @@ package com.mg4.launcher.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
@@ -40,9 +41,9 @@ import java.util.Locale;
  */
 final class NavCardView extends View {
     private static final int WHITE = 0xFFFFFFFF, SUB = 0xD9FFFFFF, DIM = 0x99FFFFFF, LINE = 0x33FFFFFF, TRACK = 0x4DFFFFFF;
-    private static final int BLUE = 0xFF1F6BFF, BLUE_IDLE = 0x591F6BFF, GREEN = 0xFF7CF0B4, AMBER = 0xFFFFB020, RED = 0xFFFF5A5A;
+    private static final int BLUE = 0xFF1F6BFF, GREEN = 0xFF7CF0B4, AMBER = 0xFFFFB020, RED = 0xFFFF5A5A;
     /** dopo quanto senza indicazioni il riquadro torna «senza percorso» */
-    private static final long STALE_MS = 20_000, TICK_MS = 2_000;
+    private static final long TICK_MS = 2_000;
 
     // misure dell'utente (28/11 22:24), in dp/sp (1 = 1 px sulla radio)
     private static final float PAD = 23, BOX = 164, BOX_R = 11, KY = 1.26f, TEXT_GAP = 18, COL_GAP = 14, BAR_H = 6;
@@ -63,7 +64,14 @@ final class NavCardView extends View {
     private final TextPaint idleTitleP = text(Ui.MEDIUM, WHITE, true), idleSubP = text(Ui.REGULAR, SUB, true);
     private final TextPaint idleHintP = text(Ui.REGULAR, DIM, true);
     private final TextPaint[] labelP = new TextPaint[3], valueP = new TextPaint[3], subP = new TextPaint[3];
-    private final Path arrow = new Path(), head = new Path(), side = new Path();
+    private final Path arrow = new Path(), head = new Path(), side = new Path(), glyph = new Path();
+    /** senza percorso: freccia piena «navigazione» (bordi arrotondati) al posto della freccia sottile */
+    private final Paint glyphPaint = new Paint(Paint.ANTI_ALIAS_FLAG), shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG),
+            dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path shadow = new Path();
+    private float dotX, dotY, dotR, shadowDx, shadowDy;
+    /** sfumatura del quadrato senza percorso (creata in layoutIdle, mai in onDraw) */
+    private Shader tileShader;
     private final RectF box = new RectF(), ring = new RectF(), bar = new RectF();
     private boolean ringOn, sideOn;
     /** centro del numero dell'uscita (nel quadrato) */
@@ -120,6 +128,12 @@ final class NavCardView extends View {
         arrowPaint.setStrokeJoin(Paint.Join.ROUND);
         headPaint.setColor(WHITE);
         headPaint.setStyle(Paint.Style.FILL);
+        glyphPaint.setColor(WHITE);
+        glyphPaint.setStyle(Paint.Style.FILL_AND_STROKE);
+        glyphPaint.setStrokeJoin(Paint.Join.ROUND);
+        shadowPaint.set(glyphPaint);
+        shadowPaint.setColor(0xFF0F3CA0);
+        dotPaint.setColor(GREEN);
         ringPaint.setColor(0x66FFFFFF);
         ringPaint.setStyle(Paint.Style.STROKE);
         sidePaint.set(arrowPaint);
@@ -207,12 +221,12 @@ final class NavCardView extends View {
 
     private void refresh() {
         if (getWidth() <= 0 || getHeight() <= 0) return;
-        NavGuide.State s = NavGuide.last();
-        boolean fresh = s != null && SystemClock.elapsedRealtime() - s.at < STALE_MS;
-        boolean on = guidance && fresh && s.active();
+        NavGuide.State last = NavGuide.last();
+        NavGuide.State s = NavGuide.shown();   // 14/12: tiene la scheda nei messaggi vuoti e nelle pause da fermo
+        boolean on = guidance && s != null;
         if (!on) {
-            if (active) Diag.put("navscheda.nascosta", s == null ? "nessuna indicazione"
-                    : !fresh ? "nessuna indicazione da 20 s" : "navigazione finita");
+            if (active) Diag.put("navscheda.nascosta", last == null ? "nessuna indicazione"
+                    : last.active() ? "nessuna indicazione da 120 s" : "navigazione finita");
             active = false;
             startDist = -1;
             if (!idleBuilt) {
@@ -243,7 +257,7 @@ final class NavCardView extends View {
         float y = Math.max(dp(PAD), (h - content) / 2f);
         box.set((w - b) / 2f, y, (w + b) / 2f, y + b);
         arrowKey = "idle";
-        buildArrow(null, b);
+        buildGlyph(b);
         y += b + bg;
         idleTitleY = base(idleTitleP, y, lineH(idleTitleP));
         y += lineH(idleTitleP) + dp(6);
@@ -688,6 +702,31 @@ final class NavCardView extends View {
     }
 
     /**
+     * Icona senza percorso: punta di navigazione piena (punta in alto, tacca dietro), spigoli arrotondati dal bordo,
+     * alta il 66 % del quadrato e larga il 58 %: riempie il quadrato molto più della vecchia freccia sottile.
+     * Solo da layoutIdle (mai da onDraw).
+     */
+    private void buildGlyph(float b) {
+        glyph.reset();
+        shadow.reset();
+        float r = 0.04f * b;   // metà spessore del bordo che arrotonda gli spigoli (già dentro l'ingombro)
+        float top = 0.25f * b + r, bot = 0.86f * b - r, cx = 0.5f * b, hw = 0.265f * b - r;
+        glyph.moveTo(cx, top);
+        glyph.lineTo(cx + hw, bot);
+        glyph.lineTo(cx, top + (bot - top) * 0.74f);
+        glyph.lineTo(cx - hw, bot);
+        glyph.close();
+        shadowDx = 0.018f * b;
+        shadowDy = 0.026f * b;   // ombra morbida in basso a destra, dentro il quadrato (bot + 3 px + r < b)
+        glyphPaint.setStrokeWidth(2 * r);
+        shadowPaint.setStrokeWidth(2 * r);
+        dotX = cx;
+        dotY = 0.145f * b;
+        dotR = 0.04f * b;
+        tileShader = new LinearGradient(box.left, box.top, box.right, box.bottom, 0xFF3282FF, 0xFF285FD7, Shader.TileMode.CLAMP);
+    }
+
+    /**
      * Disegno della manovra nei Path, in coordinate del quadrato (0..b), poi spostato perché il suo ingombro vero
      * (spessore del tratto compreso) stia al centro del quadrato. Solo quando cambia la manovra. {@code s} null = dritto.
      */
@@ -831,11 +870,23 @@ final class NavCardView extends View {
     @Override
     protected void onDraw(Canvas c) {
         float w = getWidth();
-        boxPaint.setColor(active ? BLUE : BLUE_IDLE);
+        boxPaint.setColor(BLUE);
+        boxPaint.setShader(active ? null : tileShader);
         c.drawRoundRect(box, boxR, boxR, boxPaint);
         int save = c.save();
         c.translate(box.left, box.top);
-        if (!active) c.saveLayerAlpha(0, 0, box.width(), box.height(), 0x99);
+        if (!active) {
+            c.translate(shadowDx, shadowDy);
+            c.drawPath(glyph, shadowPaint);
+            c.translate(-shadowDx, -shadowDy);
+            c.drawPath(glyph, glyphPaint);
+            c.drawCircle(dotX, dotY, dotR, dotPaint);
+            c.restoreToCount(save);
+            c.drawText(idleTitle, w / 2f, idleTitleY, idleTitleP);
+            c.drawText(idleSub, w / 2f, idleSubY, idleSubP);
+            c.drawText(idleHint, w / 2f, idleHintY, idleHintP);
+            return;
+        }
         if (ringOn) c.drawOval(ring, ringPaint);
         if (sideOn) {
             sidePaint.setStrokeWidth(arrowPaint.getStrokeWidth() * 0.7f);
@@ -846,12 +897,6 @@ final class NavCardView extends View {
         if (!exitNo.isEmpty()) c.drawText(exitNo, exitX, exitY - (exitP.ascent() + exitP.descent()) / 2f, exitP);
         c.restoreToCount(save);
 
-        if (!active) {
-            c.drawText(idleTitle, w / 2f, idleTitleY, idleTitleP);
-            c.drawText(idleSub, w / 2f, idleSubY, idleSubP);
-            c.drawText(idleHint, w / 2f, idleHintY, idleHintP);
-            return;
-        }
         // metri e manovra accanto al quadrato
         c.drawText(dist, textX, distY, distP);
         c.drawText(action, textX, actionY, actionP);

@@ -135,6 +135,9 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     private int opdShown = -2, lkaShown = -2;   // 1 acceso, 0 spento, -1 nascosto
     private boolean opdBlocked;             // One pedal non attivabile adesso (in carica, sistema, condizioni)
     private long assistHoldUntil;           // dopo un tocco non si ridisegna dalla lettura finché l'auto non ha preso il valore
+    private LinearLayout stateBanner;     // chat B 14/12: banner con nome e stato dopo il tocco di uno dei tre tasti della scheda Auto
+    private TextView sbName, sbState;
+    private final Runnable stateBannerHide = this::hideStateBanner;
     private int heatChipShown = -2;     // ultimo stato disegnato (1 acceso, 0 spento, -1 nascosto)
     /** chat B 04/12: spia rossa ( P ) in alto a sinistra quando la marcia è in P */
     private ParkTelltale parkLamp;
@@ -1175,7 +1178,11 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         tempTv.setGravity(Gravity.CENTER);
         tempTv.setIncludeFontPadding(false);
         tempTv.setClickable(true);
-        tempTv.setOnClickListener(v -> openClima());
+        // 18/12/2026 (l'utente): la temperatura apre il pannello rapido del clima (prima il clima a schermo intero)
+        tempTv.setOnClickListener(v -> {
+            if (prefs.climaQuickPanel()) ClimaPanel.toggle(host.overlay(), tempTv, t, vehicle, lastV);
+            else openClima();   // scelta in Impostazioni › Home
+        });
         l.setOnClickListener(v -> { tapAnim(l, tempTv); stepTemp(-1); });
         rr.setOnClickListener(v -> { tapAnim(rr, tempTv); stepTemp(1); });
         r.addView(l, new LayoutParams(dp(54), dp(82)));
@@ -1929,6 +1936,15 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         lkaBtn = assistButton(c, R.drawable.ic_lanes, tr("Mantenimento corsia", "Lane keeping"));
         lkaBox = glassKey(c, lkaBtn, v -> toggleLka());
         f.addView(lkaBox, assistLp(null, 2));
+        // chat B 14/12 (l'utente): banner sopra i tre tasti, nome della funzione e stato dopo il tocco; sparisce da solo dopo 3 s
+        stateBanner = Ui.column(c);
+        stateBanner.setVisibility(GONE);
+        stateBanner.setPadding(dp(18), dp(10), dp(18), dp(10));
+        sbName = Ui.oneLine(Ui.text(c, "", 18, SUB, Ui.MEDIUM));
+        sbState = Ui.oneLine(Ui.text(c, "", 22, WHITE, Ui.MEDIUM));
+        stateBanner.addView(sbName);
+        stateBanner.addView(sbState);
+        f.addView(stateBanner, bannerLp(null));
         // chat B 27/11 (l'utente): chiave inglese quando il tagliando è vicino (soglie nel pannello Tagliando);
         // 28/11: in basso a destra, più piccola e sobria, sopra la scritta dei diritti del 3D
         // immagini scelte dall'utente (28/11): chiavi al neon arancione e rossa, a colori pieni (niente tinta)
@@ -2461,6 +2477,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         if (heatBox != null) relayKey(heatBox, heatChip, 0);
         if (opdBox != null) relayKey(opdBox, opdBtn, 1);
         if (lkaBox != null) relayKey(lkaBox, lkaBtn, 2);
+        if (stateBanner != null) stateBanner.setLayoutParams(bannerLp((FrameLayout.LayoutParams) stateBanner.getLayoutParams()));
         int[] a = carArea();
         for (View cv : new View[]{carFlat, carViews, car3d}) {
             if (cv == null || cv.getParent() != carFrame) continue;
@@ -2511,6 +2528,43 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         return lp;
     }
 
+    /** posto del banner: sopra i tasti, a sinistra; larghezza al massimo quella della scheda (456) meno i margini */
+    private FrameLayout.LayoutParams bannerLp(FrameLayout.LayoutParams lp) {
+        if (lp == null) lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        lp.leftMargin = dp(carHalf ? 16 : 24);
+        lp.bottomMargin = dp(carHalf ? 16 + 54 + 10 : 18 + 68 + 12);
+        return lp;
+    }
+
+    /** mostra il banner: nome della funzione e stato dopo la pressione (on = ambra, altrimenti bianco); sparisce dopo 3 s */
+    private void showStateBanner(String name, String state, boolean on) {
+        if (stateBanner == null) return;
+        sbName.setText(name);
+        sbState.setText(state);
+        sbState.setTextColor(on ? FOG_ON : WHITE);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(16));
+        g.setColor(0xE6202430);
+        g.setStroke(dp(on ? 2 : 1), on ? 0xCCFFB020 : 0x33FFFFFF);
+        stateBanner.setBackground(g);
+        stateBanner.animate().cancel();
+        removeCallbacks(stateBannerHide);
+        stateBanner.setAlpha(1f);
+        stateBanner.setVisibility(VISIBLE);
+        postDelayed(stateBannerHide, 3000);
+    }
+
+    private void hideStateBanner() {
+        if (stateBanner == null) return;
+        stateBanner.animate().alpha(0f).setDuration(250).withEndAction(() -> {
+            if (stateBanner != null) stateBanner.setVisibility(GONE);
+        }).start();
+    }
+
+    private static String onOff(boolean on) {
+        return on ? tr("Attivo", "On") : tr("Disattivato", "Off");
+    }
+
     /** ridisegna un tasto di vetro alla misura piena o mezza: vista dell'icona 69 / 54 (icona = 70 % della vista, 48 / 38) */
     private void relayKey(FrameLayout box, View inner, int n) {
         box.setLayoutParams(assistLp((FrameLayout.LayoutParams) box.getLayoutParams(), n));
@@ -2555,16 +2609,18 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     private void toggleOnePedal() {
         if (opdShown < 0 || opdBlocked) {
             com.mg4.launcher.svc.Diag.put("comando.ultimo", "One pedal (scheda Auto) · non eseguito" + (opdBlocked ? " (bloccato dall'auto)" : ""));
+            if (opdBlocked) showStateBanner(tr("Guida a un pedale", "One pedal"), tr("Non disponibile", "Unavailable"), false);
             return;
         }
         final int want = opdShown == 1 ? 0 : 1;
         assistHoldUntil = SystemClock.uptimeMillis() + 4000;
         opdShown = want;
         paintAssist(opdBtn, want, false);
+        showStateBanner(tr("Guida a un pedale", "One pedal"), onOff(want == 1), want == 1);
         new Thread(() -> {
             boolean ok = vehicle.settingSet(164, want);
             com.mg4.launcher.svc.Diag.put("comando.ultimo", "One pedal " + (want == 1 ? "acceso" : "spento") + " (scheda Auto)" + (ok ? " · inviato" : " · NON inviato"));
-            if (!ok) post(() -> { assistHoldUntil = 0; opdShown = -2; });
+            if (!ok) post(() -> { assistHoldUntil = 0; opdShown = -2; showStateBanner(tr("Guida a un pedale", "One pedal"), tr("Non riuscito", "Failed"), false); });
         }, "mg4-opd-scheda").start();
     }
 
@@ -2586,10 +2642,11 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         assistHoldUntil = SystemClock.uptimeMillis() + 4000;
         lkaShown = shown;
         paintAssist(lkaBtn, shown, false);
+        showStateBanner(tr("Mantenimento corsia", "Lane keeping"), onOff(shown == 1), shown == 1);
         new Thread(() -> {
             boolean ok = vehicle.settingSet(84, mode);
             com.mg4.launcher.svc.Diag.put("comando.ultimo", "LKA modo " + mode + " (scheda Auto)" + (ok ? " · inviato" : " · NON inviato"));
-            if (!ok) post(() -> { assistHoldUntil = 0; lkaShown = -2; });
+            if (!ok) post(() -> { assistHoldUntil = 0; lkaShown = -2; showStateBanner(tr("Mantenimento corsia", "Lane keeping"), tr("Non riuscito", "Failed"), false); });
         }, "mg4-lka-scheda").start();
     }
 
@@ -2612,13 +2669,17 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         if (cur < 0) return;
         int want = cur == 1 ? 0 : 1;
         showHeatChip(want);   // subito sullo schermo; l'auto conferma alla prossima lettura
+        showStateBanner(tr("Riscaldamento batteria", "Battery heating"), onOff(want == 1), want == 1);
         new Thread(() -> {
             com.mg4.launcher.svc.CarProps cp = com.mg4.launcher.svc.VehicleClient.carProps();
             boolean ok = cp != null && cp.setInt(com.mg4.launcher.svc.CarProps.BATT_HEAT, want == 1 ? 1 : 2);
             com.mg4.launcher.svc.Diag.put("comando.ultimo", "riscaldamento batteria " + (want == 1 ? "acceso" : "spento")
                     + " (scheda Auto)" + (ok ? " · inviato" : " · NON inviato"));
             if (ok) com.mg4.launcher.svc.EnergyMonitor.batteryHeatingChanged(want);
-            else post(() -> showHeatChip(cur));
+            else post(() -> {
+                showHeatChip(cur);
+                showStateBanner(tr("Riscaldamento batteria", "Battery heating"), tr("Non riuscito", "Failed"), false);
+            });
         }, "mg4-risc-scheda").start();
     }
 
@@ -3287,7 +3348,16 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         int col = Math.max(0, Math.min(HomeGrid.COLS - s[0], Math.round((dragged.getLeft() + dx) / grid.step())));
         boolean bottom = s[1] == HomeGrid.HALF && dragged.getTop() + dragged.getHeight() / 2f + dy > grid.getHeight() / 2f;
         if (col == tgtCol && bottom == tgtBottom) return;
-        if (grid.fits(dragged, col, bottom, s[0], s[1])) {
+        swapPlan = null;
+        Object[] sw = grid.fits(dragged, col, bottom, s[0], s[1]) ? null : grid.swapPlan(dragged, col, bottom);
+        if (sw != null) {                    // 14/12: sopra un altro riquadro i due si scambiano di posto
+            swapPlan = sw;
+            tgtCol = col;
+            tgtBottom = bottom;
+            android.graphics.Rect r = new android.graphics.Rect();
+            grid.cellRect((Integer) sw[1], (Boolean) sw[2], s[0], s[1], r);
+            grid.setTarget(r);
+        } else if (grid.fits(dragged, col, bottom, s[0], s[1])) {
             tgtCol = col;
             tgtBottom = bottom;
             android.graphics.Rect r = new android.graphics.Rect();
@@ -3299,7 +3369,19 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         }
     }
 
+    /** scambio in corso: {altro riquadro, colonna e metà di chi si trascina, colonna e metà dell'altro} o null */
+    private Object[] swapPlan;
+
     private void dropTile(View v) {
+        if (swapPlan != null) {
+            View b = (View) swapPlan[0];
+            grid.setPos(v, (Integer) swapPlan[1], (Boolean) swapPlan[2]);
+            grid.setPos(b, (Integer) swapPlan[3], (Boolean) swapPlan[4]);
+            savePositions();
+            com.mg4.launcher.svc.Diag.put("home.riquadri", keys.get(v) + " scambiato con " + keys.get(b));
+            swapPlan = null;
+            return;
+        }
         int[] p = grid.posOf(v);
         boolean same = p != null && p[0] == tgtCol && (p[1] == 1) == tgtBottom;
         grid.setPos(v, tgtCol, tgtBottom);
@@ -3310,6 +3392,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
 
     private void endDrag() {
         tgtCol = -1;
+        swapPlan = null;
         if (grid != null) grid.setTarget(null);
         if (ghost != null && ghost.getParent() instanceof ViewGroup) ((ViewGroup) ghost.getParent()).removeView(ghost);
         ghost = null;
@@ -3697,6 +3780,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             return;
         }
         lastV = s;
+        ClimaPanel.onVehicle(s);
         if (energyScreen != null) energyScreen.onVehicle(s);
         if (myCarScreen != null) myCarScreen.onVehicle(s);
         if (tyresTile != null) tyresTile.set(s.tireBar, s.tireTemp);
@@ -4158,10 +4242,13 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             if (autoAirPop.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) autoAirPop.getParent()).removeView(autoAirPop);
             autoAirPop = null;
         }
+        ClimaPanel.close();   // pannello rapido del clima: via con la vista
         MsgPanel.close(msgPanel);   // riquadro dei messaggi: via insieme al suo ritardo
         msgPanel = null;
         removeCallbacks(prepareVehicle);
         removeCallbacks(shotTake);
+        removeCallbacks(stateBannerHide);   // banner dei tasti scheda Auto: via con la vista
+        if (stateBanner != null) stateBanner.animate().cancel();
         removeCallbacks(shotIconBack);
         shotIconBack.run();
         altitudeWatch(false);

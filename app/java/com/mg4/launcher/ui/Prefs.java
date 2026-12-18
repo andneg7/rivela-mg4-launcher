@@ -33,7 +33,6 @@ public final class Prefs {
 
     /** file delle preferenze del launcher */
     private static final String FILE = "mg4launcher";
-    private static final String HIDE_AA_CALL_BANNER = "hideAaCallBanner";
     private final SharedPreferences sp;
 
     public Prefs(Context c) {
@@ -68,12 +67,6 @@ public final class Prefs {
     private void storeFlag(String key, boolean v) { sp.edit().putBoolean(key, v).commit(); }
 
     private void storeNumber(String key, int v) { sp.edit().putInt(key, v).commit(); }
-
-    public static boolean hideAaCallBanner(Context c) {
-        return c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(HIDE_AA_CALL_BANNER, false);
-    }
-
-    public void setHideAaCallBanner(boolean hide) { setFlag(HIDE_AA_CALL_BANNER, hide); }
 
     /** valore salvato se è uno di quelli ammessi, altrimenti {@code def} */
     private String choice(String key, String def, String... allowed) {
@@ -208,6 +201,15 @@ public final class Prefs {
 
     public void setCar3dHome(boolean b) {
         setFlag("auto3dHome", b);
+    }
+
+    /** Auto in home: ultima vista scelta col tocco (0..7), ritrovata a ogni accensione. */
+    public int carView() {
+        return Math.max(0, Math.min(7, number("autoVista", 0)));
+    }
+
+    public void setCarView(int v) {
+        setNumber("autoVista", v);
     }
 
     // 07/12/2026 (l'utente): spia ( P ) e riscaldamento batteria sulla scheda Auto sempre attivi; le vecchie scelte "spiaP" e "risc" non contano più.
@@ -373,28 +375,30 @@ public final class Prefs {
     public static final String TYRE_AUTO = "auto", TYRE_BAR = "bar", TYRE_KPA = "kpa", TYRE_PSI = "psi";
 
     /** Impostazioni › Schermo › Sfondo: coppie giorno/notte con lo stesso motivo (0 = Tramonto, l'originale). */
-    public static final String[] WALL_NAMES = {"Tramonto", "Aurora", "Oceano", "Lavanda", "Glow", "Seta", "Neon", "Monolite"};
+    public static final String[] WALL_NAMES = {"Tramonto", "Aurora", "Oceano", "Lavanda", "Glow", "Seta", "Neon", "Monolite", "Carbon"};
     // 21/11/2026: immagini dell'utente; 24/11/2026: tolti Ambra, Eclissi, Smeraldo e Fibra (richiesta dell'utente),
     // chi li aveva scelti passa a Tramonto (vedi migrateWallpaper); 26/11/2026: tolti anche Pesca e Grafite (utente)
     public static final int[] WALL_DAY = {
             com.mg4.launcher.R.drawable.sfondo_tramonto, com.mg4.launcher.R.drawable.sfondo_aurora_giorno,
             com.mg4.launcher.R.drawable.sfondo_oceano_giorno, com.mg4.launcher.R.drawable.sfondo_lavanda_giorno,
             com.mg4.launcher.R.drawable.sfondo_glow_giorno, com.mg4.launcher.R.drawable.sfondo_seta_giorno,
-            com.mg4.launcher.R.drawable.sfondo_neon_giorno, com.mg4.launcher.R.drawable.sfondo_monolite_giorno};
+            com.mg4.launcher.R.drawable.sfondo_neon_giorno, com.mg4.launcher.R.drawable.sfondo_monolite_giorno,
+            com.mg4.launcher.R.drawable.sfondo_carbon_giorno};
     public static final int[] WALL_NIGHT = {
             com.mg4.launcher.R.drawable.sfondo_notte, com.mg4.launcher.R.drawable.sfondo_aurora_notte,
             com.mg4.launcher.R.drawable.sfondo_oceano_notte, com.mg4.launcher.R.drawable.sfondo_lavanda_notte,
             com.mg4.launcher.R.drawable.sfondo_glow_notte, com.mg4.launcher.R.drawable.sfondo_seta_notte,
-            com.mg4.launcher.R.drawable.sfondo_neon_notte, com.mg4.launcher.R.drawable.sfondo_monolite_notte};
+            com.mg4.launcher.R.drawable.sfondo_neon_notte, com.mg4.launcher.R.drawable.sfondo_monolite_notte,
+            com.mg4.launcher.R.drawable.sfondo_carbon_notte};
 
     /**
      * Leggibilità di giorno (22/11/2026, misurata sui punti più chiari di ogni sfondo, obiettivo contrasto 4,5:1 col testo bianco):
      * WALL_DAY_TOP = opacità (0-255) del velo scuro sfumato dietro la barra in alto (0 = nessun velo);
      * WALL_DAY_GLASS = opacità (0-255) del vetro dei riquadri di giorno (0x73 = quella di prima).
-     * Stesso ordine di WALL_NAMES: Tramonto, Aurora, Oceano, Lavanda, Glow, Seta, Neon, Monolite.
+     * Stesso ordine di WALL_NAMES: Tramonto, Aurora, Oceano, Lavanda, Glow, Seta, Neon, Monolite, Carbon.
      */
-    public static final int[] WALL_DAY_TOP = {0, 0, 0, 0, 0, 219, 0, 71};
-    public static final int[] WALL_DAY_GLASS = {0x7D, 0x7B, 0x85, 0x81, 0x73, 0x7F, 0x73, 0x73};
+    public static final int[] WALL_DAY_TOP = {0, 0, 0, 0, 0, 219, 0, 71, 0};
+    public static final int[] WALL_DAY_GLASS = {0x7D, 0x7B, 0x85, 0x81, 0x73, 0x7F, 0x73, 0x73, 0x80};   // Carbon 0x80: 18/12/2026, testo grigio 70% ≥ 4,5:1
 
     /**
      * Una volta sola (24/11/2026): l'indice salvato era quello dell'elenco a 14 sfondi; tolti Ambra (4), Eclissi (8),
@@ -482,15 +486,6 @@ public final class Prefs {
         storeFlag("bloccoVideo", b);
     }
 
-    /** Impostazioni › Media › «Copertina e avanzamento dal box»: usa il brano che manda Rivela Ponte Box; di serie sì (senza il ponte non cambia niente). */
-    public boolean boxMedia() {
-        return flag("boxMedia", true);
-    }
-
-    public void setBoxMedia(boolean b) {
-        storeFlag("boxMedia", b);
-    }
-
     /** Impostazioni › Sistema › «Video solo con Wi-Fi» (VideoGuard); di serie sì. */
     public boolean videoWifiOnly() {
         return flag("videoSoloWifi", true);
@@ -545,7 +540,7 @@ public final class Prefs {
         setNumber("datiPeriodo", p);
     }
 
-    /** Rete › Ricerca Wi-Fi automatica (18/11/2026): per 2 minuti dopo l'accensione cerca e collega le reti salvate (WifiQuick.startAuto). */
+    /** Rete › Ricerca Wi-Fi automatica (18/11/2026): per 60 minuti dopo l'accensione (pause crescenti) cerca e collega le reti salvate (WifiQuick.startAuto). */
     public boolean wifiAutoSearch() {
         return flag("wifiAutoRicerca", true);
     }
@@ -560,6 +555,15 @@ public final class Prefs {
      */
     public boolean showRearFog() {
         return true;
+    }
+
+    /** 18/12/2026 (l'utente): toccando la temperatura nella barra si apre il pannello rapido (di serie) o il clima di serie */
+    public boolean climaQuickPanel() {
+        return flag("climaPannelloRapido", true);
+    }
+
+    public void setClimaQuickPanel(boolean b) {
+        setFlag("climaPannelloRapido", b);
     }
 
     /** 16/11: altitudine GPS (sul livello del mare) nella barra in alto della home; di serie spenta (decisione dell'utente 16/11). */
@@ -596,24 +600,6 @@ public final class Prefs {
 
     public void setStayOnDab(boolean b) {
         setFlag("restaSulDab", b);
-    }
-
-    /** Radio: recupero automatico quando all'accensione resta muta senza stazione (acceso di default). */
-    public boolean silentRadioRecovery() {
-        return flag("radioMutaRecupero", true);
-    }
-
-    public void setSilentRadioRecovery(boolean b) {
-        setFlag("radioMutaRecupero", b);
-    }
-
-    /** Radio: preferiti non ricevibili sempre visibili (sbiaditi). Acceso di default; spento = nascosti. */
-    public boolean favsAlwaysVisible() {
-        return flag("preferitiSempreVisibili", true);
-    }
-
-    public void setFavsAlwaysVisible(boolean b) {
-        setFlag("preferitiSempreVisibili", b);
     }
 
     // --- 1.0.0 ---

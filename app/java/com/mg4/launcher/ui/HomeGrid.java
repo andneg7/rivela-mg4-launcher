@@ -96,6 +96,69 @@ final class HomeGrid extends LinearLayout {
         return occupied(skip, new boolean[COLS][2]);
     }
 
+    /** come fits(), ma senza contare due riquadri (quelli che si scambiano) */
+    private boolean fits2(View skipA, View skipB, int col, boolean bottom, int cols, int rows) {
+        if (col < 0 || cols < 1 || col + cols > COLS) return false;
+        boolean[][] busy = new boolean[COLS][2];
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            int[] p = pos.get(v);
+            if (v == skipA || v == skipB || p == null || v.getVisibility() == GONE) continue;
+            int[] sp = spanOf(v);
+            for (int c = p[0]; c < Math.min(COLS, p[0] + sp[0]); c++) {
+                if (sp[1] == FULL) busy[c][0] = busy[c][1] = true;
+                else busy[c][p[1]] = true;
+            }
+        }
+        for (int c = col; c < col + cols; c++) {
+            if (rows == FULL) { if (busy[c][0] || busy[c][1]) return false; }
+            else if (busy[c][bottom ? 1 : 0]) return false;
+        }
+        return true;
+    }
+
+    private static boolean overlap(int c1, int b1, int[] s1, int c2, int b2, int[] s2) {
+        if (c1 + s1[0] <= c2 || c2 + s2[0] <= c1) return false;
+        if (s1[1] == FULL || s2[1] == FULL) return true;
+        return b1 == b2;
+    }
+
+    /**
+     * Scambio (14/12): il riquadro a sulla cella (col, bottom) copre un solo altro riquadro b. Se a può andare nel
+     * posto di b e b nel posto di a senza uscire e senza toccare altri, ritorna {b, colA, bassoA, colB, bassoB}
+     * (come Object[]: View, Integer...); altrimenti null.
+     */
+    Object[] swapPlan(View a, int col, boolean bottom) {
+        int[] sa = spanOf(a), pa = pos.get(a);
+        if (pa == null) return null;
+        View b = null;
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            int[] p = pos.get(v);
+            if (v == a || p == null || v.getVisibility() == GONE) continue;
+            if (!overlap(col, bottom ? 1 : 0, sa, p[0], p[1], spanOf(v))) continue;
+            if (b != null) return null;           // ne copre più d'uno: niente scambio
+            b = v;
+        }
+        if (b == null) return null;
+        int[] sb = spanOf(b), pb = pos.get(b);
+        // a può prendere la cella scelta o la colonna di b; b il posto di a, allineato a sinistra o a destra
+        int[] aCols = {Math.max(0, Math.min(COLS - sa[0], col)), pb[0]};
+        int[] bCols = {pa[0], pa[0] + sa[0] - sb[0]};
+        for (int ca : aCols) {
+            for (int cb : bCols) {
+                if (ca < 0 || cb < 0 || ca + sa[0] > COLS || cb + sb[0] > COLS) continue;
+                boolean ba = sa[1] == HALF && (ca == col ? bottom : pb[1] == 1);
+                boolean bb = sb[1] == HALF && pa[1] == 1;
+                if (sa[1] == HALF && sb[1] == FULL) bb = false;
+                if (overlap(ca, ba ? 1 : 0, sa, cb, bb ? 1 : 0, sb)) continue;
+                if (!fits2(a, b, ca, ba, sa[0], sa[1]) || !fits2(a, b, cb, bb, sb[0], sb[1])) continue;
+                return new Object[]{b, ca, ba, cb, bb};
+            }
+        }
+        return null;
+    }
+
     /** come sopra, nella tabella data (svuotata qui); skip può essere null */
     private boolean[][] occupied(View skip, boolean[][] busy) {
         for (boolean[] col : busy) col[0] = col[1] = false;

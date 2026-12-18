@@ -31,7 +31,7 @@ import java.io.InputStream;
  * La vista scelta resta finché l'utente non la cambia (anche quando la home si ricostruisce).
  */
 public final class CarViewsView extends View {
-    private static int current;          // vista scelta: resta anche se la scheda si ricostruisce
+    private static int current = -1;     // vista scelta: resta anche se la scheda si ricostruisce; -1 = ancora da leggere dalle preferenze
 
     private final File dir;
     private int count;
@@ -86,7 +86,9 @@ public final class CarViewsView extends View {
             }
         }
         decoder = new Handler(decoderThread.getLooper());
-        lightsOn = new Prefs(c).car3dLights();
+        Prefs pr = new Prefs(c);
+        lightsOn = pr.car3dLights();
+        if (current < 0) current = pr.carView();   // 18/12/2026: la vista resta salvata a ogni accensione
         shadowPaint.setColor(0xFF000000);
         readMeta();
         setClickable(true);
@@ -153,6 +155,7 @@ public final class CarViewsView extends View {
         Bitmap cur = cache.get("v" + current);
         prev = cur != null ? current : -1;
         current = (current + 1) % count;
+        new Prefs(getContext()).setCarView(current);
         fadeStart = SystemClock.uptimeMillis();
         request(current);
         request((current + 1) % count);      // quella dopo, pronta per il prossimo tocco

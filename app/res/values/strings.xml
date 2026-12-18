@@ -11,12 +11,26 @@
     <string name="log_upload_error">Log not sent (%1$s): trying again later</string>
     <string name="log_upload_off" formatted="false">Automatic logs off: only Send now sends one</string>
     <string name="log_upload_nokey" formatted="false">This version can\'t send logs</string>
-    <string name="anon_title" formatted="false">Send diagnostic reports (anonymous)</string>
-    <string name="anon_sub" formatted="false">Off by default. Launcher version, status and errors with a random code; no plate, location, names, numbers, Wi-Fi networks</string>
-    <string name="anon_ask_title" formatted="false">Anonymous diagnostic reports</string>
-    <string name="anon_ask_msg" formatted="false">Do you want to help improve the launcher? If you agree, an anonymous report is sent at power-on and after an error (at most 6 times a day): launcher version, status and errors, with a random code. It contains no plate, VIN, location, names, phone numbers, Wi-Fi or Bluetooth networks. You can change your mind in Settings › System › Diagnostics and logs.</string>
+    <string name="anon_title" formatted="false">Diagnostic report sending (anonymous)</string>
+    <string name="anon_sub" formatted="false">Off by default. Never position (GPS), photos, videos, number plate, VIN, name, e-mail</string>
+    <string name="anon_auto_title" formatted="false">Automatic reporting on malfunction</string>
+    <string name="problem_title" formatted="false">Report a problem</string>
+    <string name="problem_sub" formatted="false">Sends the anonymous report to the developer</string>
+    <string name="problem_btn" formatted="false">Report</string>
+    <string name="problem_off" formatted="false">Sending is off: turn on «Diagnostic report sending (anonymous)»</string>
+    <string name="problem_sent_btn" formatted="false">Sent ✓</string>
+    <string name="problem_sent_at">Anonymous report sent at %1$s · code %2$s. Thank you.</string>
+    <string name="problem_limit" formatted="false">Today\'s limit reached: try again tomorrow</string>
+    <string name="problem_failed">Sending failed: %1$s</string>
+    <string name="anon_ask_title" formatted="false">Contribute to improving Rivela MG4 Launcher?</string>
+    <string name="anon_ask_msg" formatted="false">With your consent, the launcher sends the developer a short anonymous report when you tap «Report» and, automatically, when it detects a malfunction (e.g. a crash).
+
+Sent: launcher and firmware version, settings, event log, errors.
+Never sent: position (GPS), photos, videos, number plate, VIN, name, e-mail.
+
+This choice can be changed at any time: Settings › System › Diagnostics and logs.</string>
     <string name="anon_ask_no" formatted="false">No, thanks</string>
-    <string name="anon_ask_yes" formatted="false">Yes, send</string>
+    <string name="anon_ask_yes" formatted="false">Yes, enable sending</string>
     <string name="btn_back" formatted="false">Back</string>
     <string name="btn_check" formatted="false">Check now</string>
     <string name="btn_install">Install %1$s</string>
@@ -193,6 +207,10 @@
     <string name="log_saved_usb" formatted="false">Log written to the USB stick too:</string>
     <string name="log_saved" formatted="false">Log written to:</string>
     <string name="log_usb_hint" formatted="false">Want it on a USB stick? Plug one in and tap Write log again.</string>
+    <string name="data_where_row" formatted="false">Your data</string>
+    <string name="data_where_sub">Consumption, charging, trips, tyres, services and reminders are saved in the car\'s storage, in the folder %3$s (%1$s): they stay even if you uninstall the launcher. %2$s</string>
+    <string name="data_where_never" formatted="false">There is no copy on a USB stick yet: use «Save to USB».</string>
+    <string name="data_where_last">Last copy on USB: %1$s.</string>
     <string name="backup_title" formatted="false">USB backup</string>
     <string name="backup_row" formatted="false">Settings and records</string>
     <string name="backup_sub" formatted="false">Copies settings, wallpapers, consumption, charging, tyres and logs to the USB stick. «Restore» puts them back after a reinstall</string>
@@ -303,8 +321,6 @@
     <string name="net_block_nodialog_msg" formatted="false">This radio does not allow the VPN consent: the 4G block cannot turn on.</string>
     <string name="net_block_app" formatted="false">Block</string>
     <string name="net_block_app_on" formatted="false">Blocked</string>
-    <string name="set_aa_call_banner" formatted="false">Hide the MG banner in Android Auto</string>
-    <string name="set_aa_call_banner_sub" formatted="false">With MG4Link, hides the MG banner and status pill when a call comes in.</string>
     <string name="upd_checked_today">last check today at %1$s</string>
     <string name="upd_checked_day">last check on %1$s at %2$s</string>
     <string name="log_send_title" formatted="false">Send the log now</string>

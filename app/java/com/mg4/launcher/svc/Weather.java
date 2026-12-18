@@ -92,6 +92,9 @@ public final class Weather {
         } catch (Throwable e) {
             Diag.error("meteo.posizione", e.toString());
         }
+        // 14/12: il GPS dell'auto in ascolto (CarLocation) può essere più recente dell'ultima nota del sistema
+        Location live = CarLocation.last();
+        if (live != null && (best == null || live.getTime() > best.getTime())) best = live;
         SharedPreferences s = sp(c);
         if (best != null) {
             s.edit().putFloat("meteo.lat", (float) best.getLatitude()).putFloat("meteo.lon", (float) best.getLongitude()).apply();
@@ -105,6 +108,39 @@ public final class Weather {
         }
         Diag.put("meteo.posizione", "nessuna posizione salvata");
         return null;
+    }
+
+    /** distanza in km tra due punti (approssimata, basta per decidere se rifare il meteo) */
+    private static double km(double la1, double lo1, double la2, double lo2) {
+        float[] r = new float[1];
+        Location.distanceBetween(la1, lo1, la2, lo2, r);
+        return r[0] / 1000.0;
+    }
+
+    /**
+     * 14/12: true se l'auto è a più di 10 km dal punto dell'ultimo meteo scaricato: il riquadro e la schermata
+     * rifanno il meteo anche se i dati sono ancora «freschi» (prima si aspettavano 30 minuti, e in autostrada
+     * si cambia provincia molto prima). Solo lettura, non salva niente.
+     */
+    public static boolean moved(Context c) {
+        SharedPreferences s = sp(c);
+        if (!s.contains("meteo.fLat")) return false;
+        Location best = CarLocation.last();
+        try {
+            LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+            for (String p : lm.getProviders(true)) {
+                try {
+                    @SuppressWarnings("MissingPermission") Location l = lm.getLastKnownLocation(p);
+                    if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                } catch (SecurityException ignored) {
+                    // permesso non ancora concesso: la prima fetch lo chiede
+                }
+            }
+        } catch (Throwable e) {
+            Diag.error("meteo.spostato", e.toString());
+        }
+        if (best == null) return false;
+        return km(best.getLatitude(), best.getLongitude(), s.getFloat("meteo.fLat", 0), s.getFloat("meteo.fLon", 0)) > 10;
     }
 
     /** 1.0.1.130: per il meteo (thread di sfondo): se non c'è nessuna posizione la si chiede adesso */
@@ -192,11 +228,16 @@ public final class Weather {
         String body = get(url);
         Data d = parse(new JSONObject(body));
         String place = placeName(ll[0], ll[1]);
-        if (place.isEmpty()) place = sp(c).getString("meteo.luogo", "");
+        SharedPreferences s = sp(c);
+        double away = s.contains("meteo.fLat") ? km(ll[0], ll[1], s.getFloat("meteo.fLat", 0), s.getFloat("meteo.fLon", 0)) : 0;
+        // 14/12: il vecchio nome si tiene solo se si è fermi; se ci si è spostati un nome sbagliato è peggio di nessun nome
+        if (place.isEmpty() && away < 10) place = s.getString("meteo.luogo", "");
         d.place = place;
         d.fetchedAt = System.currentTimeMillis();
-        sp(c).edit().putString("meteo.json", body).putString("meteo.luogo", place).putLong("meteo.ora", d.fetchedAt).apply();
-        Diag.put("meteo.ultimo", place + " · " + Math.round(d.temp) + "° · codice " + d.code);
+        s.edit().putString("meteo.json", body).putString("meteo.luogo", place).putLong("meteo.ora", d.fetchedAt)
+                .putFloat("meteo.fLat", (float) ll[0]).putFloat("meteo.fLon", (float) ll[1]).apply();
+        Diag.put("meteo.ultimo", place + " · " + Math.round(d.temp) + "° · codice " + d.code
+                + String.format(Locale.ROOT, " · %.3f, %.3f · spostato %.0f km", ll[0], ll[1], away));
         return d;
     }
 
