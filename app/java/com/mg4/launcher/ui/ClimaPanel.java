@@ -27,6 +27,8 @@ import com.mg4.launcher.svc.VehicleClient;
  */
 final class ClimaPanel {
     private static final int GLASS_BLUE = 0xFF1F6BFF, GLASS_OFF = 0x29FFFFFF, WHITE = 0xFFFFFFFF, DIM = 0xB3FFFFFF;
+    // colori dei tasti accesi: arancio se scalda, blu se raffredda (gli stessi della barra ventola)
+    private static final int HEAT = 0xFFFF7A1F, COOL = 0xFF2FB6FF;
     private static final long IDLE_MS = 8000;
     private static final int TILE_W = 224, TILE_H = 168, GAP = 12, BAR_H = 112;
 
@@ -205,20 +207,21 @@ final class ClimaPanel {
         return b;
     }
 
-    private void setOn(LinearLayout b, boolean on) {
+    private void setOn(LinearLayout b, boolean on, int litColor) {
+        int col = on ? litColor : GLASS_OFF;
         Object tag = b.getTag();
-        if (tag != null && (Boolean) tag == on) return;
-        b.setTag(on);
-        b.setBackground(Ui.pressable(c, on ? GLASS_BLUE : GLASS_OFF, 32, t));
+        if (tag != null && (Integer) tag == col) return;
+        b.setTag(col);
+        b.setBackground(Ui.pressable(c, col, 32, t));
     }
 
-    /** vetro sfumato con bordo chiaro, come il pannello dei popup (giorno e notte come la home) */
+    /** vetro sfumato grigio neutro (senza dominante viola) con bordo chiaro; giorno e notte come la home */
     private Drawable cardBg() {
         float night = NewHomeView.nightMix();
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{
-                NewHomeView.mixArgb(0xF06B4FA0, 0xF0182A5C, night), NewHomeView.mixArgb(0xF0A770A8, 0xF0101C40, night)});
+                NewHomeView.mixArgb(0xE64A4D52, 0xE6222428, night), NewHomeView.mixArgb(0xE6373A3F, 0xE6161719, night)});
         g.setCornerRadius(Ui.dp(c, 30));
-        g.setStroke(Math.max(1, Ui.dp(c, 1)), NewHomeView.mixArgb(0x59FFFFFF, 0x40A0BEFF, night));
+        g.setStroke(Math.max(1, Ui.dp(c, 1)), NewHomeView.mixArgb(0x59FFFFFF, 0x40FFFFFF, night));
         return g;
     }
 
@@ -279,17 +282,36 @@ final class ClimaPanel {
         if (s == null || !s.connected) return;
         last = s;
         boolean on = s.hvacPower == 1;
-        setOn(autoTile, on && s.autoOn == 1);
-        setOn(acTile, on && s.acOn == 1);
+        // scalda o raffredda: temperatura voluta contro quella dell'abitacolo (17 = LO, 33 = HI).
+        // La temperatura interna dall'auto non è letta (insideTemp resta NaN): senza quella si confronta con l'esterna,
+        // che vale anche in AUTO (voluta 19° con fuori 7° = l'auto sta scaldando)
+        int mode = 0;
+        String why = "spento";
+        if (on && s.acTemp > 0) {
+            if (s.acTemp >= 33) { mode = 1; why = "HI"; }
+            else if (s.acTemp <= 17) { mode = -1; why = "LO"; }
+            else if (!Float.isNaN(s.insideTemp)) {
+                mode = s.acTemp > s.insideTemp + 0.5f ? 1 : s.acTemp < s.insideTemp - 0.5f ? -1 : 0;
+                why = "interna " + s.insideTemp;
+            } else if (s.outsideTemp > -9000f) {
+                mode = s.acTemp > s.outsideTemp + 1f ? 1 : s.acTemp < s.outsideTemp - 1f ? -1 : 0;
+                why = "esterna " + s.outsideTemp;
+            } else why = "nessun confronto (interna e esterna non lette)";
+        }
+        Diag.putQuiet("clima.barraModo", (mode > 0 ? "scalda" : mode < 0 ? "raffredda" : "neutro") + " · voluta " + s.acTemp + " · " + why);
+        // tasti accesi: arancio se scalda, blu se raffredda, blu di serie se la differenza non è nota
+        int lit = mode > 0 ? HEAT : mode < 0 ? COOL : GLASS_BLUE;
+        setOn(autoTile, on && s.autoOn == 1, lit);
+        setOn(acTile, on && s.acOn == 1, lit);
         int loop = s.loopMode;
         if (loop >= 0 && loop <= 2) {
             loopIv.setImageResource(loop == 0 ? R.drawable.ic_ricircolo_mg_interno_grassetto
                     : loop == 1 ? R.drawable.ic_ricircolo_mg_esterno_grassetto : R.drawable.ic_ricircolo_mg_auto_grassetto);
             loopLabel.setText(loop == 0 ? tr("Interno", "Inside") : loop == 1 ? tr("Esterno", "Outside") : "Auto");
         }
-        setOn(loopTile, loop == 0);   // acceso = ricircolo dell'aria interna
+        setOn(loopTile, loop == 0, lit);   // acceso = ricircolo dell'aria interna
         boolean[] d = VehicleClient.directions(s.blowerMode);
-        for (int i = 0; i < 3; i++) setOn(dirTile[i], on && d[i]);
+        for (int i = 0; i < 3; i++) setOn(dirTile[i], on && d[i], lit);
         int air = SystemClock.uptimeMillis() < localAirUntil && localAir >= 0 ? localAir : s.autoAir >= 0 ? s.autoAir : lastAir;
         if (s.autoAir >= 0) {
             lastAir = s.autoAir;
@@ -301,7 +323,7 @@ final class ClimaPanel {
         boolean local = SystemClock.uptimeMillis() < localFanUntil && localFan > 0;
         boolean auto = !local && on && (s.autoOn == 1 || s.fanLevel == VehicleClient.FAN_AUTO);
         int lvl = local ? localFan : !on || auto ? 0 : s.fanLevel > 0 && s.fanLevel <= max ? s.fanLevel : 0;
-        fanBar.setState(lvl, max, auto, on || local);
+        fanBar.setState(lvl, max, auto, on || local, mode);
     }
 
     // ------------------------------------------------------------------ barra e tacche
@@ -333,7 +355,7 @@ final class ClimaPanel {
 
     /**
      * Barra della ventola: pillola di vetro che si riempie di blu da sinistra in proporzione al livello (con un po' di
-     * animazione), un trattino per gradino, simbolo a sinistra e numero («A» in automatica) a destra. Il livello si
+     * animazione), un trattino per gradino, ventola piccola a sinistra e grande a destra, numero («A» in automatica) al centro; arancio con luce che scorre se scalda, azzurro se raffredda. Il livello si
      * cambia toccando o trascinando il dito: la barra segue, all'auto va solo il livello nuovo. Tutto è creato una volta.
      */
     private static final class FanBar extends View {
@@ -350,6 +372,9 @@ final class ClimaPanel {
         private boolean auto, dragging;
         private float shown, target;   // frazione riempita: quella mostrata rincorre quella voluta
         private String label = "OFF";
+        private int mode;   // 1 scalda (arancio), -1 raffredda (azzurro), 0 neutro (blu)
+        private final Paint shimmer = new Paint();   // fascia di luce che scorre sul riempimento, creata una volta
+        private float bandW;
 
         FanBar(Context c) {
             super(c);
@@ -357,7 +382,7 @@ final class ClimaPanel {
             fill.setColor(GLASS_BLUE);
             tick.setColor(0x33000000);
             txt.setColor(WHITE);
-            txt.setTextAlign(Paint.Align.RIGHT);
+            txt.setTextAlign(Paint.Align.CENTER);
             txt.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 48, c.getResources().getDisplayMetrics()));
             glyph = c.getResources().getDrawable(R.drawable.clima_ventola, null).mutate();
             glyph.setTint(WHITE);
@@ -367,8 +392,10 @@ final class ClimaPanel {
 
         boolean isDragging() { return dragging; }
 
-        void setState(int lvl, int m, boolean isAuto, boolean on) {
+        void setState(int lvl, int m, boolean isAuto, boolean on, int newMode) {
             level = Math.max(0, lvl);
+            mode = newMode;
+            fill.setColor(mode > 0 ? HEAT : mode < 0 ? COOL : GLASS_BLUE);
             max = Math.max(1, m);
             auto = isAuto;
             target = auto ? 1f : Math.min(1f, level / (float) max);
@@ -381,6 +408,9 @@ final class ClimaPanel {
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
             rect.set(0, 0, w, h);
+            bandW = h * 2f;
+            shimmer.setShader(new android.graphics.LinearGradient(0, 0, bandW, 0,
+                    new int[]{0x00FFFFFF, 0x99FFFFFF, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
             clip.reset();
             float r = Math.min(w, h) * 0.2857f;   // 32 su 112, come i tasti
             clip.addRoundRect(rect, r, r, Path.Direction.CW);
@@ -423,16 +453,33 @@ final class ClimaPanel {
             cv.clipPath(clip);
             fill.setAlpha(auto ? 150 : 255);   // in automatica piena ma più tenue
             cv.drawRect(0, 0, w * shown, h, fill);
+            if (mode != 0 && shown > 0.01f && !auto || mode != 0 && auto) {
+                // luce che scorre: verso destra se scalda (aria calda in uscita), verso sinistra se raffredda
+                float fillW = w * shown;
+                float ph = (SystemClock.uptimeMillis() % 1800) / 1800f;
+                if (mode < 0) ph = 1f - ph;
+                float x = -bandW + ph * (fillW + bandW);
+                cv.save();
+                cv.clipRect(0, 0, fillW, h);
+                cv.translate(x, 0);
+                cv.drawRect(0, 0, bandW, h, shimmer);
+                cv.restore();
+                postInvalidateOnAnimation();
+            }
             for (int i = 1; i < max; i++) {
                 float x = w * i / (float) max;
                 cv.drawRect(x - 1f, 0, x + 1f, h, tick);
             }
             cv.restore();
-            int g = (int) (h * 0.64f), gx = (int) (h * 0.28f), gy = (h - g) / 2;
-            glyph.setBounds(gx, gy, gx + g, gy + g);
+            // ventola piccola all'estremo sinistro, grande a quello destro (18/12/2026, l'utente)
+            int gs = (int) (h * 0.40f), gsx = (int) (h * 0.30f), gsy = (h - gs) / 2;
+            glyph.setBounds(gsx, gsy, gsx + gs, gsy + gs);
+            glyph.draw(cv);
+            int gb = (int) (h * 0.80f), gbx = w - (int) (h * 0.22f) - gb, gby = (h - gb) / 2;
+            glyph.setBounds(gbx, gby, gbx + gb, gby + gb);
             glyph.draw(cv);
             txt.getFontMetrics(fm);
-            cv.drawText(label, w - h * 0.3f, h / 2f - (fm.ascent + fm.descent) / 2f, txt);
+            cv.drawText(label, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, txt);
         }
     }
 }

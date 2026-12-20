@@ -52,7 +52,6 @@ public final class CableProbe {
         thread.start();
         MsgProbe.start();   // chat T 30/11/2026: sonda notifiche messaggi (Bluetooth), solo log
         BtPairing.watch(c);   // chat T 01/12/2026: richiesta di abbinamento nella finestra del launcher
-        NotifProbe.sync(c);   // chat T 06/12/2026: sonda notifiche di sistema, solo se l'interruttore è acceso
     }
 
     /** dal thread principale, accanto ad {@link AaNav#stop} */

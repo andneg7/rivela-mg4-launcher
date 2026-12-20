@@ -1,6 +1,13 @@
 # Novità mostrate nel popup al primo avvio dopo un aggiornamento.
 # Una sezione per versione («# numero»), una novità per riga («- testo»). Righe brevi: è un popup in auto.
 
+# 1.0.4
+- Clima rapido: i tasti si accendono di blu se raffredda e di arancio se scalda.
+- Scheda Auto a schermo intero: l'auto resta ferma sugli 8 posti della home (un tocco passa al posto dopo); pressione lunga sull'auto apre Impostazioni › Auto.
+- Impostazioni › Auto: scegli auto Enhanced (72 viste) o Classiche (8 viste).
+- Barra della home: un'icona unica anche per ogni coppia di flussi d'aria (vetro e viso, vetro e piedi, viso e piedi).
+- La tua MG4: Pebble Black rifatto e Hunter Green a 72 viste (si scaricano di nuovo da soli).
+
 # 1.0.3
 - Clima: nel pannello rapido la ventola si regola con uno swipe sulla barra; in AUTO il tasto mostra le tre tacche dell'aria.
 - «Segnala un problema»: invio più affidabile (voci filtrate, problemi già bloccati non perdono errori nuovi).

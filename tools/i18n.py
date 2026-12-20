@@ -55,6 +55,9 @@ S = {
     "set_black_roof": ("Tetto nero", "Black roof"),
     # --- Impostazioni › Auto: allestimento al posto delle ruote (Chat B, 07/12/2026) ---
     "set_trim_title": ("Allestimento", "Trim level"),
+    # --- Impostazioni › Auto: stile dell'auto, Blender o classiche (Chat N, 20/12/2026) ---
+    "set_style_blender": ("Enhanced", "Enhanced"),
+    "set_style_classic": ("Classiche", "Classic"),
     "set_trim_18": ("cerchi 18″", "18″ wheels"),
     "set_trim_18xp": ("cerchi 18″ · pinze arancioni", "18″ wheels · orange calipers"),
     "set_trim_17": ("cerchi 17″", "17″ wheels"),

@@ -25,10 +25,19 @@ public final class CarTurnPack {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final java.util.Set<String> BUSY = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
-    /** Black Pearl (indice 1): col tetto nero o in tinta è la stessa auto, un solo pacchetto (1_1). */
+    /** Pebble Black (indice 1, prima «Black Pearl»): col tetto nero o in tinta è la stessa auto, un solo pacchetto (1_1). */
     /** «_xp» o «_17» in fondo con i cerchi X-Power o Luxury 17″ (21-22/11/2026): pacchetti releases/auto/1_1_xp.zip e
      *  1_1_17.zip, cartelle a parte. X-Power: sempre col tetto nero (CarRims.roofFor, 29/11/2026). */
-    public static String key(int colorIdx, boolean blackRoof) { return colorIdx + "_" + (CarRims.roofFor(colorIdx, blackRoof) || colorIdx == 1 ? 1 : 0) + CarRims.suffixFor(colorIdx); }
+    public static String key(int colorIdx, boolean blackRoof) {
+        String k = colorIdx + "_" + (CarRims.roofFor(colorIdx, blackRoof) || colorIdx == 1 ? 1 : 0) + CarRims.suffixFor(colorIdx);
+        return classic && hasBlender(k) ? k + "_cl" : k;
+    }
+
+    /** 20/12/2026: Impostazioni › Auto: true = auto classiche (8 viste) anche dove c'è la versione Blender (72 viste). */
+    public static volatile boolean classic;
+
+    /** Pacchetti rifatti con Blender (72 viste, versione 7): le classiche stanno in releases/auto/&lt;chiave&gt;_cl.zip. */
+    public static boolean hasBlender(String key) { return "7_1_xp".equals(key) || "1_1_xp".equals(key) || "3_1_xp".equals(key) || "4_1_xp".equals(key); }
 
     public static File dir(Context c, String key) { return new File(c.getFilesDir(), "giro/" + key); }
 
@@ -43,8 +52,18 @@ public final class CarTurnPack {
     /** C'è un pacchetto completo sul disco, anche vecchio (meta.json si scrive per ultimo). */
     public static boolean present(Context c, String key) { return new File(dir(c, key), "meta.json").isFile(); }
 
+    /**
+     * Versione minima per quel pacchetto. I pacchetti con i cerchi X-Power e le 72 viste rese con Blender (versione 7):
+     * Volcano Orange 7_1_xp (19/12/2026), Pebble Black 1_1_xp, Medal Silver 3_1_xp e Hunter Green 4_1_xp (20/12/2026). Gli altri restano
+     * alla 5, quindi non si riscaricano.
+     */
+    public static int minVersion(String key) {
+        if ("1_1_xp".equals(key)) return 8;   // 20/12/2026: Pebble Black rifatto (pavimento come l'argento, fascio che non sbianca il suolo): chi ha la 7 lo riscarica
+        return hasBlender(key) ? 7 : VERSION;
+    }
+
     /** Pacchetto completo e aggiornato. */
-    public static boolean ready(Context c, String key) { return present(c, key) && version(c, key) >= VERSION; }
+    public static boolean ready(Context c, String key) { return present(c, key) && version(c, key) >= minVersion(key); }
 
     private static int version(Context c, String key) {
         try (java.io.FileInputStream in = new java.io.FileInputStream(new File(dir(c, key), "meta.json"))) {
@@ -69,6 +88,8 @@ public final class CarTurnPack {
                 byte[] zip = download(repo, token, "releases/auto/" + key + ".zip");
                 unpack(c, key, zip);
                 Diag.put("giro.pacchetto." + key, "scaricato, " + (zip.length / 1024) + " KB");
+                // nel repository c'è ancora il pacchetto vecchio: si tiene, ma l'errore evita di riscaricarlo a ogni giro
+                if (version(c, key) < minVersion(key)) throw new Exception("pacchetto non ancora aggiornato (versione " + version(c, key) + ")");
             } catch (Exception e) {
                 err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 Diag.error("giro.pacchetto." + key, err);

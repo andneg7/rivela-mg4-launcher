@@ -685,7 +685,15 @@ public final class SettingsView extends FrameLayout {
         left.addView(roofRow, Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, dp(7), 0, dp(8)));
 
         // 1.0.1.109: auto in 2D (immagine dal modello 3D); targa scritta sull'auto
-        addLabel(left, it ? "Auto in home" : "Car on home", true);
+        // 20/12/2026 (l'utente): scelta tra le auto rifatte con Blender (72 viste) e le classiche (8 viste), sulla stessa riga
+        // del titolo (la colonna sinistra ha 28 px liberi: 14 + 44 + 8 = 66 al posto dei 44 del solo titolo)
+        LinearLayout styleHead = Ui.row(c);
+        styleHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView styleTitle = text((it ? "Auto in home" : "Car on home").toUpperCase(L.locale()), 15, true, Ui.MEDIUM);
+        styleTitle.setLetterSpacing(1.4f / 15f);
+        styleHead.addView(styleTitle, Ui.lpWeight(0, -2, 1));
+        styleHead.addView(carStyleChoice(c));
+        left.addView(styleHead, Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, dp(14), 0, dp(8)));
         addRow(left, row(it ? "Mostra l'auto" : "Show the car",
                 it ? "Spenta: icona semplice" : "Off: simple icon",
                 toggle(prefs.car3dHome(), on -> {
@@ -2238,7 +2246,7 @@ public final class SettingsView extends FrameLayout {
         // 26/11/2026 (chat N): impostazioni, registri e log su chiavetta USB, e ritorno (svc/UsbBackup)
         addLabel(col, L.s(R.string.backup_title), true);
         // 14/12/2026 (chat E, tester BarbyMax): dove stanno consumi, ricariche, viaggi, gomme e tagliandi
-        LinearLayout whereRow = row(L.s(R.string.data_where_row), L.f(R.string.data_where_sub, "…", dataLastText(c), com.mg4.launcher.svc.DocsFile.DIR.getAbsolutePath()), new View(c));
+        LinearLayout whereRow = row(L.s(R.string.data_where_row), L.f(R.string.data_where_sub, "…", dataLastText(c), com.mg4.launcher.svc.DocsFile.DIR.getAbsolutePath()), spacer0(c));   // prima new View(c): senza misure prendeva tutta la riga e il testo restava a larghezza zero (riquadro vuoto)
         TextView whereSub = (TextView) ((ViewGroup) whereRow.getChildAt(0)).getChildAt(1);
         whereSub.setSingleLine(false);
         addRow(col, whereRow);
@@ -2272,14 +2280,6 @@ public final class SettingsView extends FrameLayout {
         addRow(col, subRow(SUB_OFFICINA, offSub));
         addRow(col, subRow(SUB_DIAG, it ? "Invio log, salva su USB, memoria interna, stato dei servizi auto"
                 : "Log upload, save to USB, internal storage, car services status"));
-        // 29/11/2026 (l'utente): pulsante «cattura schermo» nella riga in alto della home, foto mandata con i log
-        addRow(col, row(it ? "Pulsante cattura schermo" : "Screenshot button",
-                it ? "In alto nella home: fotografa lo schermo e lo manda con i log. Spento di serie"
-                        : "At the top of the home: takes a picture of the screen and sends it with the logs. Off by default",
-                toggle(prefs.showScreenshotButton(), on -> {
-                    prefs.setShowScreenshotButton(on);
-                    host.settingsChanged(false);
-                })));
         String obdName = com.mg4.launcher.svc.Obd.deviceName(app);
         addRow(col, subRow(SUB_OBD, obdName.isEmpty() ? (it ? "Dongle Bluetooth per leggere la salute della batteria"
                 : "Bluetooth dongle to read the battery health") : obdName + (it ? " · salute della batteria" : " · battery health")));
@@ -2375,15 +2375,7 @@ public final class SettingsView extends FrameLayout {
             addRow(content, sendRow);
         }
         logSaveBtn = button(L.s(R.string.btn_save), BT_GLASS, v -> saveLog());
-        // Coordinatore 06/12/2026 (l'utente «sposta»): l'interruttore della sonda notifiche sta nella riga «Salva», come il nome
-        // del tester accanto a «Invia adesso»: una riga in meno e il riquadro del log non perde 78 px (spenta di serie)
-        LinearLayout saveBtns = Ui.row(c);
-        saveBtns.addView(Ui.oneLine(text(itm ? "Sonda notifiche di sistema" : "System notifications probe", 17, true, Ui.REGULAR)),
-                Ui.margins(Ui.lp(-2, -2), 0, 0, dp(12), 0));
-        saveBtns.addView(toggle(com.mg4.launcher.svc.NotifProbe.enabled(c), on -> com.mg4.launcher.svc.NotifProbe.setEnabled(getContext(), on)),
-                Ui.margins(Ui.lp(dp(88), dp(48)), 0, 0, dp(20), 0));
-        saveBtns.addView(logSaveBtn);
-        LinearLayout sr = row(L.s(R.string.save_log), L.s(R.string.save_log_sub), saveBtns);
+        LinearLayout sr = row(L.s(R.string.save_log), L.s(R.string.save_log_sub), logSaveBtn);
         logSaveSub = (TextView) ((ViewGroup) sr.getChildAt(0)).getChildAt(1);
         addRow(content, sr);
         addLabel(content, L.s(R.string.set_diag_title), true);
@@ -3045,6 +3037,34 @@ public final class SettingsView extends FrameLayout {
      * .cs: scelta a pillole su vetro, la selezionata blu. Toccare quella già scelta non fa niente, tranne
      * {@code again} (es. "Altra app" del tasto 360, che riapre l'elenco); -1 = nessuna.
      */
+    /** 20/12/2026: scelta compatta (alta 44) «Blender / Classiche» per lo stile dell'auto; vale per i colori che hanno
+     *  entrambe le versioni (Arancione, Pebble Black, Argento), gli altri restano com'erano. */
+    private LinearLayout carStyleChoice(Context c) {
+        boolean blender = prefs.carBlender();
+        String[] names = {L.s(R.string.set_style_blender), L.s(R.string.set_style_classic)};
+        LinearLayout r = Ui.row(c);
+        r.setPadding(dp(4), dp(4), dp(4), dp(4));
+        r.setBackground(fill(CS_D, CS_N, 22));
+        for (int i = 0; i < 2; i++) {
+            final boolean wantBlender = i == 0;
+            boolean on = wantBlender == blender;
+            TextView b = on ? Ui.text(c, names[i], 18, WHITE, Ui.MEDIUM) : text(names[i], 18, false, Ui.MEDIUM);
+            b.setGravity(Gravity.CENTER);
+            b.setSingleLine(true);
+            b.setPadding(dp(18), 0, dp(18), 0);
+            b.setBackground(on ? press(Ui.round(BLUE, dp(16)), 16) : press(null, 16));
+            b.setClickable(true);
+            b.setOnClickListener(v -> {
+                if (wantBlender == prefs.carBlender()) return;
+                prefs.setCarBlender(wantBlender);
+                host.settingsChanged(false);
+                showSection(section);
+            });
+            r.addView(b, Ui.margins(new LinearLayout.LayoutParams(-2, dp(36)), i == 0 ? 0 : dp(4), 0, 0, 0));
+        }
+        return r;
+    }
+
     private LinearLayout seg(String[] names, int sel, int again, OnChoice l) {
         Context c = getContext();
         LinearLayout r = Ui.row(c);

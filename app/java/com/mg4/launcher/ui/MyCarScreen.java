@@ -40,8 +40,15 @@ public final class MyCarScreen extends FrameLayout {
 
     private final Prefs prefs;
     private final FrameLayout carBox;
+    /** 19/12/2026: la scheda è a schermo intero; i contenuti di prima stanno qui, nella stessa area di prima (1872 × 535, sotto la riga di stato) */
+    private final FrameLayout body;
+    // 19/12 (l'utente): ingresso dei testi dai lati (colonna sinistra da sinistra, destra da destra, striscia dati in dissolvenza)
+    private View vLeft, vRight, vStrip, vMk;
+    private final java.util.ArrayList<View> extraLeft = new java.util.ArrayList<>();
+    private final TextView[] specVal = new TextView[6];
     private CarTurnView turn;          // non più usata dal 18/11/2026 (resta per la colonna di destra: null = tutte le gomme)
     private CarViewsView views;
+    private Runnable carLongPress;   // 20/12/2026: pressione lunga sull'auto = selezioni dell'auto (la imposta la home)
     private Car3DView still;
     private final TextView[] left = new TextView[3];
     /** 22/11/2026 (utente, proposta A): salute della batteria (SOH dal dongle OBD) accanto alla carica (SOC). */
@@ -78,20 +85,34 @@ public final class MyCarScreen extends FrameLayout {
         return com.mg4.launcher.L.it() ? it : en;
     }
 
+    /** Pressione lunga sull'auto (solo con le 72 viste); vale anche dopo un cambio di colore. */
+    public void setCarLongPress(Runnable r) {
+        carLongPress = r;
+        if (views != null) views.setStudioLongPress(r);
+    }
+
     public MyCarScreen(Context c, Prefs prefs) {
         super(c);
         this.prefs = prefs;
+        // 19/12/2026 (l'utente): schermo intero, sfondo studio; l'auto occupa tutto lo schermo e si disegna a modo suo
+        // (CarViewsView.setStudio); i contenuti di prima stanno in «body», alla stessa posizione di prima
+        setBackground(new StudioBg());
         carBox = new FrameLayout(c);
-        LayoutParams cl = new LayoutParams(-1, -1);
-        cl.setMargins(dp(330), dp(40), dp(330), dp(40));
-        addView(carBox, cl);
+        addView(carBox, new LayoutParams(-1, -1));
+        body = new FrameLayout(c);
+        body.setClipChildren(false);     // i testi entrano da fuori del riquadro
+        setClipChildren(false);
+        LayoutParams bl = new LayoutParams(-1, -1);
+        bl.setMargins(dp(24), dp(66), dp(24), dp(119));
+        addView(body, bl);
 
         chips = new ChipLayer(c);
-        addView(chips, new LayoutParams(-1, -1));
+        body.addView(chips, new LayoutParams(-1, -1));
 
         String[] lk = {tr("BATTERIA", "BATTERY"), tr("AUTONOMIA", "RANGE"), tr("TOTALE", "ODOMETER")};   // 11/12/2026 (l'utente): tolta la temperatura esterna
         LinearLayout leftCol = column(c, lk, left, false);
-        addView(leftCol, colParams(Gravity.START));
+        body.addView(leftCol, colParams(Gravity.START));
+        vLeft = leftCol;
         // 19/11/2026: colonna di destra = le 4 gomme attorno alla sagoma dall'alto (20/11: tolto il clima, richiesta dell'utente)
         LinearLayout rc = new LinearLayout(c);
         rc.setOrientation(LinearLayout.VERTICAL);
@@ -121,7 +142,8 @@ public final class MyCarScreen extends FrameLayout {
         showService();
         LayoutParams rl = new LayoutParams(-2, -1, Gravity.END | Gravity.TOP);
         rl.setMargins(0, dp(10), dp(20), dp(40));   // 80 → 10: la vista cresce di 70 in alto, il fondo resta dov'era
-        addView(rc, rl);
+        body.addView(rc, rl);
+        vRight = rc;
 
         // 23/11/2026 (chat B, richiesta dell'utente): manuale di uso e manutenzione, tocco = pannello ManualView. In basso a
         // sinistra, sotto i valori (a destra gomme e tagliando occupano già tutta l'altezza)
@@ -138,9 +160,12 @@ public final class MyCarScreen extends FrameLayout {
         mk.setClickable(true);
         mk.setOnClickListener(v -> openManual());
         LayoutParams mkl = new LayoutParams(-2, dp(56), Gravity.BOTTOM | Gravity.START);
-        mkl.leftMargin = dp(32);
-        mkl.bottomMargin = dp(12);
+        // 19/12 (l'utente): il tasto Manuale toccava il testo del Tagliando; ora sta in basso accanto alla X (x 130, y 631–687),
+        // fuori da «body», così sotto la fascia dei contenuti
+        mkl.leftMargin = dp(164);
+        mkl.bottomMargin = dp(33);
         addView(mk, mkl);
+        vMk = mk;
 
         // 11/12/2026 (l'utente): badge «MG4» (sfondo trasparente) in basso a destra (280×62, +100%), nell'angolo ora libero
         android.widget.ImageView badge = new android.widget.ImageView(c);
@@ -148,21 +173,75 @@ public final class MyCarScreen extends FrameLayout {
         badge.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         LayoutParams bgl = new LayoutParams(dp(280), dp(62), Gravity.BOTTOM | Gravity.END);
         bgl.setMargins(0, 0, dp(32), dp(16));
-        addView(badge, bgl);
+        body.addView(badge, bgl);
 
         hint = Ui.text(c, tr("‹   TRASCINA PER GIRARE L'AUTO   ›", "‹   DRAG TO TURN THE CAR   ›"), 15, 0x99FFFFFF, semi(c));
         hint.setLetterSpacing(0.14f);
         LayoutParams hl = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         hl.bottomMargin = dp(26);
-        addView(hint, hl);
+        body.addView(hint, hl);
 
         status = Ui.text(c, "", 14, 0x99FFFFFF, semi(c));
         status.setLetterSpacing(0.08f);
         LayoutParams sl = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         sl.bottomMargin = dp(26);
-        addView(status, sl);
+        body.addView(status, sl);
 
+        buildSpecs(c);
         applyCarLook();
+    }
+
+    // ---- striscia dei dati tecnici in basso (19/12/2026, l'utente: «un po' come su GT7»)
+
+    /**
+     * Sei voci con l'etichetta piccola sopra e il valore in grande: colore, potenza, coppia, trazione, peso, batteria.
+     * Larghezze delle voci (compresi 20 px di spazio): 340 / 250 / 160 / 180 / 160 / 140; a 1920×720 la striscia sta
+     * tra x 300 e x 1510 e y 616–690. Caso peggiore (inglese, «XPOWER Hunter Green» a 24 sp): resta spazio.
+     */
+    private void buildSpecs(Context c) {
+        String[] lab = {tr("COLORE", "COLOUR"), tr("POTENZA", "POWER"), tr("COPPIA", "TORQUE"), tr("TRAZIONE", "DRIVE"),
+                tr("PESO", "WEIGHT"), tr("BATTERIA", "BATTERY")};
+        int[] w = {340, 250, 160, 180, 160, 140};
+        int total = 0;
+        for (int x : w) total += x;
+        LinearLayout strip = new LinearLayout(c);
+        strip.setOrientation(LinearLayout.VERTICAL);
+        View line = new View(c);
+        line.setBackgroundColor(0x6678808C);
+        strip.addView(line, new LinearLayout.LayoutParams(dp(total - 20), 1));
+        LinearLayout row = Ui.row(c);
+        for (int i = 0; i < lab.length; i++) {
+            LinearLayout col = new LinearLayout(c);
+            col.setOrientation(LinearLayout.VERTICAL);
+            TextView k = Ui.oneLine(Ui.text(c, lab[i], 15, SOFT, semi(c)));
+            k.setLetterSpacing(0.15f);
+            col.addView(k, new LinearLayout.LayoutParams(-2, -2));
+            specVal[i] = Ui.oneLine(Ui.text(c, "", 24, WHITE, semi(c)));
+            col.addView(specVal[i], new LinearLayout.LayoutParams(-2, -2));
+            row.addView(col, new LinearLayout.LayoutParams(dp(w[i]), -2));
+        }
+        strip.addView(row, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, dp(10), 0, 0));
+        LayoutParams sl = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        sl.setMargins(dp(424), 0, 0, dp(30));
+        addView(strip, sl);
+        vStrip = strip;
+    }
+
+    /**
+     * Dati dell'auto scelta: Luxury 64 kWh (150 kW, 250 Nm, posteriore, 1.672 kg) oppure XPOWER (320 kW, 600 Nm,
+     * integrale, 1.810 kg); batteria 64 kWh per tutte. Dati dichiarati dal costruttore: il peso cambia secondo il
+     * mercato, da controllare sul libretto. L'XPOWER è l'allestimento con i cerchi X-Power (o l'Hunter Green).
+     */
+    private void showSpecs() {
+        if (specVal[0] == null) return;
+        int ci = prefs.carColorIndex();
+        boolean xp = com.mg4.launcher.svc.CarRims.styleFor(getContext(), ci) == com.mg4.launcher.svc.CarRims.XPOWER;
+        specVal[0].setText(Prefs.CAR_COLORS[ci]);
+        specVal[1].setText(xp ? tr("320 kW · 435 CV", "320 kW · 435 hp") : tr("150 kW · 204 CV", "150 kW · 204 hp"));
+        specVal[2].setText(xp ? "600 Nm" : "250 Nm");
+        specVal[3].setText(xp ? tr("Integrale", "All-wheel") : tr("Posteriore", "Rear-wheel"));
+        specVal[4].setText(xp ? tr("1.810 kg", "1,810 kg") : tr("1.672 kg", "1,672 kg"));
+        specVal[5].setText("64 kWh");
     }
 
     private int dp(float v) { return Ui.dp(getContext(), v); }
@@ -250,6 +329,7 @@ public final class MyCarScreen extends FrameLayout {
     public void applyCarLook() {
         com.mg4.launcher.svc.CarRims.init(getContext());
         int ci = prefs.carColorIndex();
+        showSpecs();
         boolean roof = prefs.blackRoof();
         String key = CarTurnPack.key(ci, roof);
         if (key.equals(packKey) && (views != null || still != null)) {
@@ -274,6 +354,8 @@ public final class MyCarScreen extends FrameLayout {
             CarViewsView v = new CarViewsView(getContext(), pd, null);
             if (v.isReady()) {
                 views = v;
+                v.setStudioLongPress(carLongPress);
+                v.setStudio(true);   // 19/12/2026: giro lento automatico e trascinamento col dito (solo pacchetto 72 viste)
                 carBox.addView(v, new LayoutParams(-1, -1));
                 status.setText("");
                 hint.setVisibility(GONE);
@@ -312,11 +394,11 @@ public final class MyCarScreen extends FrameLayout {
     private void openService() {
         if (servicePanel != null) return;
         servicePanel = new TagliandoView(getContext(), tagliando, () -> {
-            removeView(servicePanel);
+            body.removeView(servicePanel);
             servicePanel = null;
             showService();
         });
-        addView(servicePanel, new LayoutParams(-1, -1));
+        body.addView(servicePanel, new LayoutParams(-1, -1));
     }
 
     // ---- registro del cambio gomme (chat B, 26/11/2026)
@@ -351,11 +433,11 @@ public final class MyCarScreen extends FrameLayout {
     private void openTyreLog() {
         if (tyrePanel != null) return;
         tyrePanel = new TyreLogView(getContext(), tyreLog, () -> {
-            removeView(tyrePanel);
+            body.removeView(tyrePanel);
             tyrePanel = null;
             showTyreLog();
         });
-        addView(tyrePanel, new LayoutParams(-1, -1));
+        body.addView(tyrePanel, new LayoutParams(-1, -1));
     }
 
     // ---- manuale (chat B, 23/11/2026)
@@ -363,13 +445,60 @@ public final class MyCarScreen extends FrameLayout {
     private void openManual() {
         if (manualPanel != null) return;
         manualPanel = new ManualView(getContext(), prefs, () -> {
-            removeView(manualPanel);
+            body.removeView(manualPanel);
             manualPanel = null;
         });
-        addView(manualPanel, new LayoutParams(-1, -1));
+        body.addView(manualPanel, new LayoutParams(-1, -1));
     }
 
     // ---- dati
+
+    /** Altri elementi della colonna di sinistra che entrano con essa (titolo e X, messi da fuori). */
+    void addLeftEntry(View v) { extraLeft.add(v); }
+
+    // ---- ingresso dai lati (19/12/2026, l'utente): 0,75 s, rallenta alla fine; la destra parte 0,12 s dopo; la striscia dati sale in dissolvenza
+
+    private static final long ENTRY_MS = 750;
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        post(this::playEntry);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stopEntry();
+        super.onDetachedFromWindow();
+    }
+
+    private void slideIn(View v, float fromDp, long delay) {
+        if (v == null) return;
+        v.animate().cancel();
+        v.setTranslationX(dp((int) fromDp));
+        v.setAlpha(0f);
+        v.animate().translationX(0f).alpha(1f).setStartDelay(delay).setDuration(ENTRY_MS)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
+    }
+
+    private void playEntry() {
+        slideIn(vLeft, -430, 0);
+        slideIn(vMk, -430, 0);
+        for (View v : extraLeft) slideIn(v, -430, 0);
+        slideIn(vRight, 470, 120);
+        if (vStrip != null) {
+            vStrip.animate().cancel();
+            vStrip.setAlpha(0f);
+            vStrip.animate().alpha(1f).setStartDelay(350).setDuration(600).start();
+        }
+    }
+
+    /** Ferma le animazioni e rimette tutto al suo posto (alla chiusura della scheda). */
+    private void stopEntry() {
+        View[] all = {vLeft, vMk, vRight, vStrip};
+        for (View v : all) if (v != null) { v.animate().cancel(); v.setTranslationX(0f); v.setAlpha(1f); }
+        for (View v : extraLeft) { v.animate().cancel(); v.setTranslationX(0f); v.setAlpha(1f); }
+    }
 
     public void onVehicle(VehicleClient.State s) {
         if (s == null) return;

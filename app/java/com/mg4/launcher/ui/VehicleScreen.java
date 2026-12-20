@@ -36,8 +36,8 @@ import java.util.List;
  */
 public final class VehicleScreen extends LinearLayout {
     private static final int WHITE = 0xFFFFFFFF, SUB = 0xD9FFFFFF, DIM = 0xA6FFFFFF, BLUE = 0xFF1F6BFF;
-    /** vetro scuro (scelto dall'utente): viola scuro al 38%, bordo bianco tenue; di notte blu notte */
-    private static final int GLASS_DAY = 0x612E164E, GLASS_NIGHT = 0x6B0A1030, LINE_DAY = 0x38FFFFFF, LINE_NIGHT = 0x2EB4C8FF;
+    /** vetro scuro neutro come i widget della home (stesso colore di NewHomeView.GLASS), bordo bianco tenue; di notte blu notte */
+    private static final int GLASS_DAY = 0x73101828, GLASS_NIGHT = 0x6B0A1030, LINE_DAY = 0x38FFFFFF, LINE_NIGHT = 0x2EB4C8FF;
     private static final int CHIP = 0x1FFFFFFF;
     private static final int UNKNOWN = Integer.MIN_VALUE;
     private static final long POLL_MS = 2000, HOLD_MS = 4000;

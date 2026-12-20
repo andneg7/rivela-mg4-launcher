@@ -5,14 +5,20 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
+import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.LruCache;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -29,6 +35,10 @@ import java.io.InputStream;
  * Le 8 immagini sono rese apposta (angoli esatti) e stanno nel pacchetto dell'auto girevole (CarTurnPack, versione 4:
  * file vNN.webp e campo «viste» di meta.json), con le luci vere e il numero di targa sopra la targa che si vede.
  * La vista scelta resta finché l'utente non la cambia (anche quando la home si ricostruisce).
+ * 19/12/2026: pacchetto «72 viste» (meta.json versione 7, rese con Blender, una ogni 5°): le immagini hanno già riflessi,
+ * ombra e pavimento, quindi qui non si aggiunge niente (niente CarFx/CarShadow). Il tocco passa alla vista di 45° dopo
+ * facendo girare l'auto per le viste in mezzo; luci accese, fascio (sommato allo schermo), frecce e retronebbia sono
+ * livelli a parte (l_on, l_beam, l_turnL, l_turnR, l_fog) disegnati solo a auto ferma.
  */
 public final class CarViewsView extends View {
     private static int current = -1;     // vista scelta: resta anche se la scheda si ricostruisce; -1 = ancora da leggere dalle preferenze
@@ -40,11 +50,73 @@ public final class CarViewsView extends View {
     private JSONObject lightOff;
     private boolean ok;
 
+    // ---- pacchetto 72 viste (versione 7)
+    private boolean hd;
+    private int hdN, hdStep;                  // numero di viste e viste fra due «posti» (n / 8)
+    private int hdPos;                        // vista mostrata a riposo
+    private int spinFrom, spinTo = -1, spinSteps;
+    private long spinT0;
+    private static final long HD_FRAME_MS = 28;
+    private static final String[] HD_LAYERS = {"on", "beam", "turnL", "turnR", "fog"};
+    private float[][][] hdOff;                // per vista e livello: x, y nella cornice resa (null = livello assente)
+    private Bitmap lastBmp;
+    private float lastScale = 1f;
+    private final Paint beamPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    // ---- modalità studio (19/12/2026, l'utente): scheda «La tua MG4» a schermo intero. L'auto gira piano da sola, nello
+    // stesso verso, e si forza col dito (trascinando a sinistra gira nello stesso verso del giro automatico, a destra
+    // torna indietro); al rilascio continua per inerzia e riprende il giro lento. Solo con il pacchetto 72 viste.
+    private boolean studio;
+    private boolean autoOn;                    // giro lento automatico: vale solo fino al primo tocco (poi ferma finché non lo giri tu)
+    // posizione (in viste, con la virgola), velocità (viste al secondo) e punto da raggiungere (l'auto insegue il dito
+    // con una velocità massima)
+    private float sPos, sSpeed, sTarget;
+    private long sT;
+    private boolean dragging;
+    // 20/12/2026 (l'utente): pressione lunga sull'auto a schermo intero = apre le selezioni dell'auto (Impostazioni › Auto)
+    private Runnable studioLongPress;
+    private boolean longPending;
+    private final Runnable longFire = () -> {
+        longPending = false;
+        if (!studio || studioLongPress == null) return;
+        dragging = false;
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        studioLongPress.run();
+    };
+    private float dragX0, dragPos0, dragLastX, dragVel;
+    private long dragLastT;
+    private float studioLastPos;
+    private int studioIdx = -1, studioPrev = -1;
+    private long studioFadeT0;
+    private static final long STUDIO_FADE_MS = 110;
+    private static final float STUDIO_FAST = 6f;          // sopra le 6 viste al secondo niente dissolvenza
+    private static final float STUDIO_SPEED = 3f;        // 15° al secondo: un giro in 24 s
+    private static final float STUDIO_MAX_SPEED = 9f;    // limite assoluto: 45° al secondo; sopra, le viste non fanno in tempo a decodificarsi
+    private static final float STUDIO_FLICK_MAX = 3f;    // al rilascio l'auto percorre al massimo 3 viste in più (15°)
+    private static final float STUDIO_DP_PER_VIEW = 20f;  // 20 px di trascinamento = una vista (5°)
+    // misure del modello 3D reso con la stessa camera in tutti i colori, in frazione della cornice (crop): centro
+    // dell'auto 0,503 della larghezza, base dei pneumatici 0,803 dell'altezza, auto più larga (vista laterale) 0,864
+    private static final float ST_CX = 0.503f, ST_BASE = 0.803f, ST_W = 0.864f;
+    /** ritaglio di riferimento delle 72 viste (quello del Volcano Orange, su cui sono misurate le costanti ST_*) */
+    private static final float HD_REF_X = 46, HD_REF_Y = 115, HD_REF_W = 1179, HD_REF_H = 605;
+
     private int prev = -1;
     private long fadeStart;
     private static final long FADE_MS = 220;
 
     private final Paint bp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    /** terzo stop (piccolo trapezio tra i due semispoiler): visibile solo nella vista da dietro dritta (indice 3), coordinate nell'immagine */
+    private static final int REAR_VIEW = 3;
+    private final Path stopPath = new Path();
+    private final Path hdStopPath = new Path();
+    /** riquadro (x0, y0, x1, y1) della lamella posteriore dentro un livello freccia delle 72 viste, calcolato una volta per livello */
+    private final java.util.HashMap<String, int[]> hdBox = new java.util.HashMap<>();
+    private final Paint stopPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** lamelle degli angoli: metà alta = frecce (gialle), metà bassa = stop (la stessa immagine della freccia, tinta di rosso) */
+    private final Paint stopTint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    {
+        stopTint.setColorFilter(new android.graphics.PorterDuffColorFilter(Color.rgb(255, 40, 30), android.graphics.PorterDuff.Mode.SRC_IN));
+    }
     private final Matrix m = new Matrix();
     private final LruCache<String, Bitmap> cache;
     private final java.util.Set<String> pending = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
@@ -67,7 +139,8 @@ public final class CarViewsView extends View {
     /** Il pacchetto ha le 8 viste? */
     public static boolean hasViews(File packDir) {
         try {
-            return readJson(new File(packDir, "meta.json")).optJSONObject("viste") != null;
+            JSONObject o = readJson(new File(packDir, "meta.json"));
+            return o.optJSONObject("viste") != null || (o.optInt("versione", 1) >= 7 && o.optJSONArray("viste") != null);
         } catch (Exception e) {
             return false;
         }
@@ -110,6 +183,10 @@ public final class CarViewsView extends View {
     private void readMeta() {
         try {
             JSONObject o = readJson(new File(dir, "meta.json"));
+            if (o.optInt("versione", 1) >= 7 && o.optJSONArray("viste") != null) {
+                readMetaHd(o);
+                return;
+            }
             JSONObject v = o.getJSONObject("viste");
             JSONArray ya = v.getJSONArray("yaw");
             count = ya.length();
@@ -132,6 +209,57 @@ public final class CarViewsView extends View {
         }
     }
 
+    /** Pacchetto 72 viste: «crop» e posizioni dei livelli sono nella cornice resa (come le targhe). */
+    private void readMetaHd(JSONObject o) throws Exception {
+        JSONArray va = o.getJSONArray("viste");
+        hdN = va.length();
+        hdStep = Math.max(1, hdN / 8);
+        JSONArray cr = o.getJSONArray("crop");
+        cropX = (float) cr.getDouble(0);
+        cropY = (float) cr.getDouble(1);
+        cropW = (float) cr.getDouble(2) - cropX;
+        cropH = (float) cr.getDouble(3) - cropY;
+        plate = new float[hdN][];
+        plateR = new float[hdN][];
+        hdOff = new float[hdN][HD_LAYERS.length][];
+        for (int i = 0; i < hdN; i++) {
+            JSONObject e = va.getJSONObject(i);
+            plate[i] = quad(e.optJSONObject("targaAnt"));
+            plateR[i] = quad(e.optJSONObject("targaPost"));
+            JSONObject lv = e.optJSONObject("livelli");
+            if (lv == null) continue;
+            for (int k = 0; k < HD_LAYERS.length; k++) {
+                JSONArray a = lv.optJSONArray(HD_LAYERS[k]);
+                if (a != null) hdOff[i][k] = new float[]{(float) a.optDouble(0), (float) a.optDouble(1)};
+            }
+        }
+        hdBox.clear();
+        hd = true;
+        count = 8;                                   // i «posti» del tocco: 3/4 ant. sx, laterale sx, … , frontale
+        beamPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
+        ok = hdN >= 8 && cropW > 0;
+        if (current >= count) current = 0;
+        hdPos = slotIdx(current);
+    }
+
+    /** Quadrilatero della targa nella cornice resa; null se non si vede in quella vista. */
+    private static float[] quad(JSONObject t) {
+        if (t == null || !t.optBoolean("visible", false)) return null;
+        JSONArray q = t.optJSONArray("quad");
+        if (q == null || q.length() < 4) return null;
+        float[] r = new float[8];
+        for (int k = 0; k < 4; k++) {
+            JSONArray pt = q.optJSONArray(k);
+            if (pt == null) return null;
+            r[k * 2] = (float) pt.optDouble(0);
+            r[k * 2 + 1] = (float) pt.optDouble(1);
+        }
+        return r;
+    }
+
+    /** Vista del pacchetto per il «posto» 0..7: 45°, 90°, … 315° e per ultimo 0° (frontale). */
+    private int slotIdx(int slot) { return ((slot + 1) * hdStep) % hdN; }
+
     private static float[][] quads(JSONArray a) throws Exception {
         if (a == null) return null;
         float[][] r = new float[a.length()][];
@@ -152,6 +280,7 @@ public final class CarViewsView extends View {
     /** Vista successiva (tocco). */
     public void next() {
         if (!ok) return;
+        if (hd) { nextHd(); return; }
         Bitmap cur = cache.get("v" + current);
         prev = cur != null ? current : -1;
         current = (current + 1) % count;
@@ -200,8 +329,17 @@ public final class CarViewsView extends View {
     private float[] layout() {
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0 || cropW <= 0) return null;
-        float s = Math.min(w / cropW, h / cropH) * 0.96f;
-        return new float[]{s, (w - cropW * s) / 2f - cropX * s, (h - cropH * s) / 2f - cropY * s};
+        // 72 viste: la camera è la stessa per tutti i colori ma il ritaglio cambia (il Pebble Black riflette sul pavimento
+        // per tutta la larghezza): scala e posizione si calcolano su un ritaglio fisso, così l'auto ha la stessa misura
+        float x = hd ? HD_REF_X : cropX, y = hd ? HD_REF_Y : cropY, cw = hd ? HD_REF_W : cropW, ch = hd ? HD_REF_H : cropH;
+        if (studio) {
+            // auto più larga = 0,484 della larghezza dello schermo, centro a 0,487 w, base dei pneumatici a 0,8125 h
+            float st = 0.484f * w / (ST_W * cw);
+            float ox = 0.487f * w - ST_CX * cw * st, oy = 0.8125f * h - ST_BASE * ch * st;
+            return new float[]{st, ox - x * st, oy - y * st};
+        }
+        float s = Math.min(w / cw, h / ch) * 0.96f;
+        return new float[]{s, (w - cw * s) / 2f - x * s, (h - ch * s) / 2f - y * s};
     }
 
     @Override
@@ -209,6 +347,7 @@ public final class CarViewsView extends View {
         if (!ok) return;
         float[] L = layout();
         if (L == null) return;
+        if (hd) { if (studio) drawStudio(c, L); else drawHd(c, L); return; }
         request(current);
         Bitmap cur = cache.get("v" + current);
         float t = prev < 0 ? 1f : Math.min(1f, (SystemClock.uptimeMillis() - fadeStart) / (float) FADE_MS);
@@ -242,9 +381,455 @@ public final class CarViewsView extends View {
                 c.drawBitmap(lb, m, bp);
             }
         }
+        if ((litMask & 32) != 0) drawBrakeLights(c, L, view, alpha);
         drawPlate(c, L, plate, view);
         drawPlate(c, L, plateR, view);
         bp.setAlpha(255);
+    }
+
+    // ---- modalità studio: giro lento e trascinamento
+
+    /** Accende la modalità studio (solo con il pacchetto 72 viste; auto ferma, 8 posti come la home, tocco = posto dopo). */
+    public void setStudio(boolean on) {
+        if (!hd || on == studio) return;
+        studio = on;
+        sPos = hdPos;
+        sSpeed = STUDIO_SPEED;
+        sTarget = sPos;
+        autoOn = false;          // 20/12/2026: l'auto resta ferma
+        sT = 0;
+        dragging = false;
+        if (on) {
+            setOnClickListener(null);
+            setOnLongClickListener(null);
+            cache.resize(Math.max(cache.maxSize(), 24 << 20));   // 3 viste intere (2,85 MB l'una) + 13 a mezza risoluzione (0,7 MB)
+            cache.evictAll();    // le viste già lette non hanno i bordi sfumati
+        }
+        invalidate();
+    }
+
+    /** Azione della pressione lunga in modalità studio (il dito fermo; se si trascina l'auto non scatta). */
+    public void setStudioLongPress(Runnable r) {
+        studioLongPress = r;
+    }
+
+    private void cancelLong() {
+        longPending = false;
+        removeCallbacks(longFire);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        if (!studio) return super.onTouchEvent(e);
+        // 20/12/2026 (l'utente): l'auto resta ferma e ha gli stessi 8 posti della home: tocco = posto dopo,
+        // pressione lunga = selezioni dell'auto (niente più giro automatico né trascinamento)
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                dragging = true;
+                dragX0 = e.getX();
+                if (studioLongPress != null) {
+                    longPending = true;
+                    postDelayed(longFire, ViewConfiguration.getLongPressTimeout());
+                }
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (longPending && Math.abs(e.getX() - dragX0) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) cancelLong();
+                return true;
+            case MotionEvent.ACTION_UP: {
+                boolean tap = dragging;     // la pressione lunga scattata mmette dragging a false
+                cancelLong();
+                boolean still = Math.abs(e.getX() - dragX0) <= ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                dragging = false;
+                if (tap && still) nextStudio();
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                cancelLong();
+                dragging = false;
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    /** Tocco in modalità studio: l'auto va al posto dopo (uno degli 8) per la strada in avanti, poi resta ferma. */
+    private void nextStudio() {
+        if (!ok) return;
+        current = (current + 1) % count;
+        new Prefs(getContext()).setCarView(current);
+        int to = slotIdx(current);
+        float fwd = (((to - sPos) % hdN) + hdN) % hdN;
+        sTarget = sPos + fwd;
+        prefetchHd(to);
+        invalidate();
+    }
+
+    private void drawStudio(Canvas c, float[] L) {
+        long now = SystemClock.uptimeMillis();
+        float dt = sT == 0 ? 0f : Math.min(0.05f, (now - sT) / 1000f);
+        sT = now;
+        if (autoOn) {
+            sSpeed += (STUDIO_SPEED - sSpeed) * Math.min(1f, dt * 2.5f);
+            sPos += sSpeed * dt;
+            sTarget = sPos;
+        } else {
+            // l'auto insegue il punto del dito (o dove finisce la spinta) con una velocità massima: così segue sempre le viste
+            // già decodificate e non salta; arrivata, resta ferma
+            float d = sTarget - sPos;
+            d -= hdN * Math.round(d / hdN);                 // strada più corta sul giro
+            float step = Math.max(-STUDIO_MAX_SPEED * dt, Math.min(STUDIO_MAX_SPEED * dt, d));
+            sPos += step;
+            sTarget = sPos + (d - step);
+            sSpeed = dt > 0 ? step / dt : 0f;
+        }
+        sPos = ((sPos % hdN) + hdN) % hdN;
+        // vista più vicina alla posizione; al cambio, dissolvenza breve dalla vista di prima (niente «fantasma»: con il
+        // trascinamento veloce si passa da una vista all'altra senza dissolvenza)
+        int i0 = ((int) Math.floor(sPos + 0.5f)) % hdN;
+        float moved = dt > 0 ? Math.abs(sPos - studioLastPos) / dt : 0f;
+        if (moved > hdN / 2f * 20f) moved = 0f;             // salto per il giro completo (0 ↔ 71)
+        studioLastPos = sPos;
+        if (studioIdx < 0) studioIdx = i0;
+        if (i0 != studioIdx) {
+            studioPrev = moved > STUDIO_FAST ? -1 : studioIdx;
+            studioIdx = i0;
+            studioFadeT0 = now;
+        }
+        float fa = studioPrev < 0 ? 1f : Math.min(1f, (now - studioFadeT0) / (float) STUDIO_FADE_MS);
+        if (fa >= 1f) studioPrev = -1;
+        hdPos = studioIdx;
+        float s = L[0];
+        float ox = L[1] + cropX * s, oy = L[2] + cropY * s;
+        if (studioPrev >= 0) drawIdx(c, s, ox, oy, studioPrev, 255);
+        boolean drawn = drawIdx(c, s, ox, oy, studioIdx, studioPrev >= 0 ? Math.round(255 * fa) : 255);
+        if (!drawn && lastBmp != null) {          // vista non ancora pronta: resta quella di prima
+            m.reset();
+            m.postScale(s * lastScale, s * lastScale);
+            m.postTranslate(ox, oy);
+            bp.setAlpha(255);
+            c.drawBitmap(lastBmp, m, bp);
+        }
+        bp.setAlpha(255);
+        drawHdLights(c, L, studioIdx);      // luci come nella home, anche mentre l'auto gira (prima a schermo intero restava spenta)
+        drawPlate(c, L, plate, hdPos);
+        drawPlate(c, L, plateR, hdPos);
+        if (litMask != 0) for (int k = -2; k <= 3; k++) prefetchLayers(((i0 + k) % hdN + hdN) % hdN);
+        // viste pronte in anticipo nel verso del giro (e una indietro per il trascinamento al contrario)
+        // come nella home: tante viste a mezza risoluzione (decodifica veloce, 4 volte più leggere) davanti e dietro, e a piena
+        // risoluzione solo quella corrente e le due vicine; così nel giro non si trova mai una vista ancora da decodificare
+        for (int k = -6; k <= 6; k++) requestHd(((i0 + k) % hdN + hdN) % hdN, false);
+        for (int k = -1; k <= 1; k++) requestHd(((i0 + k) % hdN + hdN) % hdN, true);
+        // da ferma non si ridisegna di continuo (salvo vista in attesa di decodifica o dissolvenza in corso)
+        boolean busy = autoOn || dragging || Math.abs(sTarget - sPos) > 0.001f || studioPrev >= 0 || !drawn;
+        if (busy && getWindowVisibility() == VISIBLE) postInvalidateOnAnimation();
+    }
+
+    private boolean drawIdx(Canvas c, float s, float ox, float oy, int idx, int alpha) {
+        Bitmap b = cache.get("h" + idx);
+        float sc = 1f;
+        if (b == null) { b = cache.get("q" + idx); sc = 2f; }
+        if (b == null) return false;
+        if (alpha >= 255) { lastBmp = b; lastScale = sc; }
+        bp.setAlpha(alpha);
+        m.reset();
+        m.postScale(s * sc, s * sc);
+        m.postTranslate(ox, oy);
+        c.drawBitmap(b, m, bp);
+        return true;
+    }
+
+    // ---- pacchetto 72 viste (Blender)
+
+    private void nextHd() {
+        if (spinTo >= 0) { hdPos = spinTo; spinTo = -1; }      // nuovo tocco durante il giro: si salta alla fine
+        spinFrom = hdPos;
+        current = (current + 1) % count;
+        new Prefs(getContext()).setCarView(current);
+        spinTo = slotIdx(current);
+        spinSteps = ((spinTo - spinFrom) % hdN + hdN) % hdN;
+        spinT0 = SystemClock.uptimeMillis();
+        requestHd(spinTo, true);
+        prefetchHd(spinTo);
+        invalidate();
+    }
+
+    /** Pronte in anticipo: la vista del prossimo posto a piena risoluzione e quelle in mezzo piccole (servono solo durante il giro). */
+    private void prefetchHd(int fromIdx) {
+        requestHd(fromIdx, true);
+        requestHd((fromIdx + hdStep) % hdN, true);
+        for (int k = 1; k < hdStep; k++) requestHd((fromIdx + k) % hdN, false);
+    }
+
+    private void requestHd(int idx, boolean full) {
+        final String key = (full ? "h" : "q") + idx;
+        if (cache.get(key) != null || !pending.add(key)) return;
+        final String file = "v" + fname(idx) + ".webp";
+        final boolean soft = studio;
+        decoder.post(() -> {
+            Bitmap b = null;
+            try {
+                BitmapFactory.Options op = new BitmapFactory.Options();
+                if (!full) op.inSampleSize = 2;
+                op.inMutable = soft;
+                b = BitmapFactory.decodeFile(new File(dir, file).getPath(), op);
+                if (soft && b != null) featherShadow(b, full ? 1 : 2);
+            } catch (Throwable t) {
+                com.mg4.launcher.svc.Diag.error("viste.immagine", file + ": " + t);
+            }
+            final Bitmap fb = b;
+            post(() -> {
+                pending.remove(key);
+                if (fb != null && soft == studio) cache.put(key, fb);   // letta prima dello schermo intero: si rilegge
+                invalidate();
+            });
+        });
+    }
+
+    /**
+     * 19/12/2026 (l'utente, «su certe angolazioni si vede lo stacco»): l'ombra a terra delle 72 viste arriva fino al bordo
+     * dell'immagine e a schermo intero si vede il riquadro. Si sfuma a zero verso sinistra, destra e basso, sul thread
+     * che legge le immagini. La sfumatura è piena sull'ombra leggera (alfa fino a 80) e sparisce in modo continuo verso i
+     * pixel pieni: l'auto resta com'è e non nasce nessun contorno.
+     * Fasce in pixel dell'immagine intera: 160 ai lati, 130 in basso.
+     */
+    private static void featherShadow(Bitmap b, int sample) {
+        int w = b.getWidth(), h = b.getHeight(), side = 160 / sample, bottom = 130 / sample;
+        if (w <= 2 * side || h <= bottom) return;
+        int[] row = new int[w];
+        float[] wx = new float[w];
+        for (int x = 0; x < w; x++) wx[x] = smooth(Math.min(x, w - 1 - x) / (float) side);
+        for (int y = 0; y < h; y++) {
+            float wy = smooth((h - 1 - y) / (float) bottom);
+            b.getPixels(row, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x++) {
+                int a = row[x] >>> 24;
+                if (a == 0) continue;
+                float k = wx[x] * wy;
+                if (k < 1f) {
+                    float keep = k + (1f - k) * smooth(Math.max(0f, (a - 80) / 175f));
+                    row[x] = (row[x] & 0x00FFFFFF) | (Math.round(a * keep) << 24);
+                }
+            }
+            b.setPixels(row, 0, w, 0, y, w, 1);
+        }
+    }
+
+    private static float smooth(float t) {
+        return t >= 1f ? 1f : t * t * (3f - 2f * t);
+    }
+
+    private void drawHd(Canvas c, float[] L) {
+        float s = L[0];
+        float ox = L[1] + cropX * s, oy = L[2] + cropY * s;
+        int idx = hdPos;
+        boolean spinning = spinTo >= 0;
+        if (spinning) {
+            int k = (int) ((SystemClock.uptimeMillis() - spinT0) / HD_FRAME_MS) + 1;
+            if (k >= spinSteps) { hdPos = spinTo; idx = hdPos; spinTo = -1; spinning = false; }
+            else idx = (spinFrom + k) % hdN;
+        }
+        Bitmap b = cache.get("h" + idx);
+        float sc = 1f;
+        if (b == null) { b = cache.get("q" + idx); sc = 2f; }
+        if (b != null) { lastBmp = b; lastScale = sc; }
+        else { b = lastBmp; sc = lastScale; }          // vista non ancora pronta: resta quella di prima
+        if (b != null) {
+            bp.setAlpha(255);
+            m.reset();
+            m.postScale(s * sc, s * sc);
+            m.postTranslate(ox, oy);
+            c.drawBitmap(b, m, bp);
+        }
+        if (spinning) { postInvalidateOnAnimation(); return; }
+        requestHd(idx, true);
+        drawHdLights(c, L, idx);
+        drawPlate(c, L, plate, idx);
+        drawPlate(c, L, plateR, idx);
+    }
+
+    /** Luci vere sopra la vista idx (fari, fascio, frecce, retronebbia, stop): le usa la home e la scheda a schermo intero. */
+    private void drawHdLights(Canvas c, float[] L, int idx) {
+        if (litMask == 0) return;
+        if ((litMask & 1) != 0) { drawLayer(c, L, idx, 0, bp); drawLayer(c, L, idx, 1, beamPaint); }
+        if ((litMask & 4) != 0) drawLayer(c, L, idx, 2, bp);
+        if ((litMask & 8) != 0) drawLayer(c, L, idx, 3, bp);
+        if ((litMask & 16) != 0) drawLayer(c, L, idx, 4, bp);
+        if ((litMask & 32) != 0) drawHdBrake(c, L, idx);
+    }
+
+    /** Studio: legge in sottofondo i livelli luce delle viste vicine, così nel giro non si decodifica sul thread dello schermo. */
+    private void prefetchLayers(int idx) {
+        for (int layer = 0; layer < 5; layer++) {
+            boolean need = layer == 0 || layer == 1 ? (litMask & 1) != 0
+                    : layer == 2 ? (litMask & 36) != 0 : layer == 3 ? (litMask & 40) != 0 : (litMask & 48) != 0;
+            if (!need || hdOff[idx][layer] == null) continue;
+            final String key = "L" + layer + "_" + idx;
+            final String pk = "p" + key;
+            if (cache.get(key) != null || !pending.add(pk)) continue;
+            final int fl = layer, fi = idx;
+            decoder.post(() -> {
+                layerBmp(fi, fl);
+                post(() -> pending.remove(pk));
+            });
+        }
+    }
+
+    /** Livello a parte (luci accese, fascio, frecce, retronebbia): piccolo, si legge subito dal disco la prima volta. */
+    private void drawLayer(Canvas c, float[] L, int idx, int layer, Paint p) {
+        float[] off = hdOff[idx][layer];
+        Bitmap lb = off == null ? null : layerBmp(idx, layer);
+        if (lb == null) return;
+        m.reset();
+        m.postScale(L[0], L[0]);
+        m.postTranslate(L[1] + off[0] * L[0], L[2] + off[1] * L[0]);
+        c.drawBitmap(lb, m, p);
+    }
+
+    private Bitmap layerBmp(int idx, int layer) {
+        String key = "L" + layer + "_" + idx;
+        Bitmap lb = cache.get(key);
+        if (lb == null) {
+            try { lb = BitmapFactory.decodeFile(new File(dir, "l_" + HD_LAYERS[layer] + "_v" + fname(idx) + ".webp").getPath()); }
+            catch (Throwable t) { com.mg4.launcher.svc.Diag.error("viste.livello", key + ": " + t); }
+            if (lb == null) return null;
+            cache.put(key, lb);
+        }
+        return lb;
+    }
+
+    /** Riquadro della lamella (colonne con almeno 5 pixel pieni: scarta i pezzetti isolati); null se troppo bassa per essere una lamella. */
+    private int[] lamellaBox(Bitmap lb, String key) {
+        int[] r = hdBox.get(key);
+        if (r != null) return r.length == 0 ? null : r;
+        int w = lb.getWidth(), h = lb.getHeight();
+        int[] px = new int[w * h];
+        lb.getPixels(px, 0, w, 0, 0, w, h);
+        int x0 = w, x1 = -1, y0 = h, y1 = -1;
+        for (int x = 0; x < w; x++) {
+            int n = 0;
+            for (int y = 0; y < h; y++) if ((px[y * w + x] >>> 24) > 40) n++;
+            if (n < 5) continue;
+            for (int y = 0; y < h; y++) {
+                if ((px[y * w + x] >>> 24) <= 40) continue;
+                if (x < x0) x0 = x;
+                x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+        }
+        r = (x1 < 0 || y1 - y0 < 12) ? new int[0] : new int[]{x0, y0, x1 + 1, y1 + 1};
+        hdBox.put(key, r);
+        return r.length == 0 ? null : r;
+    }
+
+    /**
+     * Stop in frenata nelle 72 viste: metà bassa della lamella posteriore rossa (la metà alta resta alla freccia) nelle viste
+     * con la parte posteriore visibile (da 90° a 270°) e, da dietro quasi dritto (175°-185°), il terzo stop
+     * al centro (x = centro del retronebbia). Altre angolazioni: solo le lamelle.
+     */
+    private void drawHdBrake(Canvas c, float[] L, int idx) {
+        if (idx < 18 || idx > 54) return;   // 90°-270°: fuori da qui i livelli freccia contengono anche frecce davanti e strisce laterali
+        float s = L[0];
+        stopTint.setAlpha(255);
+        for (int layer = 2; layer <= 3; layer++) {
+            float[] off = hdOff[idx][layer];
+            Bitmap lb = off == null ? null : layerBmp(idx, layer);
+            if (lb == null) continue;
+            int[] b = lamellaBox(lb, "B" + layer + "_" + idx);
+            if (b == null) continue;
+            float x = L[1] + off[0] * s, y = L[2] + off[1] * s;
+            m.reset();
+            m.postScale(s, s);
+            m.postTranslate(x, y);
+            c.save();
+            c.clipRect(x + b[0] * s, y + (b[1] + b[3]) / 2f * s, x + b[2] * s, y + b[3] * s);
+            c.drawBitmap(lb, m, stopTint);
+            c.restore();
+        }
+        if (idx >= 35 && idx <= 37) {
+            Bitmap fog = layerBmp(idx, 4);
+            if (fog == null) return;
+            float cx = hdOff[idx][4][0] + fog.getWidth() / 2f - cropX;   // coordinate dell'immagine ritagliata
+            drawHdThirdStop(c, L, cx);
+        }
+    }
+
+    /** terzo stop delle 72 viste (misurato sulla vista da dietro, 180°): stessi tre passaggi di drawThirdStop */
+    private void drawHdThirdStop(Canvas c, float[] L, float cx) {
+        float s = L[0];
+        hdStopPath.rewind();
+        float y0 = 55, y1 = 64;   // sulla lente (misurata a 180°)   // coordinate dell'immagine ritagliata
+        hdStopPath.moveTo(cx - 17, y0); hdStopPath.lineTo(cx + 17, y0); hdStopPath.lineTo(cx + 14, y1); hdStopPath.lineTo(cx - 14, y1); hdStopPath.close();
+        c.save();
+        c.translate(L[1] + cropX * s, L[2] + cropY * s);
+        c.scale(s, s);
+        stopPaint.setColor(Color.rgb(255, 40, 30));
+        stopPaint.setStrokeJoin(Paint.Join.ROUND);
+        stopPaint.setStyle(Paint.Style.STROKE);
+        stopPaint.setStrokeWidth(10);
+        stopPaint.setAlpha(40);
+        c.drawPath(hdStopPath, stopPaint);
+        stopPaint.setStrokeWidth(5);
+        stopPaint.setAlpha(90);
+        c.drawPath(hdStopPath, stopPaint);
+        stopPaint.setStyle(Paint.Style.FILL);
+        stopPaint.setAlpha(255);
+        c.drawPath(hdStopPath, stopPaint);
+        c.restore();
+    }
+
+    /**
+     * Lamelle del fanale posteriore dentro i livelli freccia: {vista, 2 sinistra/3 destra, x0, y0, x1, y1} nel livello.
+     * Misurate sulle immagini (pacchetto colore 0, stesso disegno negli altri colori). Nei livelli larghi le frecce
+     * davanti/laterali stanno altrove: senza il riquadro si tingerebbero di rosso anche quelle.
+     */
+    private static final int[][] STOP_LAMELLAE = {
+        {1, 2, 847, 55, 881, 119}, {2, 2, 671, 44, 783, 143}, {3, 2, 0, 0, 141, 174}, {3, 3, 0, 0, 141, 174},
+        {4, 3, 37, 44, 149, 143}, {5, 3, 40, 52, 77, 120}};
+
+    /** stop in frenata: metà bassa delle lamelle degli angoli (rosse; la metà alta resta alle frecce) e, da dietro, il terzo stop */
+    private void drawBrakeLights(Canvas c, float[] L, int view, int alpha) {
+        float s = L[0];
+        stopTint.setAlpha(alpha);
+        for (int[] e : STOP_LAMELLAE) {
+            if (e[0] != view) continue;
+            Bitmap lb = light(view, e[1]);
+            JSONArray off = lightOff == null ? null : lightOff.optJSONArray(LIGHTS[e[1]] + "_v" + fname(view));
+            if (lb == null || off == null) continue;
+            float x = L[1] + (float) off.optDouble(0) * s, y = L[2] + (float) off.optDouble(1) * s;
+            m.reset();
+            m.postScale(s, s);
+            m.postTranslate(x, y);
+            c.save();
+            c.clipRect(x + e[2] * s, y + (e[3] + e[5]) / 2f * s, x + e[4] * s, y + e[5] * s);   // metà bassa del riquadro
+            c.drawBitmap(lb, m, stopTint);
+            c.restore();
+        }
+        if (view == REAR_VIEW) drawThirdStop(c, L, alpha);
+    }
+
+    /** terzo stop acceso: rettangolo rosso con alone (tre passate, senza filtri di sfocatura), tutto in coordinate dell'immagine */
+    private void drawThirdStop(Canvas c, float[] L, int alpha) {
+        if (stopPath.isEmpty()) {
+            stopPath.moveTo(641, 19); stopPath.lineTo(694, 19); stopPath.lineTo(691, 34); stopPath.lineTo(643, 34); stopPath.close();
+        }
+        float s = L[0];
+        c.save();
+        c.translate(L[1] + cropX * s, L[2] + cropY * s);
+        c.scale(s, s);
+        stopPaint.setColor(Color.rgb(255, 40, 30));
+        stopPaint.setStrokeJoin(Paint.Join.ROUND);
+        stopPaint.setStyle(Paint.Style.STROKE);
+        stopPaint.setStrokeWidth(14);
+        stopPaint.setAlpha(alpha * 40 / 255);
+        c.drawPath(stopPath, stopPaint);
+        stopPaint.setStrokeWidth(7);
+        stopPaint.setAlpha(alpha * 90 / 255);
+        c.drawPath(stopPath, stopPaint);
+        stopPaint.setStyle(Paint.Style.FILL);
+        stopPaint.setAlpha(alpha);
+        c.drawPath(stopPath, stopPaint);
+        c.restore();
     }
 
     // ---- ombra a terra
@@ -339,10 +924,15 @@ public final class CarViewsView extends View {
                 com.mg4.launcher.svc.DriveSignals.read(drv, night);
                 if (drv.lights) mask |= 1;
                 if (drv.lights || drv.parkOnly) mask |= 2;
+                if (drv.braking) mask |= 32;   // luce freno (16 resta al retronebbia delle 72 viste)
                 boolean blink = drv.live || (System.currentTimeMillis() / 350) % 2 == 0;
                 if (blink) {
                     if ((drv.turn & 1) != 0) mask |= 4;
                     if ((drv.turn & 2) != 0) mask |= 8;
+                }
+                if (hd) {       // retronebbia acceso (tasto della home): livello a parte, solo nel pacchetto 72 viste
+                    com.mg4.launcher.svc.VehicleClient vc = com.mg4.launcher.svc.VehicleClient.instance;
+                    if (vc != null && vc.last().rearFog == 1) mask |= 16;
                 }
             }
             if (mask != litMask) {
@@ -358,13 +948,16 @@ public final class CarViewsView extends View {
         super.onAttachedToWindow();
         try { com.mg4.launcher.svc.DriveSignals.start(getContext().getApplicationContext()); } catch (Throwable ignored) { }
         startPolling();
-        if (ok) request((current + 1) % count);
+        if (hd) prefetchHd(hdPos);
+        else if (ok) request((current + 1) % count);
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        cancelLong();
         stopPolling();
         cache.evictAll();
+        lastBmp = null;
         super.onDetachedFromWindow();
     }
 

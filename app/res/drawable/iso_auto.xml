@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- flusso d'aria automatico (barra in alto della home): omino come iso_viso, senza la freccia; la «A» è una scritta accanto (NewHomeView) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M31.40,8.00 a4.60,4.60 0 1,0 9.20,0 a4.60,4.60 0 1,0 -9.20,0 Z" android:fillColor="#FFFFFFFF"/>
+    <path android:pathData="M34 17 L30.5 29 L18.5 30.5 L12 43" android:strokeColor="#FFFFFFFF" android:strokeWidth="5.6" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

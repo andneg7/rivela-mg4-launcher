@@ -1,15 +1,13 @@
-# Compila l'APK pubblico, lo controlla e PUBBLICA la Release (APK allegato) con il solo GITHUB_TOKEN del workflow.
-# Parte quando su main cambia version.properties, con un tag v*, oppure a mano (Actions › Release › Run workflow).
-# L'Updater dell'app legge /releases/latest: la Release deve essere pubblicata, non una bozza.
-# Builds the public APK, checks it and publishes the GitHub Release with the APK attached (workflow GITHUB_TOKEN only).
-name: Release
+# Compila l'APK pubblico, lo controlla e lo mette in una Release in BOZZA (mai pubblicata da sola).
+# Parte quando su main cambia version.properties, oppure a mano (Actions › Release in bozza › Run workflow).
+# Builds the public APK, checks it and attaches it to a DRAFT release (never published automatically).
+name: Release in bozza
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths: [version.properties]
-    tags: ['v*']
 
 permissions:
   contents: write
@@ -66,7 +64,7 @@ jobs:
           echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "apk=$APK" >> "$GITHUB_OUTPUT"
 
-      - name: Pubblica la Release
+      - name: Release in bozza
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.check.outputs.version }}
@@ -88,12 +86,12 @@ jobs:
           } > note.md
           state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
           if [ "$state" = "false" ]; then
-            echo "La Release $TAG è già pubblicata: non la tocco."; exit 0
+            echo "La Release $TAG è già pubblicata: non la tocco."; exit 1
           elif [ "$state" = "true" ]; then
             gh release upload "$TAG" "$APK" --clobber
-            gh release edit "$TAG" --notes-file note.md --target "$GITHUB_SHA" --draft=false --latest
+            gh release edit "$TAG" --notes-file note.md --target "$GITHUB_SHA"
           else
-            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --latest \
+            gh release create "$TAG" "$APK" --draft --target "$GITHUB_SHA" \
               --title "Rivela MG4 Launcher $VERSION" --notes-file note.md
           fi
-          echo "Release pubblicata: $TAG"
+          echo "Bozza pronta: $TAG (da pubblicare a mano)"

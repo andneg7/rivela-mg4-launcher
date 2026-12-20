@@ -41,6 +41,8 @@ This choice can be changed at any time: Settings › System › Diagnostics and 
     <string name="save_log_sub" formatted="false">A full log in the car\'s storage, and on the USB stick if plugged in</string>
     <string name="set_black_roof" formatted="false">Black roof</string>
     <string name="set_trim_title" formatted="false">Trim level</string>
+    <string name="set_style_blender" formatted="false">Enhanced</string>
+    <string name="set_style_classic" formatted="false">Classic</string>
     <string name="set_trim_18" formatted="false">18″ wheels</string>
     <string name="set_trim_18xp" formatted="false">18″ wheels · orange calipers</string>
     <string name="set_trim_17" formatted="false">17″ wheels</string>

@@ -261,15 +261,5 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
-        <!-- Chat T 06/12/2026: sonda solo log delle notifiche di sistema (telefono in carica wireless); spenta di serie -->
-        <service
-            android:name=".svc.NotifProbe"
-            android:label="@string/app_name"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>

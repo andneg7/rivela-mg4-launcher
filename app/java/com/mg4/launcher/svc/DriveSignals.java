@@ -177,8 +177,48 @@ public final class DriveSignals {
         gear = (int) Math.round(num("arcsoft.avm.mCurCarGear", 1));
         turnLamp = (int) Math.round(num("arcsoft.avm.mCurCarTurnLamp", 0));
         speed = num("arcsoft.avm.mCurCarSpeed", 0);
+        updateBraking(now);
         steer = num("arcsoft.avm.mCurCarWheelAngle", 0);
     }
+
+    // ---- luce freno ricavata dalla decelerazione (la SWI68 non dà il segnale di stop): derivata della velocità, non
+    // dell'accelerometro (niente pendenze, dossi o orientamento della radio). Soglie: accesa sopra 1,3 m/s² per 200 ms,
+    // spenta sotto 0,7 m/s² (o dopo 400 ms senza frenata). Da provare in auto: log «luce.freno».
+    private static final double BRAKE_ON = 1.3, BRAKE_OFF = 0.7;
+    private static final long BRAKE_ON_MS = 200, BRAKE_HOLD_MS = 400;
+    private static double lastSpeed = -1, decel;
+    private static long lastSpeedAt, aboveSince, belowSince;
+    private static boolean braking;
+
+    private static void updateBraking(long now) {
+        if (lastSpeed < 0 || now - lastSpeedAt > 1000) {      // primo campione o lettura ferma da troppo
+            lastSpeed = speed; lastSpeedAt = now; decel = 0; aboveSince = 0; belowSince = now;
+            setBraking(false, now);
+            return;
+        }
+        double dt = (now - lastSpeedAt) / 1000.0;
+        // decelerazione in m/s² (positiva = rallenta), media mobile su circa 300 ms
+        decel += 0.4 * (((lastSpeed - speed) / 3.6) / dt - decel);
+        lastSpeed = speed; lastSpeedAt = now;
+        if (speed < 3) { aboveSince = 0; setBraking(false, now); return; }
+        if (decel >= BRAKE_ON) {
+            if (aboveSince == 0) aboveSince = now;
+            belowSince = 0;
+            if (now - aboveSince >= BRAKE_ON_MS) setBraking(true, now);
+        } else if (decel < BRAKE_OFF) {
+            aboveSince = 0;
+            if (belowSince == 0) belowSince = now;
+            if (now - belowSince >= BRAKE_HOLD_MS) setBraking(false, now);
+        }
+    }
+
+    private static void setBraking(boolean on, long now) {
+        if (on == braking) return;
+        braking = on;
+        // ogni cambio nel log, al massimo 200 per avvio (per tarare le soglie in auto)
+        if (brakeLogged < 200) { brakeLogged++; Diag.put("luce.freno", (on ? "accesa" : "spenta") + " decel=" + Math.round(decel * 100) / 100.0 + " m/s2 v=" + Math.round(speed) + " km/h"); }
+    }
+    private static int brakeLogged;
 
     /** Stato attuale per la vista 3D. */
     public static final class Now {
@@ -186,6 +226,8 @@ public final class DriveSignals {
         public double wheelDeg;
         public double kmh;
         public boolean reverse, lights;
+        /** luce freno dedotta dalla decelerazione */
+        public boolean braking;
         /** solo luci di posizione (fanali dietro accesi, fari davanti spenti) */
         public boolean parkOnly;
         /** 1 sinistra, 2 destra, 3 entrambe (quattro frecce), 0 niente */
@@ -200,6 +242,7 @@ public final class DriveSignals {
         out.wheelDeg = Math.signum(steer) * wheelAngle(steer);
         out.kmh = Math.max(0, speed);
         out.reverse = gear == 2;
+        out.braking = braking;
         // manopola: 2 anabbaglianti, 3 AUTO (accesi quando è buio, come decide il sistema), 1 posizione
         int k = knob;
         if (k >= 0) {

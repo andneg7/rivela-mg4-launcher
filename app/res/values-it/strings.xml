@@ -41,6 +41,8 @@ La scelta si può cambiare in ogni momento: Impostazioni › Sistema › Diagnos
     <string name="save_log_sub" formatted="false">Un log intero nella memoria dell\'auto, e sulla chiavetta se c\'è</string>
     <string name="set_black_roof" formatted="false">Tetto nero</string>
     <string name="set_trim_title" formatted="false">Allestimento</string>
+    <string name="set_style_blender" formatted="false">Enhanced</string>
+    <string name="set_style_classic" formatted="false">Classiche</string>
     <string name="set_trim_18" formatted="false">cerchi 18″</string>
     <string name="set_trim_18xp" formatted="false">cerchi 18″ · pinze arancioni</string>
     <string name="set_trim_17" formatted="false">cerchi 17″</string>

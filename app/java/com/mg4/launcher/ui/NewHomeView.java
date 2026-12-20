@@ -50,16 +50,11 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
 
     // stato
     private TextView clockTv, dateTv, outTv, netTv;
-    /** 29/11/2026 (l'utente): pulsante «cattura schermo» a sinistra dell'altitudine (Sistema › Avanzate) */
-    private ImageView shotIv;
-    private final Runnable shotIconBack = () -> { if (shotIv != null) shotIv.setImageResource(R.drawable.ic_cattura_schermo); };
-    /** 30/11/2026 (l'utente): lo scatto parte 300 ms dopo il tocco, quando l'effetto del dito è già sparito dalla foto */
-    private final Runnable shotTake = () -> {
-        if (shotIv == null || !com.mg4.launcher.svc.ScreenShot.take(this)) return;
-        shotIv.setImageResource(R.drawable.ic_cattura_fatta);
-        removeCallbacks(shotIconBack);
-        postDelayed(shotIconBack, 2000);
-    };
+    /** 18/12/2026 (l'utente): flussi d'aria del clima (parabrezza, viso, piedi) fra ricircolo e data, solo quelli attivi */
+    private LinearLayout flowBox;
+    private final View[] flowIv = new View[5];   // vetro, viso, piedi, «Auto» (da sola) e «tutti e tre» (icona unica)
+    private int flowShown = -1;
+    private int flowComboRes;   // disegno oggi sull'icona unica (tre flussi o una delle tre coppie)
     private TextView altTv;   // 16/11: altitudine GPS sul livello del mare, in alto, ben staccata a sinistra del ricircolo
     private LinearLayout altBox;   // simbolo della montagna + metri
     private boolean altOn;
@@ -515,19 +510,6 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         // (interno → aria esterna → automatico); effetto al tocco rotondo, nessuno sfondo
         // 16/11: contorno leggermente più spesso (icone _grassetto, ripassate di 0,4; richiesta dell'utente)
         // 16/11: altitudine GPS (richiesta dell'utente): stessa misura della pagina Impostazioni › Sistema › GPS
-        // 29/11/2026 (l'utente): foto della finestra di Rivela per la diagnostica, nel repository dei log (svc/ScreenShot).
-        // Zona da toccare 52 × 52 (alta come la riga), icona 32, 24 px a sinistra dell'altitudine; dopo il tocco una
-        // spunta per 2 s. Di serie nascosto.
-        shotIv = icon(R.drawable.ic_cattura_schermo, SUB, 52);
-        shotIv.setPadding(dp(10), dp(10), dp(10), dp(10));
-        shotIv.setClickable(true);
-        shotIv.setBackground(press(0x00000000, 26));
-        shotIv.setContentDescription(tr("Cattura schermo", "Screenshot"));
-        shotIv.setOnClickListener(v -> {
-            removeCallbacks(shotTake);
-            postDelayed(shotTake, 300);
-        });
-        shotIv.setVisibility(prefs.showScreenshotButton() ? VISIBLE : GONE);
         altBox = Ui.row(c);
         altBox.setGravity(Gravity.CENTER_VERTICAL);
         altBox.addView(icon(R.drawable.ic_altitudine, SUB, 30), Ui.margins(new LayoutParams(dp(30), dp(30)), 0, 0, dp(8), 0));
@@ -573,7 +555,6 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         // altitudine restano dove sono (il gruppo è allineato a destra). Caso peggiore col brano in corso (fino a x 644)
         // e data inglese più larga: vedi l'anteprima del thread «Chat T · posizione notifiche messaggi in home».
         r.addView(msgBox, Ui.margins(new LayoutParams(-2, -2), 0, 0, dp(24), 0));
-        r.addView(shotIv, Ui.margins(new LayoutParams(dp(52), dp(52)), 0, 0, dp(24), 0));
         r.addView(altBox, Ui.margins(new LayoutParams(-2, -2), 0, 0, dp(MSG_ALT_GAP), 0));
         loopIv = icon(R.drawable.ic_ricircolo_mg_auto_grassetto, SUB, 69);
         loopIv.setVisibility(GONE);
@@ -589,6 +570,38 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         });
         // 1.0.1.148: staccata dalla data di circa 1 cm in più (schermo 10,25": ~79 px per cm); cresce verso sinistra
         r.addView(loopIv, Ui.margins(new LayoutParams(dp(69), dp(69)), 0, 0, dp(97), 0));
+        // 18/12/2026 (l'utente): stato dei flussi del clima fra ricircolo e data, con le icone del pannello clima
+        // (iso_vetro, iso_viso, iso_piedi): 32 px, 8 px fra una e l'altra, solo quelle attive (fino a 112 px).
+        // Il vuoto fra ricircolo e data (97 px) li ospita; con tre icone serve 16 + 112 + 16 = 144 px (vedi setFlowGap)
+        flowBox = Ui.row(c);
+        flowBox.setGravity(Gravity.CENTER_VERTICAL);
+        int[] flowRes = {R.drawable.iso_vetro, R.drawable.iso_viso, R.drawable.iso_piedi, R.drawable.iso_auto};
+        for (int i = 0; i < 4; i++) {
+            if (i < 3) {
+                flowIv[i] = icon(flowRes[i], SUB, 32);
+                flowIv[i].setVisibility(GONE);
+                flowBox.addView(flowIv[i], new LayoutParams(dp(32), dp(32)));
+            } else {
+                // flusso automatico (l'utente 19/12, opzione 7): omino senza freccia + «A» scritta come nel pannello clima
+                LinearLayout ab = Ui.row(c);
+                ab.setGravity(Gravity.CENTER_VERTICAL);
+                ab.addView(icon(flowRes[3], SUB, 32), new LayoutParams(dp(32), dp(32)));
+                TextView at = Ui.oneLine(Ui.text(c, "A", 30, SUB, Ui.REGULAR));
+                at.setIncludeFontPadding(false);
+                ab.addView(at, Ui.margins(new LayoutParams(-2, -2), dp(-4), 0, 0, 0));
+                ab.setVisibility(GONE);
+                flowIv[3] = ab;
+                flowBox.addView(ab, new LayoutParams(-2, dp(32)));
+            }
+        }
+        // 19/12/2026 (l'utente): con tre flussi insieme basta una sola icona (come nel pannello clima di serie);
+        // 20/12/2026: lo stesso per ogni coppia (vetro+viso, vetro+piedi, viso+piedi), disegno scelto in onVehicle
+        flowComboRes = R.drawable.iso_tutti;
+        flowIv[4] = icon(flowComboRes, SUB, 36);
+        flowIv[4].setVisibility(GONE);
+        flowBox.addView(flowIv[4], new LayoutParams(dp(36), dp(36)));
+        flowBox.setVisibility(GONE);
+        r.addView(flowBox, Ui.margins(new LayoutParams(-2, -2), 0, 0, dp(16), 0));
         dateTv = Ui.text(c, "", 29, SUB, Ui.REGULAR);
         dateTv.setShadowLayer(dp(4), 0, dp(1.5f), 0x73000000);   // 22/11/2026: si legge anche sugli sfondi chiari
         // l'icona si allinea al centro delle cifre della data (non al riquadro del testo, che ha spazio sopra per gli accenti)
@@ -599,6 +612,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             float mid = dateTv.getTop() + dateTv.getBaseline() + cap.exactCenterY();
             float dy = mid - (loopIv.getTop() + loopIv.getHeight() / 2f);
             if (Math.abs(loopIv.getTranslationY() - dy) > 0.5f) loopIv.setTranslationY(dy);
+            flowBox.setTranslationY(dy);   // flussi alla stessa altezza del ricircolo
         });
         r.addView(dateTv, Ui.margins(new LayoutParams(-2, -2), 0, 0, dp(110), 0));
         outTv = Ui.text(c, "", 36, SUB, Ui.REGULAR);   // 20/11: +20% (era 30), richiesta dell'utente
@@ -1182,6 +1196,12 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         tempTv.setOnClickListener(v -> {
             if (prefs.climaQuickPanel()) ClimaPanel.toggle(host.overlay(), tempTv, t, vehicle, lastV);
             else openClima();   // scelta in Impostazioni › Home
+        });
+        // 19/12/2026 (l'utente): pressione lunga sulla temperatura = clima completo (a schermo intero)
+        tempTv.setOnLongClickListener(v -> {
+            ClimaPanel.close();
+            openClima();
+            return true;
         });
         l.setOnClickListener(v -> { tapAnim(l, tempTv); stepTemp(-1); });
         rr.setOnClickListener(v -> { tapAnim(rr, tempTv); stepTemp(1); });
@@ -3577,26 +3597,60 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             screen = new PhoneScreen(c, t);
         } else {
             // 1.0.1.147: «La tua MG4» con l'auto che si gira col dito e i dati dell'auto (MyCarScreen)
+            // 19/12/2026 (l'utente): a schermo intero, senza riga di stato e barra, con lo sfondo studio di MyCarScreen;
+            // titolo e dati restano dove erano (riquadro di prima: x 24, y 66), la X passa in basso a sinistra
             MyCarScreen f = new MyCarScreen(c, prefs);
-            f.setBackground(glass(c, 30));
-            f.setClipToOutline(true);
             myCarScreen = f;
+            // 20/12/2026 (l'utente): pressione lunga sull'auto = si chiude la scheda e si aprono Impostazioni › Auto
+            f.setCarLongPress(() -> post(() -> {
+                closeScreen();
+                com.mg4.launcher.ui.SettingsView.openAt(com.mg4.launcher.ui.SettingsView.SEC_CAR);
+                host.openSettings();
+            }));
             if (lastV != null) f.onVehicle(lastV);
             TextView tt = Ui.text(c, tr("La tua MG4", "Your MG4"), 26, WHITE, MyCarScreen.semi(c));
             FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-            tl.setMargins(dp(28), dp(22), 0, 0);
+            tl.setMargins(dp(52), dp(88), 0, 0);
             f.addView(tt, tl);
             FrameLayout close = roundIcon(c, R.drawable.ic_close, v -> closeScreen());
-            FrameLayout.LayoutParams xl = new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.TOP | Gravity.END);
-            xl.setMargins(0, dp(16), dp(16), 0);
+            // 19/12: X più grande (84×84, y 604–688) e icona 40 px; entra dal lato con la colonna di sinistra
+            close.getChildAt(0).setLayoutParams(new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
+            FrameLayout.LayoutParams xl = new FrameLayout.LayoutParams(dp(84), dp(84), Gravity.BOTTOM | Gravity.START);
+            xl.setMargins(dp(56), 0, 0, dp(32));
             f.addView(close, xl);
+            f.addLeftEntry(tt);
+            f.addLeftEntry(close);
             screen = f;
+            setFullscreen(true);
         }
         screenKind = kind;
         content.addView(screen, new FrameLayout.LayoutParams(-1, -1));
         grid.setVisibility(INVISIBLE);
         updatePaused();
         markBar();
+    }
+
+    private boolean fullscreen;
+
+    /**
+     * 19/12/2026 (l'utente): «La tua MG4» a schermo intero, come un'app a parte: via la riga di stato, i trattini di pagina e
+     * la barra, niente margini; il riquadro dei contenuti riempie tutto lo schermo (1920 × 720). Si torna con la X, con il
+     * tasto Home dell'auto (goHome) o aprendo un'altra schermata (closeScreen rimette tutto).
+     */
+    private void setFullscreen(boolean on) {
+        fullscreen = on;
+        int vis = on ? GONE : VISIBLE;
+        View st = getChildAt(0);                       // riga di stato
+        if (st != null && st != content) st.setVisibility(vis);
+        if (dots != null) dots.setVisibility(vis);
+        if (barView != null) barView.setVisibility(vis);
+        if (on) setPadding(0, 0, 0, 0); else setPadding(dp(24), dp(8), dp(24), dp(10));
+        ViewGroup.LayoutParams lp = content.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ((ViewGroup.MarginLayoutParams) lp).topMargin = on ? 0 : dp(6);
+            content.setLayoutParams(lp);
+        }
+        com.mg4.launcher.svc.Diag.put("auto.schermoIntero", on ? "aperta a schermo intero" : "chiusa, barra e riga di stato rimesse");
     }
 
     /** Chat D 21/11: apre la pagina Telefono (tasto cornetta del volante, vedi svc/PhoneKey); se è già aperta resta. */
@@ -3622,6 +3676,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         if (screen == null) return;
         content.removeView(screen);
         screen = null;
+        if (fullscreen) setFullscreen(false);
         mediaScreen = null;
         car3dBig = null;
         myCarScreen = null;
@@ -3889,6 +3944,26 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
                     : R.drawable.ic_ricircolo_mg_auto_grassetto);
             loopIv.setVisibility(VISIBLE);
         } else loopIv.setVisibility(GONE);
+        // flussi d'aria del clima (come le tessere del pannello clima): solo quelli attivi, clima acceso
+        boolean[] fd = VehicleClient.directions(s.blowerMode);
+        boolean fOn = s.hvacPower == 1;
+        int fn = 0;
+        boolean fAuto = fOn && s.autoOn == 1;   // clima in automatico: una sola icona «Auto» al posto delle tre direzioni
+        int fCount = (fd[0] ? 1 : 0) + (fd[1] ? 1 : 0) + (fd[2] ? 1 : 0);
+        boolean fAll = fOn && !fAuto && fCount >= 2;   // due o tre flussi insieme: una sola icona, una per ogni combinazione
+        if (fAll) {
+            int cr = fCount == 3 ? R.drawable.iso_tutti : !fd[0] ? R.drawable.iso_viso_piedi : !fd[1] ? R.drawable.iso_vetro_piedi : R.drawable.iso_vetro_viso;
+            if (cr != flowComboRes) {
+                flowComboRes = cr;
+                ((ImageView) flowIv[4]).setImageResource(cr);
+            }
+        }
+        for (int i = 0; i < 5; i++) {
+            boolean a = i == 4 ? fAll : i == 3 ? fAuto : fOn && !fAuto && !fAll && fd[i];
+            if (a) fn++;
+            if (flowIv[i].getVisibility() != (a ? VISIBLE : GONE)) flowIv[i].setVisibility(a ? VISIBLE : GONE);
+        }
+        setFlowGap(fn);
         // chat B 27/11: chiave inglese del tagliando (lettura leggera, una volta al minuto)
         if (serviceIv != null && SystemClock.uptimeMillis() >= serviceCheckAt) {
             serviceCheckAt = SystemClock.uptimeMillis() + 60_000;
@@ -4095,11 +4170,34 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         if (vehicleReady != null) vehicleReady.applyCarLook();
     }
 
+    /**
+     * Spazio fra ricircolo e data con n icone dei flussi (32 px l'una, 8 px fra loro): 16 px per lato, ma mai meno dei
+     * 97 px di prima (con 0 icone resta il vuoto di sempre, con 3 icone sono 144 px).
+     */
+    private void setFlowGap(int n) {
+        if (flowBox == null) return;
+        int key = n + (flowIv[3].getVisibility() == VISIBLE ? 10 : 0) + (flowIv[4].getVisibility() == VISIBLE ? 20 : 0);   // «Auto» e l'icona unica hanno altre larghezze
+        if (key == flowShown) return;
+        flowShown = key;
+        // «Auto» è da sola: omino 32 + «A» circa 20 − 4 = 48 px (stima larga 52)
+        int w = n == 0 ? 0 : flowIv[3].getVisibility() == VISIBLE ? 52 : flowIv[4].getVisibility() == VISIBLE ? 36 : n * 32 + (n - 1) * 8;
+        flowBox.setVisibility(n == 0 ? GONE : VISIBLE);
+        for (int i = 0, k = 0; i < 5; i++) {
+            LayoutParams lp = (LayoutParams) flowIv[i].getLayoutParams();
+            lp.leftMargin = flowIv[i].getVisibility() == VISIBLE && k++ > 0 ? dp(8) : 0;
+        }
+        LayoutParams lf = (LayoutParams) flowBox.getLayoutParams();
+        lf.rightMargin = dp(Math.max(16, 97 - 16 - w));
+        LayoutParams ll = (LayoutParams) loopIv.getLayoutParams();
+        ll.rightMargin = dp(n == 0 ? 97 : 16);
+        flowBox.requestLayout();
+        loopIv.requestLayout();
+    }
+
     @Override
     public void refreshNav() {
         altSync();   // 16/11: interruttore «Altitudine GPS» delle impostazioni
-        // 29/11/2026: interruttore «Pulsante cattura schermo» (Sistema › Avanzate)
-        if (shotIv != null) shotIv.setVisibility(prefs.showScreenshotButton() ? VISIBLE : GONE);
+
         // 16/11 (Chat N): Impostazioni › Home e barra › Barra in basso: la barra si aggiorna subito
         if (barView != null && barSig != null && !barSig.equals(barSignature())) rebuildBar();
     }
@@ -4246,11 +4344,8 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         MsgPanel.close(msgPanel);   // riquadro dei messaggi: via insieme al suo ritardo
         msgPanel = null;
         removeCallbacks(prepareVehicle);
-        removeCallbacks(shotTake);
         removeCallbacks(stateBannerHide);   // banner dei tasti scheda Auto: via con la vista
         if (stateBanner != null) stateBanner.animate().cancel();
-        removeCallbacks(shotIconBack);
-        shotIconBack.run();
         altitudeWatch(false);
         wlcWatch(false);   // lettore del caricatore wireless e banner: via con la vista
         com.mg4.launcher.svc.MsgProbe.setListener(null);

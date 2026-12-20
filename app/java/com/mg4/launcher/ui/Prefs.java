@@ -9,8 +9,8 @@ import java.util.Set;
 /** Impostazioni del launcher (preferenze «mg4launcher»). Le chiavi salvate non cambiano mai: sono già nelle auto. */
 public final class Prefs {
     public static final String[] CAR_COLORS = {
-            "Dover White", "Black Pearl", "Camden Grey", "Medal Silver",
-            "XPOWER Hunter Green", "Brighton Blue", "Dynamic Red", "Volcano Orange"};
+            "Dover White", "Pebble Black", "Camden Grey", "Medal Silver",
+            "XPOWER Hunter Green", "Brighton Blue", "Dynamic Red", "Fizzy Orange"};
     // 5: Brighton Blue (MG JAY, azzurro pastello puro senza metallizzato, #1597D4 scelto dall'utente sulla foto) al posto del Piccadilly Blue, che non esiste ed è eliminato
     // (richieste dell'utente 17/11/2026 00:21 e 00:27); gli altri indici non cambiano
     public static final int[] CAR_COLOR_VALUES = {
@@ -20,7 +20,7 @@ public final class Prefs {
     // 6: Dynamic Red #D0060C, rosso puro metallizzato e lucido dalle foto dell'utente (21/11/2026 22:28)
     // 3: Medal Silver #DADDE1 dalla foto dell'utente, al posto del Cosmic Silver (più scuro) (18/11/2026)
     // 4: XPOWER Hunter Green, verde satinato #587355 dalla foto dell'utente, al posto dell'Ealing Green (18/11/2026)
-    // 7: Volcano Orange pastello puro #FF7A00 dalla foto dell'utente (17/11/2026; prima #E1621F, più rosso)
+    // 7: Fizzy Orange (19/12/2026, l'utente: prima «Volcano Orange») pastello puro #FF7A00 dalla foto dell'utente (17/11/2026; prima #E1621F, più rosso)
     /** Cerchi: nomi e grandezza (immagini rim_* tolte il 26/11/2026, non usate) rispetto ai 17" della foto. */
     public static final int[] WHEEL_NAMES = {com.mg4.launcher.R.string.wheel_16, com.mg4.launcher.R.string.wheel_17,
             com.mg4.launcher.R.string.wheel_18_lux, com.mg4.launcher.R.string.wheel_18_xpower};
@@ -37,6 +37,7 @@ public final class Prefs {
 
     public Prefs(Context c) {
         sp = c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        com.mg4.launcher.svc.CarTurnPack.classic = !sp.getBoolean("carBlender", true);   // 20/12/2026: stile auto scelto
         // 1.0.1.124: la targa di partenza ora è vuota (gli APK dati ad altri non mostrano la nostra). Chi aveva già il
         // launcher configurato e non aveva mai scritto la targa si tiene quella che vedeva.
         if (!sp.contains("targaMigrata")) {
@@ -137,6 +138,17 @@ public final class Prefs {
 
     public void setCarColorIndex(int i) {
         setNumber("carColor", i);
+    }
+
+    /** 20/12/2026: auto rifatte con Blender (72 viste, di serie) o classiche (8 viste); vale per i colori che hanno entrambe. */
+    public boolean carBlender() {
+        return flag("carBlender", true);
+    }
+
+    public void setCarBlender(boolean b) {
+        setFlag("carBlender", b);
+        com.mg4.launcher.svc.CarTurnPack.classic = !b;
+        com.mg4.launcher.svc.Diag.put("auto.stile", b ? "blender" : "classiche");
     }
 
     public boolean blackRoof() {
@@ -582,15 +594,6 @@ public final class Prefs {
 
     public void setShowPhoneCharge(boolean b) {
         setFlag("telefonoInCarica", b);
-    }
-
-    /** 29/11/2026 (l'utente): pulsante «cattura schermo» nella riga in alto della home (Sistema › Avanzate); di serie spento. */
-    public boolean showScreenshotButton() {
-        return flag("pulsanteCattura", false);
-    }
-
-    public void setShowScreenshotButton(boolean b) {
-        setFlag("pulsanteCattura", b);
     }
 
     /** Radio: "Resta sul DAB" (service following dell'auto spento: niente passaggio automatico all'FM). Acceso di default. */
