@@ -51,6 +51,10 @@ about 60 checks per hour per IP address: if you see «refused», try again later
 - Consumption and charging data are kept in `Documents/RivelaMG4` and stay after uninstalling.
 
 ## 7. Uninstalling
-- **From the car:** launcher Settings › System › **«Remove Rivela from the car»**. It restores the stock MG home, removes
-  the accessibility service and uninstalls the launcher.
-- **With a computer:** `adb uninstall com.mg4.launcher`, then press Home and choose the MG home.
+
+> [!WARNING]
+> **Uninstalling through Rivela is mandatory.** Do not uninstall the launcher directly through Android settings, ADB or other app managers: bypassing the built-in procedure may leave settings and services unrestored and cause problems with the infotainment system or the stock MG launcher.
+
+- With the car parked, open **launcher Settings › System › «Remove Rivela from the car»**.
+- The procedure restores the stock MG home, removes the accessibility service and uninstalls the launcher.
+- If Rivela will not start and the built-in procedure is inaccessible, do not force an uninstall: seek support before using ADB.
