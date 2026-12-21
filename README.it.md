@@ -284,6 +284,9 @@ Senza token l'APK non invia log e controlla gli aggiornamenti in modo anonimo da
 
 APK pronto: [Release di GitHub](https://github.com/andneg7/rivela-mg4-launcher/releases). Passo per passo: [INSTALL.it.md](INSTALL.it.md).
 
+> [!WARNING]
+> **Per disinstallare Rivela, usa tassativamente Impostazioni › Sistema › «Togli Rivela dall'auto».** La rimozione diretta da Android o tramite ADB può causare problemi di funzionamento. Leggi la [procedura obbligatoria di disinstallazione](INSTALL.it.md#7-disinstallare).
+
 Il launcher gira come **app di sistema**, quindi va firmato con la chiave di piattaforma dell'unità:
 vedi [keys/LEGGIMI.md](keys/LEGGIMI.md). Per installare un APK sull'unità serve accedervi (per esempio dalle opzioni
 sviluppatore e con adb); questa procedura qui non è descritta. Dopo la prima installazione il launcher si aggiorna
