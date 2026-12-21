@@ -284,6 +284,9 @@ on the GitHub releases of this repository.
 
 Ready-made APK: [GitHub releases](https://github.com/andneg7/rivela-mg4-launcher/releases). Step by step: [INSTALL.md](INSTALL.md).
 
+> [!WARNING]
+> **To uninstall Rivela, you must use Settings › System › «Remove Rivela from the car».** Direct removal through Android or ADB may cause malfunctions. See the [mandatory uninstall procedure](INSTALL.md#7-uninstalling).
+
 The launcher runs as a **system app**, so it must be signed with the head unit's platform key:
 see [keys/LEGGIMI.md](keys/LEGGIMI.md). Installing an APK on the head unit requires access to the unit
 (for example through its developer settings and adb); that procedure is not covered here.
