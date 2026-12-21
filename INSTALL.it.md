@@ -51,6 +51,10 @@ impostazioni. GitHub accetta circa 60 controlli all'ora per indirizzo IP: se com
 - I dati di consumi e ricariche sono in `Documenti/RivelaMG4` e restano anche dopo la disinstallazione.
 
 ## 7. Disinstallare
-- **Dall'auto:** Impostazioni del launcher › Sistema › **«Togli Rivela dall'auto»**. Rimette la home MG di serie, toglie
-  il servizio di accessibilità e disinstalla il launcher.
-- **Con un computer:** `adb uninstall com.mg4.launcher`, poi tasto Home e scegli la home MG.
+
+> [!WARNING]
+> **Disinstallazione obbligatoria tramite Rivela.** Non disinstallare il launcher direttamente dalle impostazioni di Android, tramite ADB o con altri gestori di app: saltare la procedura integrata può lasciare impostazioni e servizi non ripristinati e causare problemi di funzionamento dell'infotainment o del launcher originale MG.
+
+- Ad auto ferma, apri **Impostazioni del launcher › Sistema › «Togli Rivela dall'auto»**.
+- La procedura ripristina la home MG di serie, rimuove il servizio di accessibilità e disinstalla il launcher.
+- Se Rivela non si avvia e la procedura non è accessibile, non forzare la disinstallazione: chiedi assistenza prima di intervenire tramite ADB.
