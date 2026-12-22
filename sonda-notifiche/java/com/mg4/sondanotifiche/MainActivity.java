@@ -31,7 +31,7 @@ import java.util.Set;
  * Lo stato si aggiorna ogni secondo solo mentre la schermata è aperta.
  */
 public final class MainActivity extends Activity {
-    static final int VERSION = 10;
+    static final int VERSION = 12;
 
     private static final int BG = 0xFF0E1A2E;
     private static final int CARD = 0xFF17263F;
@@ -49,6 +49,11 @@ public final class MainActivity extends Activity {
     private LinearLayout carList;
     private android.widget.Switch ecoSwitch;
     private TextView ecoState;
+    private TextView voiceState, voiceSend;
+    private Button voiceButton;
+    /** quanti vocali si vedono; si conta una volta a ogni apertura, su un thread a parte */
+    private volatile String voiceSummary = "Controllo…";
+    private static final int REQ_VOICE = 2;
     private TextView countWhatsapp, countTelegram, countSms, lastSend;
     /** l'elenco dei dispositivi abbinati si vede solo se l'auto non è ancora scelta o dopo «Cambia» */
     private boolean choosing;
@@ -118,6 +123,18 @@ public final class MainActivity extends Activity {
         lastSend.setPadding(0, dp(10), 0, 0);
         msgs.addView(lastSend);
 
+        // vocali di WhatsApp (v11): permesso di leggere i file, quanti se ne vedono, esito dell'ultimo invio
+        LinearLayout voice = card(root, "Vocali WhatsApp");
+        voiceState = text("", 17, TEXT);
+        voice.addView(voiceState);
+        voiceSend = text("", 14, DIM);
+        voiceSend.setPadding(0, dp(8), 0, 0);
+        voice.addView(voiceSend);
+        voiceButton = button("Permetti di leggere i vocali", true);
+        voiceButton.setOnClickListener(v ->
+                requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_VOICE));
+        voice.addView(voiceButton, buttonParams());
+
         // 4. ponte OBD (v10): il telefono tiene il dongle e gira i comandi all'auto; interruttore + ultimo esito
         LinearLayout eco = card(root, "Ponte OBD");
         ecoSwitch = new android.widget.Switch(this);
@@ -135,7 +152,7 @@ public final class MainActivity extends Activity {
         ecoState.setPadding(0, dp(8), 0, 0);
         eco.addView(ecoState);
 
-        TextView privacy = text("All'auto arrivano i numeri e, degli ultimi 3 messaggi per app, mittente e testo, solo via Bluetooth. Nessun accesso a Internet.", 13, DIM);
+        TextView privacy = text("All'auto arrivano i numeri e, degli ultimi 3 messaggi per app, mittente e testo (dei vocali WhatsApp anche l'audio, se lo permetti), solo via Bluetooth. Nessun accesso a Internet.", 13, DIM);
         privacy.setPadding(dp(4), dp(18), dp(4), 0);
         root.addView(privacy);
 
@@ -151,12 +168,32 @@ public final class MainActivity extends Activity {
         choosing = false;
         fillCars();
         rebindIfNeeded();
+        countVoices();
+        ObdBridge.apply(this);
         handler.post(refresh);
     }
 
     @Override protected void onPause() {
         handler.removeCallbacks(refresh);
         super.onPause();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != REQ_VOICE) return;
+        if (VoiceNotes.allowed(this)) {
+            countVoices();
+            MsgListener.refresh();
+        } else if (!shouldShowRequestPermissionRationale(android.Manifest.permission.READ_EXTERNAL_STORAGE)) {
+            // negato per sempre: Android non lo chiede più, si può dare solo dalle informazioni dell'app
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        }
+    }
+
+    private void countVoices() {
+        if (!VoiceNotes.allowed(this)) return;
+        new Thread(() -> voiceSummary = VoiceNotes.summary(), "vocali").start();
     }
 
     /** nome dell'auto scelta; l'elenco dei dispositivi abbinati solo se l'auto manca o si è toccato «Cambia» */
@@ -224,6 +261,11 @@ public final class MainActivity extends Activity {
 
     private void showState() {
         ecoState.setText(ObdBridge.status);
+        boolean voices = VoiceNotes.allowed(this);
+        voiceState.setText(voices ? voiceSummary : "Da permettere: serve a leggere i file dei vocali");
+        voiceState.setTextColor(!voices ? WARN : voiceSummary.startsWith("✓") ? OK : WARN);
+        voiceSend.setText("Ultimo invio: " + CarLink.voiceStatus);
+        voiceButton.setVisibility(voices ? View.GONE : View.VISIBLE);
         boolean granted = accessGranted();
         if (!granted) {
             accessState.setText("Da dare: senza accesso l'app non vede i messaggi");

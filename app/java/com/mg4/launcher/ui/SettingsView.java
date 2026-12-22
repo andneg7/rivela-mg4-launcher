@@ -701,20 +701,29 @@ public final class SettingsView extends FrameLayout {
                     host.settingsChanged(false);
                 })));
         // 26/11/2026: tolto l'interruttore «Luci e frecce» (l'utente): luci e frecce sull'auto sempre attive
+        // 22/12/2026 (l'utente): targhe dei paesi UE (PlateArt): a sinistra il paese, a destra il numero. Sottotitolo corto
+        // perché con due pulsanti resti su una riga (la colonna non ha posto per una riga più alta)
         final String plateNow = prefs.plate();
-        addRow(left, row(it ? "Targa" : "Number plate",
-                it ? "Si vede sull'auto in home, in Veicolo e in Energia" : "Shown on the car on home, Vehicle and Energy",
-                button((plateNow.isEmpty() ? (it ? "nessuna" : "none") : plateNow) + "  ›", BT_GLASS, v ->
+        final int plateCountry = PlateArt.index(prefs.plateCountry());
+        LinearLayout plateCtl = Ui.row(c);
+        plateCtl.setGravity(Gravity.CENTER_VERTICAL);
+        plateCtl.addView(button(PlateArt.code(plateCountry) + "  ›", BT_GLASS, v ->
+                Confirm.pick(this, gt, it ? "Paese della targa" : "Number plate country", null, PlateArt.names(it), plateCountry,
+                        L.s(R.string.btn_cancel), i -> {
+                            prefs.setPlateCountry(PlateArt.code(i));
+                            host.settingsChanged(false);
+                            showSection(section);
+                        })));
+        plateCtl.addView(button((plateNow.isEmpty() ? (it ? "nessuna" : "none") : plateNow) + "  ›", BT_GLASS, v ->
                         Confirm.input(this, gt, it ? "Targa" : "Number plate",
-                                it ? "Formato italiano, per esempio AB123CD. Vuoto: targa senza numero."
-                                        : "Italian format, e.g. AB123CD. Empty: plate without number.",
-                                plateNow, "AB123CD", L.s(R.string.btn_cancel), L.s(R.string.btn_ok), txt -> {
-                                    String clean = txt == null ? "" : txt.replaceAll("[^A-Za-z0-9]", "");
-                                    if (clean.length() > 10) clean = clean.substring(0, 10);
-                                    prefs.setPlate(clean);
+                                (it ? "Per esempio " : "For example ") + PlateArt.sample(plateCountry)
+                                        + (it ? ". Vuoto: targa senza numero." : ". Empty: plate without number."),
+                                plateNow, PlateArt.sample(plateCountry), L.s(R.string.btn_cancel), L.s(R.string.btn_ok), txt -> {
+                                    prefs.setPlate(PlateArt.clean(txt));
                                     host.settingsChanged(false);
                                     showSection(section);
-                                }))));
+                                })), Ui.margins(Ui.lp(-2, dp(62)), dp(10), 0, 0, 0));
+        addRow(left, row(it ? "Targa" : "Number plate", it ? "Sull'auto in tutto il launcher" : "On the car everywhere", plateCtl));
         // 26/11/2026: tolta la sezione Energia › «Batteria nell'auto» (l'utente: non piace; la vista la toglie la chat E)
 
         // 1.0.1.124: il dongle OBD è passato in Sistema › Avanzate › Dongle OBD
@@ -3038,7 +3047,7 @@ public final class SettingsView extends FrameLayout {
      * {@code again} (es. "Altra app" del tasto 360, che riapre l'elenco); -1 = nessuna.
      */
     /** 20/12/2026: scelta compatta (alta 44) «Blender / Classiche» per lo stile dell'auto; vale per i colori che hanno
-     *  entrambe le versioni (Arancione, Pebble Black, Argento), gli altri restano com'erano. */
+     *  entrambe le versioni (vedi CarTurnPack.hasBlender), gli altri restano com'erano. */
     private LinearLayout carStyleChoice(Context c) {
         boolean blender = prefs.carBlender();
         String[] names = {L.s(R.string.set_style_blender), L.s(R.string.set_style_classic)};

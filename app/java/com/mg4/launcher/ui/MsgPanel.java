@@ -1,6 +1,7 @@
 package com.mg4.launcher.ui;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -14,6 +15,7 @@ import android.widget.TextView;
 import com.mg4.launcher.L;
 import com.mg4.launcher.R;
 import com.mg4.launcher.svc.MsgProbe;
+import com.mg4.launcher.svc.VoiceNotePlayer;
 
 /**
  * Chat T 01/12/2026 (l'utente: «Mittente e testo»): riquadro con gli ultimi messaggi di un'app, aperto toccando la sua
@@ -25,6 +27,9 @@ import com.mg4.launcher.svc.MsgProbe;
  * 02/12/2026 (l'utente): con lo swipe dall'alto sopra le icone ({@link #showAll}) lo stesso riquadro mostra i messaggi di
  * tutte le app insieme, i più recenti per primi (al massimo {@link #ALL_MAX}, come il caso peggiore di prima), con il
  * cerchio colorato dell'app davanti al mittente.
+ * 22/12/2026 (l'utente: «proviamo»): i vocali di WhatsApp hanno a destra un tasto tondo da {@link #PLAY} per ascoltarli
+ * (scuro finché l'audio non è arrivato dal telefono). La riga resta più bassa di un messaggio da 2 righe, quindi il
+ * caso peggiore non cambia. Finché suona il riquadro non si chiude da solo; chiudendolo l'audio si ferma.
  */
 final class MsgPanel {
     static final long AUTO_CLOSE_MS = 20_000;
@@ -32,6 +37,10 @@ final class MsgPanel {
     /** spazio sopra e sotto ogni messaggio (l'utente 01/12 22:03: riquadro più grande per lo swipe; era 12) */
     private static final int ROW_PAD = 22;
     private static final int WHITE = 0xFFFFFFFF, BODY = 0xD1FFFFFF, DIM = 0x99FFFFFF, LINE = 0x24FFFFFF;
+
+    /** tasto per ascoltare un vocale: diametro e distanza dal testo */
+    private static final int PLAY = 72, PLAY_GAP = 20;
+    private static final int PLAY_ON = 0xFF25D366, PLAY_WAIT = 0x1AFFFFFF;
 
     /** messaggi nel riquadro di tutte le app: 3 da 2 righe è il caso peggiore già misurato (alto 597, 53 liberi sotto) */
     static final int ALL_MAX = 3;
@@ -142,8 +151,21 @@ final class MsgPanel {
             body.setEllipsize(TextUtils.TruncateAt.END);
             body.setLineSpacing(dp(c, 32) - body.getPaint().getFontMetricsInt(null), 1f);   // righe da 32
             m.addView(body, Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, dp(c, 4), 0, 0));
-            p.addView(m, new LinearLayout.LayoutParams(-1, -2));
-            m.setOnTouchListener(new Swipe(p, m, msgs[i]));
+            View row = m;
+            if (msgs[i].voc != null) {   // vocale: testo a sinistra, tasto a destra, nella stessa riga da trascinare
+                LinearLayout h = Ui.row(c);
+                h.setGravity(Gravity.CENTER_VERTICAL);
+                h.setPadding(0, dp(c, ROW_PAD), 0, dp(c, ROW_PAD));
+                h.setTag(ROW);
+                m.setTag(null);
+                m.setPadding(0, 0, 0, 0);
+                h.addView(m, new LinearLayout.LayoutParams(0, -2, 1));
+                h.addView(new PlayButton(c, p, msgs[i]),
+                        Ui.margins(new LinearLayout.LayoutParams(dp(c, PLAY), dp(c, PLAY)), dp(c, PLAY_GAP), 0, 0, 0));
+                row = h;
+            }
+            p.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            row.setOnTouchListener(new Swipe(p, row, msgs[i]));
         }
         p.setLayoutTransition(new android.animation.LayoutTransition());   // dopo uno swipe il riquadro si accorcia piano
 
@@ -167,6 +189,74 @@ final class MsgPanel {
         x.setOnClickListener(v -> close(p));
         p.postDelayed(close, AUTO_CLOSE_MS);
         return p;
+    }
+
+    /** fa ripartire i 20 s della chiusura da sola; mentre suona un vocale il riquadro resta aperto */
+    private static void restartAutoClose(View panel) {
+        if (!(panel.getTag() instanceof Runnable)) return;
+        Runnable close = (Runnable) panel.getTag();
+        panel.removeCallbacks(close);
+        if (panel.getParent() != null && !VoiceNotePlayer.isPlaying()) panel.postDelayed(close, AUTO_CLOSE_MS);
+    }
+
+    /** tasto tondo di un vocale: ascolta o ferma; finché l'audio non è arrivato è scuro e controlla ogni secondo */
+    @android.annotation.SuppressLint("ViewConstructor")
+    private static final class PlayButton extends ImageView {
+        private final View panel;
+        private final MsgProbe.Msg msg;
+        private final Drawable play, pause;
+        private final GradientDrawable dot = new GradientDrawable();
+        private final Runnable check = this::refresh;
+
+        PlayButton(Context c, View panel, MsgProbe.Msg msg) {
+            super(c);
+            this.panel = panel;
+            this.msg = msg;
+            play = c.getDrawable(R.drawable.ic_play).mutate();
+            pause = c.getDrawable(R.drawable.ic_pause).mutate();
+            play.setTint(WHITE);
+            pause.setTint(WHITE);
+            dot.setShape(GradientDrawable.OVAL);
+            setBackground(dot);
+            int pad = dp(c, 18);
+            setPadding(pad, pad, pad, pad);
+            setOnClickListener(v -> toggle());
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            refresh();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            removeCallbacks(check);
+            if (VoiceNotePlayer.isPlaying(msg)) VoiceNotePlayer.stop();   // riquadro chiuso o messaggio cancellato
+            super.onDetachedFromWindow();
+        }
+
+        private void toggle() {
+            if (VoiceNotePlayer.isPlaying(msg)) VoiceNotePlayer.stop();
+            else VoiceNotePlayer.play(getContext(), msg, this::changed);
+            changed();
+        }
+
+        /** partito, fermato o finito: tasto e chiusura da sola del riquadro */
+        private void changed() {
+            refresh();
+            restartAutoClose(panel);
+        }
+
+        private void refresh() {
+            removeCallbacks(check);
+            boolean on = VoiceNotePlayer.isPlaying(msg), ready = on || MsgProbe.voice(msg) != null;
+            setImageDrawable(on ? pause : play);
+            setImageAlpha(ready ? 255 : 90);
+            dot.setColor(ready ? PLAY_ON : PLAY_WAIT);
+            setEnabled(ready);
+            setContentDescription(!ready ? tr("Vocale in arrivo", "Voice message on its way")
+                    : on ? tr("Ferma", "Stop") : tr("Ascolta", "Play"));
+            if (!ready && isAttachedToWindow()) postDelayed(check, 1000);
+        }
     }
 
     /** icona bianca dell'app dentro il suo cerchio colorato */
@@ -303,10 +393,7 @@ final class MsgPanel {
         }
 
         private void restartAutoClose() {
-            if (!(panel.getTag() instanceof Runnable) || panel.getParent() == null) return;
-            Runnable close = (Runnable) panel.getTag();
-            panel.removeCallbacks(close);
-            panel.postDelayed(close, AUTO_CLOSE_MS);
+            MsgPanel.restartAutoClose(panel);
         }
     }
 

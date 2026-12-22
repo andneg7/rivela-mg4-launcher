@@ -121,6 +121,10 @@ public final class Prefs {
         setText("targa", p == null ? "" : p.trim().toUpperCase(java.util.Locale.ROOT));
     }
 
+    /** 22/12/2026: paese della targa sull'auto (codici di PlateArt), di serie Italia. */
+    public String plateCountry() { return text("targaPaese", "IT"); }
+    public void setPlateCountry(String c) { setText("targaPaese", c); }
+
     /** 27/11/2026: nome del tester (facoltativo, vuoto di serie), scritto in cima ai log inviati. Al massimo 30 caratteri. */
     public String testerName() {
         return text("testerNome", "");

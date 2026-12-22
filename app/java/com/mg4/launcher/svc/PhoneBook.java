@@ -129,6 +129,17 @@ public final class PhoneBook {
         return out;
     }
 
+    /** Quanti numeri ha la rubrica adesso (conteggio veloce, per capire se è cambiata), -1 se non si può leggere. */
+    public static int contactCount(Context c) {
+        try (Cursor q = c.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ContactsContract.CommonDataKinds.Phone._ID}, null, null, null)) {
+            return q == null ? -1 : q.getCount();
+        } catch (Exception e) {
+            Diag.put("telefono.rubrica", "errore: " + e.getClass().getSimpleName() + " " + e.getMessage());
+            return -1;
+        }
+    }
+
     /** Chiama tramite il vivavoce Bluetooth. Restituisce null se partita, altrimenti il motivo. */
     public static String call(Context c, String number) {
         String n = number == null ? "" : number.trim();

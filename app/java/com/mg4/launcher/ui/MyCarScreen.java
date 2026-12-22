@@ -366,7 +366,11 @@ public final class MyCarScreen extends FrameLayout {
         Car3DView s = new Car3DView(getContext(), 1);
         s.setLook(Prefs.CAR_COLOR_VALUES[ci], roof);
         still = s;
-        carBox.addView(s, new LayoutParams(-1, -1));
+        // 22/12/2026: l'immagine di riserva non va a tutto schermo come le 72 viste, copriva le pressioni delle gomme:
+        // sta tra le due colonne (x 480–1440) e sopra la scritta di stato (y 66–536)
+        LayoutParams stl = new LayoutParams(-1, -1);
+        stl.setMargins(dp(480), dp(66), dp(480), dp(184));
+        carBox.addView(s, stl);
         hint.setVisibility(GONE);
         chips.show(false);
         if (CarTurnPack.busy(key)) status.setText(tr("SCARICO LE VISTE DELL'AUTO…", "DOWNLOADING THE CAR VIEWS…"));

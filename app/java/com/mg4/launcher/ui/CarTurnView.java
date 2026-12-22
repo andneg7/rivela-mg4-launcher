@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
@@ -276,75 +275,35 @@ public final class CarTurnView extends View {
                 c.drawBitmap(lb, m, bp);
             }
         }
-        drawPlate(c, L, plate, draw);
-        drawPlate(c, L, plateR, draw);
+        drawPlate(c, L, plate, draw, frameBmp(draw), 1f);
+        drawPlate(c, L, plateR, draw, frameBmp(draw), 1f);
     }
 
-    // ---- targa: numero scritto sopra la targa che si vede (anteriore o posteriore)
+    // ---- targa: disegnata sopra quella dell'immagine che si vede (anteriore o posteriore), vedi PlateArt
 
-    private static Bitmap plateBmp;
-    private static String plateTxt;
+    private PlateArt.Painter platePainter;
 
-    private static final float[] PLATE_SRC = {0, 0, 1040, 0, 1040, 220, 0, 220};
-    // targa: testo riformattato solo quando cambia, Matrix e float[] riusati (prima: nuovi a ogni disegno)
-    private Prefs prefs;
-    private String plateRaw, plateFmt = "";
-    private final Matrix plateM = new Matrix();
-    private final float[] plateDst = new float[8];
-
-    private String plateNow() {
-        if (prefs == null) prefs = new Prefs(getContext());
-        String raw = prefs.plate();
-        if (raw == null) raw = "";
-        if (!raw.equals(plateRaw)) {
-            plateRaw = raw;
-            plateFmt = formatPlate(raw);
-        }
-        return plateFmt;
-    }
-
-    private static String formatPlate(String p) {
-        String t = p == null ? "" : p.trim().toUpperCase(java.util.Locale.ROOT).replace(" ", "");
-        if (t.matches("[A-Z]{2}\\d{3}[A-Z]{2}")) return t.substring(0, 2) + " " + t.substring(2, 5) + " " + t.substring(5);
-        return t;
-    }
-
-    private static synchronized Bitmap plateBitmap(String text) {
-        if (text.equals(plateTxt) && plateBmp != null) return plateBmp;
-        Bitmap b = Bitmap.createBitmap(1040, 220, Bitmap.Config.ARGB_8888);
-        Canvas cv = new Canvas(b);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0xFF111111);
-        p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        p.setTextAlign(Paint.Align.CENTER);
-        float size = 176;
-        p.setTextSize(size);
-        while (p.measureText(text) > 820 && size > 60) { size -= 4; p.setTextSize(size); }
-        Paint.FontMetrics fm = p.getFontMetrics();
-        cv.drawText(text, 520, 116 - (fm.ascent + fm.descent) / 2f, p);
-        plateBmp = b;
-        plateTxt = text;
-        return b;
-    }
-
-    private void drawPlate(Canvas c, float[] L, float[][] q, int i) {
+    /** {@code car}: immagine della vista i, {@code scale}: suoi pixel per pixel della cornice (0,5 per quelle a mezza risoluzione). */
+    private void drawPlate(Canvas c, float[] L, float[][] q, int i, Bitmap car, float scale) {
         if (q == null || i >= q.length || q[i] == null) return;
         float[] p = q[i];
-        // si vede solo se è girata verso di noi (alto-sx, alto-dx, basso-dx, basso-sx in senso orario) e non di taglio
+        // si vede solo se è girata verso di noi (senso orario) e non di taglio
         double area = 0;
         for (int k = 0; k < 4; k++) {
             int n = (k + 1) % 4;
             area += p[k * 2] * p[n * 2 + 1] - p[n * 2] * p[k * 2 + 1];
         }
         if (area < 900) return;
-        String txt = plateNow();
-        if (txt.isEmpty()) return;
-        float[] dst = plateDst;
+        if (platePainter == null) platePainter = new PlateArt.Painter(getContext());
+        float[] dst = platePainter.quad;
+        float px = 0, py = 0;
         for (int k = 0; k < 4; k++) {
             dst[k * 2] = L[1] + p[k * 2] * L[0];
             dst[k * 2 + 1] = L[2] + p[k * 2 + 1] * L[0];
+            px += p[k * 2] / 4;
+            py += p[k * 2 + 1] / 4;
         }
-        if (plateM.setPolyToPoly(PLATE_SRC, 0, dst, 0, 4)) c.drawBitmap(plateBitmap(txt), plateM, bp);
+        platePainter.draw(c, car, (px - cropX) * scale, (py - cropY) * scale, bp.getAlpha());
     }
 
     // ---- luci vere (come Car3DView: manopola, fari, frecce, quattro frecce)

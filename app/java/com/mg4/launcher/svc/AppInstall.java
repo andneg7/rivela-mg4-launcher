@@ -73,6 +73,49 @@ public final class AppInstall {
         }, "mg4-installa").start();
     }
 
+    public interface Result {
+        /** sul thread principale: ok = installata; why = motivo se non è riuscita */
+        void done(boolean ok, String why);
+    }
+
+    /**
+     * 22/12/2026 (file manager): installa un APK scelto dall'utente. Si installa una copia nella cache, perché
+     * alla fine il file usato viene cancellato; il file dell'utente resta dov'è.
+     */
+    public static void runFile(Context c, File source, String pkg, Result r) {
+        final Context app = c.getApplicationContext();
+        final Handler main = new Handler(Looper.getMainLooper());
+        if (busy) {
+            main.post(() -> r.done(false, "installazione già in corso"));
+            return;
+        }
+        busy = true;
+        final Listener l = new Listener() {
+            @Override public void progress(long done, long total) { }
+            @Override public void installing() { }
+            @Override public void done(boolean ok, String why) { r.done(ok, why); }
+        };
+        new Thread(() -> {
+            File f = new File(app.getCacheDir(), "installa-" + pkg + ".apk");
+            try {
+                try (InputStream in = new FileInputStream(source); OutputStream out = new FileOutputStream(f)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                String bad = check(app, f, pkg, null);
+                if (bad != null) throw new Exception(bad);
+                install(app, f, pkg, main, l);
+            } catch (Throwable e) {
+                f.delete();
+                busy = false;
+                String why = e.getMessage() == null ? e.toString() : e.getMessage();
+                Diag.error("app.installa", pkg + ": " + why);
+                main.post(() -> r.done(false, why));
+            }
+        }, "mg4-installa").start();
+    }
+
     private static void download(String url, File f, Handler main, Listener l) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);

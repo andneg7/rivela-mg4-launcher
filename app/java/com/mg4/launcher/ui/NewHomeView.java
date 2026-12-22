@@ -633,6 +633,11 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         clockTv.setShadowLayer(dp(4), 0, dp(1.5f), 0x73000000);   // 22/11/2026: si legge anche sugli sfondi chiari
         clockTv.setIncludeFontPadding(false);
         r.addView(clockTv);
+        // 21/12/2026 (l'utente): toccando l'orologio si apre «Ora e data»; il tocco vale su tutta l'altezza della riga
+        clockTv.setContentDescription(tr("Ora e data", "Time and date"));
+        clockTv.setOnClickListener(v -> toggleScreen(6));
+        r.addOnLayoutChangeListener((v, l, top, rr, b, ol, ot, orr, ob) -> r.setTouchDelegate(new android.view.TouchDelegate(
+                new android.graphics.Rect(clockTv.getLeft() - dp(16), 0, r.getWidth(), r.getHeight()), clockTv)));
         btIv.setVisibility(GONE);
         wifiIv.setVisibility(GONE);
         f.addView(r, new FrameLayout.LayoutParams(-2, -1, Gravity.END | Gravity.CENTER_VERTICAL));
@@ -1913,6 +1918,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         FrameLayout f = new FrameLayout(c);
         f.setBackground(glass(c, 30));
         f.setClipToOutline(true);
+        f.setClipChildren(false);     // 21/12 (l'utente): la luce dei fari esce dall'area dell'auto e arriva ai bordi della scheda (la taglia il contorno)
         carFrame = f;
         // al posto dell'auto 3D (opzione spenta): icona e un tocco che apre i dettagli dell'auto
         ImageView flat = icon(R.drawable.ic_car_front, SUB, 150);
@@ -3538,6 +3544,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             case "consumi": openEnergy(EnergyScreen.TAB_USAGE); break;
             case "telefono": if (screenKind != 4) toggleScreen(4); break;
             case "musica": if (screenKind != 1) toggleScreen(1); break;
+            case "file": if (screenKind != 7) toggleScreen(7); break;
             default: break;
         }
     }
@@ -3595,6 +3602,11 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             screen = vehicleScreen;
         } else if (kind == 4) {
             screen = new PhoneScreen(c, t);
+        } else if (kind == 6) {
+            screen = new ClockScreen(c, t, this::closeScreen);
+        } else if (kind == 7) {
+            fileScreen = new FileManagerView(c, t, media);
+            screen = fileScreen;
         } else {
             // 1.0.1.147: «La tua MG4» con l'auto che si gira col dito e i dati dell'auto (MyCarScreen)
             // 19/12/2026 (l'utente): a schermo intero, senza riga di stato e barra, con lo sfondo studio di MyCarScreen;
@@ -3629,6 +3641,9 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         updatePaused();
         markBar();
     }
+
+    /** 22/12/2026: file manager (schermata 7) */
+    private FileManagerView fileScreen;
 
     private boolean fullscreen;
 
@@ -3678,6 +3693,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         screen = null;
         if (fullscreen) setFullscreen(false);
         mediaScreen = null;
+        fileScreen = null;
         car3dBig = null;
         myCarScreen = null;
         if (energyScreen != null) energyScreen.setPaused(true);
@@ -4463,6 +4479,8 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     public boolean back() {
         if (srcPopup != null && srcPopup.isShowing()) { srcPopup.dismiss(); return true; }
         if (mediaScreen != null && mediaScreen.back()) return true;
+        if (fileScreen != null && fileScreen.back()) return true;
+        if (fileScreen != null) { closeScreen(); return true; }
         return closePopup();
     }
 

@@ -48,13 +48,74 @@ public final class MsgProbe {
         public final long time;
         /** identificativo della notifica sul telefono (app v8, 8 cifre esadecimali); null dalle app più vecchie */
         final String id;
+        /** vocale di WhatsApp (app v11): identificativo dell'audio, null per i messaggi di testo; vedi {@link #voice} */
+        public final String voc;
 
-        Msg(String from, String body, long time, String id) {
+        Msg(String from, String body, long time, String id, String voc) {
+            this.voc = voc;
             this.from = from;
             this.body = body;
             this.time = time;
             this.id = id;
         }
+    }
+
+    /**
+     * Vocali di WhatsApp (l'utente 22/12: «proviamo»), app del telefono v11. La riga del messaggio porta {@code voc=<id>};
+     * nella risposta «OK N voc=id1,id2» l'auto chiede quelli che non ha e il telefono li manda subito sullo stesso
+     * collegamento: {@code RIVELA-VOC 1 id=… len=N}, poi N byte (Ogg/Opus), risposta «VOC OK». Restano solo in memoria e
+     * solo finché il messaggio è in elenco; nel log solo dimensione e tempo ({@code vocali.*}).
+     */
+    private static final java.util.Map<String, byte[]> voices = new java.util.HashMap<>();
+    private static final String MAGIC_VOC = "RIVELA-VOC";
+    /** ~10 minuti di vocale; deve restare uguale a VoiceNotes.MAX_BYTES nell'app del telefono */
+    private static final int MAX_VOICE = 1_500_000;
+
+    /** l'audio di un vocale, null se non è un vocale o non è ancora arrivato */
+    public static byte[] voice(Msg m) {
+        if (m == null || m.voc == null) return null;
+        synchronized (voices) {
+            return voices.get(m.voc);
+        }
+    }
+
+    /** vocali in elenco (senza quelli cancellati) di cui manca l'audio; butta via gli audio che non servono più */
+    private static java.util.List<String> missingVoices() {
+        java.util.Set<String> shown = new java.util.LinkedHashSet<>();
+        for (Msg[] list : texts) for (Msg m : visible(list)) if (m.voc != null) shown.add(m.voc);
+        synchronized (voices) {
+            voices.keySet().retainAll(shown);
+            shown.removeAll(voices.keySet());
+        }
+        return new java.util.ArrayList<>(shown);
+    }
+
+    /** legge gli N byte di un vocale; false se la riga non è valida (il collegamento va chiuso) */
+    private static boolean readVoice(String line, InputStream in) throws IOException {
+        String id = null;
+        int len = 0;
+        for (String p : line.split(" ")) {
+            if (p.matches("id=[0-9a-f]{8}")) id = p.substring(3);
+            else if (p.matches("len=[0-9]{1,8}")) len = Integer.parseInt(p.substring(4));
+        }
+        if (id == null || len <= 0 || len > MAX_VOICE) {
+            Diag.error("vocali.ricevuto", "riga non valida, " + len + " byte");
+            return false;
+        }
+        long t0 = android.os.SystemClock.elapsedRealtime();
+        byte[] b = new byte[len];
+        int read = 0;
+        while (read < len) {
+            int n = in.read(b, read, len - read);
+            if (n < 0) throw new IOException("vocale interrotto a " + read + " di " + len + " byte");
+            read += n;
+        }
+        synchronized (voices) {
+            voices.put(id, b);
+        }
+        missingVoices();   // se intanto il messaggio è stato cancellato, l'audio non si tiene
+        Diag.put("vocali.ricevuto", (len + 1023) / 1024 + " KB in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");
+        return true;
     }
 
     /** ultimi messaggi per WhatsApp, Telegram, SMS (i più recenti per primi); solo in memoria */
@@ -307,6 +368,12 @@ public final class MsgProbe {
                     String l = line.toString().trim();
                     line.setLength(0);
                     String reply;
+                    if (l.startsWith(MAGIC_VOC + " ")) {   // audio chiesto da noi nella risposta qui sotto
+                        if (!readVoice(l, in)) break;
+                        out.write("VOC OK\n".getBytes(StandardCharsets.UTF_8));
+                        out.flush();
+                        continue;
+                    }
                     if (l.startsWith(MAGIC_TXT + " ")) {
                         if (batch == null) continue;   // testo senza conteggio prima: si ignora
                         batch.add(l);
@@ -328,7 +395,9 @@ public final class MsgProbe {
                     }
                     if (!l.startsWith(MAGIC_TXT)) ok++;
                     java.util.List<String> del = pendingPhoneDel();   // chiusure di notifiche chieste col tasto centrale
-                    out.write((reply + (del.isEmpty() ? "" : " del=" + android.text.TextUtils.join(",", del)) + "\n")
+                    java.util.List<String> voc = missingVoices();
+                    out.write((reply + (del.isEmpty() ? "" : " del=" + android.text.TextUtils.join(",", del))
+                            + (voc.isEmpty() ? "" : " voc=" + android.text.TextUtils.join(",", voc)) + "\n")
                             .getBytes(StandardCharsets.UTF_8));
                     out.flush();
                     if (!del.isEmpty()) phoneDelSent(del);
@@ -339,6 +408,7 @@ public final class MsgProbe {
         } catch (IOException e) {
             // il telefono chiude il collegamento dopo ogni invio: si scrive solo se non è arrivato niente
             if (ok == 0 && running) Diag.error("notifiche.ricevuto", from + " · " + e.getMessage());
+            else if (running && e.getMessage() != null && e.getMessage().startsWith("vocale")) Diag.error("vocali.ricevuto", e.getMessage());
         }
         if (batch != null) publish(batch);   // collegamento chiuso prima di tutti i testi: si tiene quello che è arrivato
         return ok;
@@ -364,7 +434,7 @@ public final class MsgProbe {
         /** {@code RIVELA-TXT 1 app=… t=… from=<base64> body=<base64>}; righe rovinate si saltano */
         void add(String line) {
             read++;
-            String app = null, from = null, body = null, id = null;
+            String app = null, from = null, body = null, id = null, voc = null;
             long time = 0;
             for (String p : line.split(" ")) {
                 int eq = p.indexOf('=');
@@ -375,10 +445,11 @@ public final class MsgProbe {
                 else if ("from".equals(k)) from = unb64(v);
                 else if ("body".equals(k)) body = unb64(v);
                 else if ("id".equals(k) && v.matches("[0-9a-f]{8}")) id = v;
+                else if ("voc".equals(k) && v.matches("[0-9a-f]{8}")) voc = v;
             }
             int i = java.util.Arrays.asList(APPS).indexOf(app);
             if (i < 0 || from == null || body == null || byApp.get(i).size() >= TEXTS_PER_APP) return;
-            byApp.get(i).add(new Msg(from, body, time, id));
+            byApp.get(i).add(new Msg(from, body, time, id, voc));
         }
     }
 

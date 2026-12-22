@@ -380,6 +380,13 @@ final class BatteriaView extends FrameLayout {
             runRead(false);
             return;
         }
+        readDirect();
+    }
+
+    /** collegamento diretto della radio al dongle, col telefono «in attesa» */
+    private void readDirect() {
+        readBtn.setEnabled(false);
+        readBtn.setAlpha(0.5f);
         dongleSub.setText(tr("Stacco per un momento il telefono…", "Disconnecting the phone for a moment…"));
         com.mg4.launcher.svc.PhoneHold.hold(getContext(), (ok, msg) -> {
             if (!ok) {
@@ -398,6 +405,11 @@ final class BatteriaView extends FrameLayout {
                 dongleSub.setText(text);
                 return;
             }
+            // ponte fallito: si ripiega da soli sul collegamento diretto (staccando il telefono, se è collegato)
+            if (!held && Obd.bridgeFailed()) {
+                readDirect();
+                return;
+            }
             if (held) com.mg4.launcher.svc.PhoneHold.release(getContext());
             update();
             boolean ok = text.startsWith(tr("Collegato", "Connected"));
@@ -405,7 +417,7 @@ final class BatteriaView extends FrameLayout {
             String back = held ? tr(" · ricollego il telefono", " · reconnecting the phone") : "";
             dongleSub.setText((ok ? tr("Letta adesso", "Just read")
                     : phone ? tr("Telefono collegato: riprova «Leggi ora»", "Phone connected: try «Read now» again") : text) + back);
-        });
+        }, held);
     }
 
     /** anello dello stato di salute, con il valore al centro */

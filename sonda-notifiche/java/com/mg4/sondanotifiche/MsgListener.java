@@ -23,6 +23,8 @@ public final class MsgListener extends NotificationListenerService {
     /** ultimi messaggi da mandare all'auto (righe RIVELA-TXT già pronte), al massimo TEXTS_PER_APP per app */
     static volatile java.util.List<String> textLines = java.util.Collections.emptyList();
     static final int TEXTS_PER_APP = 3;
+    /** v11: vocali di WhatsApp annunciati all'auto nelle righe qui sopra (solo id, ora e durata) */
+    static volatile java.util.List<VoiceNotes.Note> voiceNotes = java.util.Collections.emptyList();
     private static final int MAX_FROM = 60, MAX_BODY = 300;
     static volatile boolean connected;
     /** v8: identificativo (8 cifre esadecimali dalla chiave della notifica) → chiave, per chiudere la notifica chiesta dall'auto */
@@ -60,6 +62,12 @@ public final class MsgListener extends NotificationListenerService {
         });
     }
 
+    /** v11: permesso dei vocali appena dato: si rifanno le righe, così l'auto sa che può chiederli */
+    static void refresh() {
+        final MsgListener l = instance;
+        if (l != null) l.schedule();
+    }
+
     private static String idOf(StatusBarNotification sbn) {
         return String.format(java.util.Locale.US, "%08x", sbn.getKey().hashCode());
     }
@@ -67,6 +75,7 @@ public final class MsgListener extends NotificationListenerService {
     @Override public void onListenerConnected() {
         instance = this;
         connected = true;
+        ObdBridge.apply(this);   // dopo un riavvio dell'app il ponte OBD riparte da solo, se l'interruttore è acceso
         schedule();
     }
 
@@ -84,6 +93,7 @@ public final class MsgListener extends NotificationListenerService {
             telegram = 0;
             sms = 0;
             textLines = java.util.Collections.emptyList();
+            voiceNotes = java.util.Collections.emptyList();
             CarLink.send(this, "accesso tolto");
         }
     }
@@ -140,14 +150,16 @@ public final class MsgListener extends NotificationListenerService {
             }
         }
         java.util.List<String> lines = new java.util.ArrayList<>();
-        addLines(lines, "whatsapp", mw);
-        addLines(lines, "telegram", mt);
-        addLines(lines, "sms", ms);
+        java.util.List<VoiceNotes.Note> notes = new java.util.ArrayList<>();
+        addLines(lines, "whatsapp", mw, VoiceNotes.allowed(this) ? notes : null);
+        addLines(lines, "telegram", mt, null);
+        addLines(lines, "sms", ms, null);
         boolean changed = w != whatsapp || t != telegram || s != sms || !lines.equals(textLines);
         whatsapp = w;
         telegram = t;
         sms = s;
         textLines = java.util.Collections.unmodifiableList(lines);
+        voiceNotes = java.util.Collections.unmodifiableList(notes);
         keyById = ids;
         if (changed) CarLink.send(this, "cambio");
         handler.removeCallbacks(repeat);
@@ -247,13 +259,21 @@ public final class MsgListener extends NotificationListenerService {
         return false;
     }
 
-    /** i più recenti per primi, al massimo TEXTS_PER_APP; righe {@code RIVELA-TXT 1 app=… t=… from=<base64> body=<base64>} */
-    private static void addLines(java.util.List<String> lines, String app, java.util.List<Msg> msgs) {
+    /** i più recenti per primi, al massimo TEXTS_PER_APP; righe {@code RIVELA-TXT 1 app=… t=… from=<base64> body=<base64> id=…};
+     *  v11: per un vocale anche {@code voc=<id>} (con {@code notes} diverso da null: permesso dato), l'auto poi lo chiede */
+    private static void addLines(java.util.List<String> lines, String app, java.util.List<Msg> msgs,
+                                 java.util.List<VoiceNotes.Note> notes) {
         java.util.Collections.sort(msgs, (a, b) -> Long.compare(b.time, a.time));
         for (int i = 0; i < msgs.size() && i < TEXTS_PER_APP; i++) {
             Msg m = msgs.get(i);
+            String voc = "";
+            if (notes != null && VoiceNotes.isVoice(m.body)) {
+                String id = String.format(java.util.Locale.US, "%08x", (m.time + "|" + m.from + "|" + m.body).hashCode());
+                notes.add(new VoiceNotes.Note(id, m.time, VoiceNotes.seconds(m.body)));
+                voc = " voc=" + id;
+            }
             lines.add("RIVELA-TXT 1 app=" + app + " t=" + m.time + " from=" + b64(cut(m.from, MAX_FROM))
-                    + " body=" + b64(cut(m.body, MAX_BODY)) + " id=" + m.id);
+                    + " body=" + b64(cut(m.body, MAX_BODY)) + " id=" + m.id + voc);
         }
     }
 

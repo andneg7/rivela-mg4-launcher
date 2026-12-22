@@ -10,6 +10,7 @@ import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import com.mg4.launcher.L;
 
@@ -61,7 +62,7 @@ public final class WifiQuick {
             finish(l, main, tr("Wi-Fi non disponibile", "Wi-Fi not available"), false);
             return;
         }
-        final long t0 = System.currentTimeMillis();
+        final long t0 = SystemClock.elapsedRealtime();
         new Thread(() -> {
             try {
                 // 1. Wi-Fi acceso
@@ -104,8 +105,8 @@ public final class WifiQuick {
                 try {
                     boolean started = wm.startScan();
                     synchronized (lock) {
-                        long end = System.currentTimeMillis() + (started ? 6000 : 500);
-                        while (!ready[0] && System.currentTimeMillis() < end) lock.wait(Math.max(1, end - System.currentTimeMillis()));
+                        long end = SystemClock.elapsedRealtime() + (started ? 6000 : 500);
+                        while (!ready[0] && SystemClock.elapsedRealtime() < end) lock.wait(Math.max(1, end - SystemClock.elapsedRealtime()));
                     }
                 } finally {
                     try {
@@ -142,7 +143,7 @@ public final class WifiQuick {
                     Thread.sleep(150);
                     WifiInfo now = wm.getConnectionInfo();
                     if (now != null && best.SSID.equals(plain(now.getSSID())) && now.getIpAddress() != 0) {
-                        long ms = System.currentTimeMillis() - t0;
+                        long ms = SystemClock.elapsedRealtime() - t0;
                         Diag.put("wifi.rapido", (auto ? "auto: " : "") + "collegato a " + best.SSID + " in " + ms / 100 / 10f + " s");
                         lastResult = R_OK;
                         finish(l, main, tr("Collegato a ", "Connected to ") + best.SSID, true);
@@ -197,34 +198,37 @@ public final class WifiQuick {
             return;
         }
         final java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ITALY);
-        final long t0 = System.currentTimeMillis();
-        Diag.put("wifi.auto", "parte alle " + hm.format(new java.util.Date(t0)));
+        // 22/12/2026: durate col tempo dall'accensione, non con l'ora: appena accesa l'auto segna le 01:00 e quando arriva
+        // l'ora vera i 60 minuti risultavano già passati (log 19-21/12: ricerca finita dopo un solo tentativo)
+        final long t0 = SystemClock.elapsedRealtime();
+        final String from = hm.format(new java.util.Date());
+        Diag.put("wifi.auto", "parte alle " + from);
         Thread t = new Thread(() -> {
             int tries = 0;
             String why = "60 minuti passati";
             try {
-                while (System.currentTimeMillis() - t0 < AUTO_FOR_MS) {
+                while (SystemClock.elapsedRealtime() - t0 < AUTO_FOR_MS) {
                     if (wifiWithInternet(app)) {
                         why = (tries == 0 ? "già collegato con Internet" : "collegato") + " alle " + hm.format(new java.util.Date());
                         break;
                     }
-                    long start = System.currentTimeMillis();
+                    long start = SystemClock.elapsedRealtime();
                     if (!busy) {
                         tries++;
                         connect(app, null, true);
-                        while (busy && System.currentTimeMillis() - start < 20_000) Thread.sleep(200);   // un tentativo dura al massimo ~6 + 15 s
+                        while (busy && SystemClock.elapsedRealtime() - start < 20_000) Thread.sleep(200);   // un tentativo dura al massimo ~6 + 15 s
                         int r = lastResult;
                         if (r == R_WIFI_OFF) { why = "Wi-Fi spento"; break; }
                         if (r == R_NO_SAVED) { why = "nessuna rete salvata"; break; }
                     }
-                    long wait = autoEvery(start - t0) - (System.currentTimeMillis() - start);
+                    long wait = autoEvery(start - t0) - (SystemClock.elapsedRealtime() - start);
                     if (wait > 0) Thread.sleep(wait);
                 }
                 if (why.startsWith("60 minuti") && wifiWithInternet(app)) why = "collegato alle " + hm.format(new java.util.Date());
             } catch (Throwable e) {
                 why = "errore " + e;
             }
-            Diag.put("wifi.auto", "parte alle " + hm.format(new java.util.Date(t0)) + " · " + tries + " tentativi · fine: " + why);
+            Diag.put("wifi.auto", "parte alle " + from + " · " + tries + " tentativi · fine: " + why);
         }, "mg4-wifi-auto");
         t.setDaemon(true);
         t.start();

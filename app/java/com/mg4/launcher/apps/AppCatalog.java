@@ -184,6 +184,7 @@ public final class AppCatalog {
         out.add(screen("musica", it ? "Musica" : "Music", "music"));
         for (App a : carApps(navPackageHint)) if (OWN.equals(a.packageName)) out.add(a);
         out.add(screen("impostazioni", it ? "Impostazioni" : "Settings", "gear"));
+        out.add(screen("file", it ? "File" : "Files", "folder"));
         return out;
     }
 

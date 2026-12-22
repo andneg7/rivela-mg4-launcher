@@ -12,6 +12,9 @@
     <!-- v10, ponte OBD: solo per la breve ricerca Bluetooth LE del dongle (con targetSdk 28 la chiede Android) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
+    <!-- v11, vocali WhatsApp: solo lettura dei file .opus. Con targetSdk 28 vale ancora l'accesso ai file «vecchio» -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+
     <application
         android:label="Rivela Notifiche"
         android:icon="@mipmap/ic_app"

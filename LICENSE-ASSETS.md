@@ -5,8 +5,8 @@
 
 ## Covered files / File coperti
 - `app/assets/car2d/` (car images rendered from the 3D model / immagini rese dal modello 3D)
-- the converted 3D model `car3d.bin` and the car image packages, where distributed
-  (il modello convertito `car3d.bin` e i pacchetti di immagini dell'auto, dove distribuiti)
+- the car image packages `releases/auto/*.zip` and the converted 3D model `car3d.bin`, where distributed
+  (i pacchetti di immagini dell'auto `releases/auto/*.zip` e il modello convertito `car3d.bin`, dove distribuiti)
 
 ## Attribution / Attribuzione
 - **Original work / Opera originale:** «2025 MG MG4 (GLB)»

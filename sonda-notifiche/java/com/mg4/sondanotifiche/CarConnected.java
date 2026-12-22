@@ -15,6 +15,7 @@ public final class CarConnected extends BroadcastReceiver {
         BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
         String car = c.getSharedPreferences(CarLink.PREFS, Context.MODE_PRIVATE).getString(CarLink.KEY_CAR, null);
         if (d == null || car == null || !car.equals(d.getAddress())) return;
+        ObdBridge.apply(c);
         CarLink.sendLater(c, CarLink.CONNECTED_EVENT, 20_000);
         CarLink.sendLater(c, CarLink.CONNECTED_EVENT, 90_000);
     }

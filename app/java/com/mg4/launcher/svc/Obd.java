@@ -89,6 +89,8 @@ public final class Obd {
     private static final int ATTEMPTS = 4;
     private static volatile boolean busy;
     public static volatile String lastResult = "";
+    /** l'ultima prova passava dal telefono ed è fallita: «Leggi ora» ripiega sul collegamento diretto */
+    private static volatile boolean bridgeFailed;
 
     // ------------------------------------------------------------------ ultima lettura della batteria (scheda Energia › Batteria)
 
@@ -237,6 +239,8 @@ public final class Obd {
 
     public static boolean busy() { return busy; }
 
+    public static boolean bridgeFailed() { return bridgeFailed; }
+
     /** deve restare uguale a ObdBridge.BRIDGE_UUID nell'app del telefono (Rivela Notifiche v10) */
     static final UUID BRIDGE_UUID = UUID.fromString("7a3f0c52-1d6e-4b8a-9f40-4f4244454348");
 
@@ -355,12 +359,18 @@ public final class Obd {
 
     /** Prova completa (thread a parte): collegamento, versione, tensione 12 V, poi si scollega. */
     public static void test(Context ctx, Listener l) {
+        test(ctx, l, false);
+    }
+
+    /** {@code direct}: senza passare dal telefono anche col ponte acceso (ripiego, col telefono già staccato). */
+    public static void test(Context ctx, Listener l, boolean direct) {
         final Context c = ctx.getApplicationContext();
         if (busy) {
             post(l, autoRunning ? (it() ? "Lettura automatica in corso, attendi…" : "Automatic reading in progress, please wait…")
                     : (it() ? "Prova già in corso…" : "Test already running…"), true);
             return;
         }
+        bridgeFailed = false;
         String addr = deviceAddress(c);
         if (addr.isEmpty()) {
             post(l, it() ? "Prima cerca e scegli il dongle" : "Search and choose the dongle first", true);
@@ -371,13 +381,8 @@ public final class Obd {
             Diag.put("obd.collegamento", "non provato: auto spenta");
             return;
         }
-        final boolean bridge = viaPhone(c);
-        if (bridge && !PhoneCalls.phoneConnected()) {
-            post(l, it() ? "Ponte OBD acceso: collega il telefono all'auto (Rivela Notifiche con «Ponte OBD» acceso)"
-                    : "OBD bridge on: connect the phone to the car (Rivela Notifiche with «OBD bridge» on)", true);
-            Diag.put("obd.collegamento", "non provato: ponte acceso ma telefono non collegato");
-            return;
-        }
+        // ponte acceso ma telefono non collegato: la radio è libera, si legge direttamente
+        final boolean bridge = !direct && viaPhone(c) && PhoneCalls.phoneConnected();
         if (!bridge && PhoneCalls.phoneConnected()) {
             // 1.0.1.123: col telefono collegato la radio rifiuta il collegamento al dongle (log 13/11, 12 tentativi su 12)
             post(l, it() ? "Con il telefono collegato la radio non riesce a collegarsi al dongle: usa «Leggi ora» in Energia › Batteria"
@@ -393,11 +398,13 @@ public final class Obd {
                 // 1.0.1.120: col telefono collegato all'auto il collegamento al dongle può richiedere più tempo
                 // (log del 13/11: riesce e fallisce a caso). Fino a 4 tentativi, pause di 2, 4 e 8 s; ogni tentativo
                 // parte da una breve ricerca del dongle (findNow).
-                for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
+                // col ponte bastano 2 tentativi: se il telefono non risponde si passa prima al collegamento diretto
+                final int attempts = bridge ? 2 : ATTEMPTS;
+                for (int attempt = 1; attempt <= attempts; attempt++) {
                     Session s = new Session(c, addr, l, attempt, bridge);
                     try {
                         res = s.run();
-                        if (attempt > 1) Diag.put("obd.tentativi", "collegato al tentativo " + attempt + " di " + ATTEMPTS);
+                        if (attempt > 1) Diag.put("obd.tentativi", "collegato al tentativo " + attempt + " di " + attempts);
                         break;
                     } catch (Exception e) {
                         String m = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -407,16 +414,17 @@ public final class Obd {
                             Diag.put("obd.collegamento", "interrotto: si è collegato il telefono (" + m + ")");
                             break;
                         }
-                        if (attempt < ATTEMPTS && !s.everConnected && carOn()) {
+                        if (attempt < attempts && !s.everConnected && carOn()) {
                             long pause = 2000L << (attempt - 1);
                             Diag.put("obd.nuovoTentativo", "tentativo " + attempt + " non riuscito (" + m + "): riprovo fra "
                                     + pause / 1000 + " s · " + android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis()));
-                            post(l, it() ? "Riprovo il collegamento (" + (attempt + 1) + " di " + ATTEMPTS + ")…"
-                                    : "Retrying (" + (attempt + 1) + " of " + ATTEMPTS + ")…", false);
+                            post(l, it() ? "Riprovo il collegamento (" + (attempt + 1) + " di " + attempts + ")…"
+                                    : "Retrying (" + (attempt + 1) + " of " + attempts + ")…", false);
                             s.close();
                             Thread.sleep(pause);
                             continue;
                         }
+                        bridgeFailed = bridge && carOn();
                         res = (it() ? "Non riuscito: " : "Failed: ") + m;
                         Diag.put("obd.collegamento", "errore · " + m);
                     } finally {
@@ -475,13 +483,13 @@ public final class Obd {
             else openDirect(ad);
             Diag.put("obd.collegamento", "ok · " + Obd.deviceName(c) + (bridge ? " · tramite il telefono" : ""));
             post(l, it() ? "Collegato, leggo il dongle…" : "Connected, reading…", false);
-            cmd("ATZ", 5000);
-            cmd("ATE0", 3000);
-            cmd("ATL0", 3000);
-            cmd("ATS0", 3000);
-            String ver = clean(cmd("ATI", 3000));
-            String desc = clean(cmd("AT@1", 3000));
-            String volt = clean(cmd("ATRV", 3000));
+            setup("ATZ", 5000);
+            setup("ATE0", 3000);
+            setup("ATL0", 3000);
+            setup("ATS0", 3000);
+            String ver = clean(setup("ATI", 3000));
+            String desc = clean(setup("AT@1", 3000));
+            String volt = clean(setup("ATRV", 3000));
             Diag.put("obd.versione", ver + (desc.isEmpty() || desc.equals("?") ? "" : " · " + desc));
             Diag.put("obd.12v", volt);
             post(l, it() ? "Leggo la batteria…" : "Reading the battery…", false);
@@ -601,22 +609,37 @@ public final class Obd {
          * Torna quanti valori hanno risposto; salva la lettura per la scheda Energia › Batteria.
          */
         private int readBms() throws Exception {
-            cmd("ATSP6", 3000);     // CAN 11 bit, 500 kbit/s (niente ricerca automatica)
-            cmd("ATH1", 3000);      // intestazioni: si vede quale centralina risponde
-            cmd("ATS1", 3000);      // spazi tra i byte
-            cmd("ATCAF1", 3000);    // l'ELM327 ricompone le risposte lunghe
-            cmd("ATCRA7ED", 3000);  // ascolta solo la centralina batteria (le altre non riempiono più le risposte)
-            cmd("ATAT1", 3000);
-            cmd("ATSTC8", 3000);    // attesa massima 800 ms per risposta
+            setup("ATSP6", 3000);     // CAN 11 bit, 500 kbit/s (niente ricerca automatica)
+            setup("ATH1", 3000);      // intestazioni: si vede quale centralina risponde
+            setup("ATS1", 3000);      // spazi tra i byte
+            setup("ATCAF1", 3000);    // l'ELM327 ricompone le risposte lunghe
+            setup("ATCRA7ED", 3000);  // ascolta solo la centralina batteria (le altre non riempiono più le risposte)
+            setup("ATAT1", 3000);
+            setup("ATSTC8", 3000);    // attesa massima 800 ms per risposta
             Map<String, byte[]> got = new LinkedHashMap<>();
             Map<String, String> raws = new LinkedHashMap<>();
-            for (String[] q : BMS) {
-                String full = cmd(q[0], 5000);
-                String raw = clean(full);
-                raws.put(q[0], raw.length() > 160 ? raw.substring(0, 160) + "…" : raw);
-                for (byte[] m : messages(full)) {
-                    String key = key(m);
-                    if (key != null) got.put(key, java.util.Arrays.copyOfRange(m, key.length() / 2, m.length));
+            // Una risposta mancata non butta la lettura: si va avanti e al secondo giro si richiede solo quello che manca.
+            // Tre comandi di fila senza risposta = collegamento perso: si lascia stare e la lettura non si salva.
+            int silent = 0;
+            for (int pass = 0; pass < 2; pass++) {
+                for (String[] q : BMS) {
+                    if (got.containsKey(q[0])) continue;
+                    String full;
+                    try {
+                        full = cmd(q[0], 5000);
+                        silent = 0;
+                    } catch (Exception e) {
+                        if (!carOn()) throw e;   // auto spenta: basta traffico sulla presa OBD
+                        Diag.put("obd.senzaRisposta", q[0] + " · giro " + (pass + 1) + " · " + e.getMessage());
+                        if (++silent >= 3) throw e;
+                        continue;
+                    }
+                    String raw = clean(full);
+                    raws.put(q[0], raw.length() > 160 ? raw.substring(0, 160) + "…" : raw);
+                    for (byte[] m : messages(full)) {
+                        String key = key(m);
+                        if (key != null) got.put(key, java.util.Arrays.copyOfRange(m, key.length() / 2, m.length));
+                    }
                 }
             }
             Map<String, Double> v = new LinkedHashMap<>();
@@ -625,13 +648,28 @@ public final class Obd {
                 byte[] d = got.get(q[0]);
                 String dec = d == null ? "" : decode(q[1], d, v);
                 if (d != null) n++;
-                Diag.put("obd.bms." + q[1], q[0] + " → " + raws.get(q[0]) + (d == null ? " (nessuna risposta)" : " = " + (dec.isEmpty() ? hex(d) : dec)));
+                Diag.put("obd.bms." + q[1], q[0] + " → " + raws.getOrDefault(q[0], "-") + (d == null ? " (nessuna risposta)" : " = " + (dec.isEmpty() ? hex(d) : dec)));
             }
             byte[] err = got.get("22B047");
             if (err != null && err.length > 0) v.put("errori", (double) (err[0] & 0xFF));
             Diag.put("obd.batteria", summary(v, n));
-            if (n > 0) saveBattery(c, v);
+            if (n == 0) throw new Exception(it() ? "la batteria non ha risposto" : "no answer from the battery");
+            // il SoH cambia in mesi: se stavolta manca si tiene l'ultimo letto, da cui dipende la capacità nei consumi
+            Battery last = lastBattery(c);
+            if (!v.containsKey("soh") && last != null && !Double.isNaN(last.soh)) v.put("soh", last.soh);
+            saveBattery(c, v);
             return n;
+        }
+
+        /** comando di impostazione o informazione: se non risponde si ripete una volta */
+        private String setup(String command, long timeout) throws Exception {
+            try {
+                return cmd(command, timeout);
+            } catch (Exception e) {
+                if (!carOn()) throw e;
+                Diag.put("obd.senzaRisposta", command + " · " + e.getMessage());
+                return cmd(command, timeout);
+            }
         }
 
         private static String hex(byte[] d) {

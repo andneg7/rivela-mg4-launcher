@@ -79,6 +79,8 @@ public final class VoceComandi {
             // volume
             SU + " [il] volume", GIU + " [il] volume", "più forte", "più piano", "muto", "silenzio", "togli il volume",
             "(riattiva|rimetti|attiva) (l'audio|audio|il volume)",
+            // 22/12: senza queste «spegni radio» usciva come «spegni gradi»; vale come muto / riattiva l'audio
+            "(spegni|disattiva|togli) [la] radio", "(accendi|attiva|riattiva) [la] radio",
             // telefono
             "rispondi [alla chiamata]", "riaggancia", "riattacca", "metti giù", "(chiudi|termina) [la] (chiamata|telefonata)",
             "rifiuta [la chiamata]", "richiama", "(richiama|chiama) ultimo numero",
@@ -224,8 +226,8 @@ public final class VoceComandi {
             return liv < 0 ? cmd(NESSUNO) : new Cmd(SEDILE, liv, lato, null);
         }
         // volume
-        if (ha(w, "muto", "silenzio") || (off && ha(w, "volume", "audio", "l'audio", "musica"))) return cmd(MUTO);
-        if ((ha(w, "riattiva", "rimetti") || on) && ha(w, "audio", "l'audio", "volume", "musica")) return cmd(AUDIO);
+        if (ha(w, "muto", "silenzio") || (off && ha(w, "volume", "audio", "l'audio", "musica", "radio"))) return cmd(MUTO);
+        if ((ha(w, "riattiva", "rimetti") || on) && ha(w, "audio", "l'audio", "volume", "musica", "radio")) return cmd(AUDIO);
         if (ha(w, "volume", "musica", "radio")) return cmd(su || piu ? VOL_SU : giu || meno ? VOL_GIU : NESSUNO);
         if (piu && ha(w, "forte")) return cmd(VOL_SU);
         if (piu && ha(w, "piano")) return cmd(VOL_GIU);

@@ -7,7 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -51,7 +50,6 @@ public final class Car3DView extends View {
     private float fxYaw = -38f, fxPitch = 11f, fxFov = 32f, fxZoom = 1f, fxTargetZ = -480f;
     private final Paint bp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final Matrix m = new Matrix();
-    private static Bitmap plateBmp;
     private static final Map<String, Bitmap> LIGHTS = new java.util.HashMap<>();
     private static volatile boolean optLights = true;
     private static boolean signalsStarted;
@@ -68,7 +66,6 @@ public final class Car3DView extends View {
             postDelayed(this, 120);
         }
     };
-    private static String plateText;
     // ombra a terra (l'utente 28/11 00:26, come l'auto della home): ellisse per immagine, calcolata quando si legge
     private static final Map<String, float[]> SHADOWS = new java.util.HashMap<>();
     private float[] shadow;
@@ -318,59 +315,17 @@ public final class Car3DView extends View {
         drawPlate(c, s, x0, y0);
     }
 
-    // ---- targa: testo in prospettiva sopra la targa vuota dell'immagine
+    // ---- targa: disegnata in prospettiva sopra quella dell'immagine, vedi PlateArt
 
     private static final String[] LIGHT_NAMES = {"head", "tail", "turnL", "turnR"};
-    private static final float[] PLATE_SRC = {0, 0, 1040, 0, 1040, 220, 0, 220};
-    // targa in cache: il testo si riformatta solo quando cambia, i quattro angoli solo quando cambia la disposizione
-    // (prima: Prefs, regex, JSON, Matrix e float[] nuovi a ogni disegno)
-    private Prefs prefs;
-    private String plateRaw, plateFmt = "";
-    private final Matrix plateM = new Matrix();
-    private final float[] plateDst = new float[8];
+    // i quattro angoli si leggono dal JSON e si ricalcolano solo quando cambia la disposizione
+    private PlateArt.Painter platePainter;
     private boolean plateOk;
-    private float plateS = Float.NaN, plateX0, plateY0;
+    private float plateS = Float.NaN, plateX0, plateY0, platePx, platePy;
     private String plateView;
 
-    private String plateNow() {
-        if (prefs == null) prefs = new Prefs(getContext());
-        String raw = prefs.plate();
-        if (raw == null) raw = "";
-        if (!raw.equals(plateRaw)) {
-            plateRaw = raw;
-            plateFmt = formatPlate(raw);
-        }
-        return plateFmt;
-    }
-
-    private static String formatPlate(String p) {
-        String t = p == null ? "" : p.trim().toUpperCase(java.util.Locale.ROOT).replace(" ", "");
-        if (t.matches("[A-Z]{2}\\d{3}[A-Z]{2}")) return t.substring(0, 2) + " " + t.substring(2, 5) + " " + t.substring(5);
-        return t;
-    }
-
-    private static synchronized Bitmap plateBitmap(String text) {
-        if (text.equals(plateText) && plateBmp != null) return plateBmp;
-        Bitmap b = Bitmap.createBitmap(1040, 220, Bitmap.Config.ARGB_8888);
-        Canvas cv = new Canvas(b);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0xFF111111);
-        p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        p.setTextAlign(Paint.Align.CENTER);
-        float size = 176;
-        p.setTextSize(size);
-        // la scritta sta tra le due fasce blu (92 px ciascuna)
-        while (p.measureText(text) > 820 && size > 60) { size -= 4; p.setTextSize(size); }
-        Paint.FontMetrics fm = p.getFontMetrics();
-        cv.drawText(text, 520, 116 - (fm.ascent + fm.descent) / 2f, p);
-        plateBmp = b;
-        plateText = text;
-        return b;
-    }
-
     private void drawPlate(Canvas c, float s, float x0, float y0) {
-        String txt = plateNow();
-        if (txt.isEmpty()) return;
+        if (platePainter == null) platePainter = new PlateArt.Painter(getContext());
         String v = view();
         if (s != plateS || x0 != plateX0 || y0 != plateY0 || !v.equals(plateView)) {
             plateS = s;
@@ -378,19 +333,24 @@ public final class Car3DView extends View {
             plateY0 = y0;
             plateView = v;
             plateOk = false;
+            platePx = platePy = 0;
             try {
-                JSONArray q = meta(getContext()).getJSONObject(v).getJSONArray("plate");
+                JSONObject o = meta(getContext()).getJSONObject(v);
+                JSONArray q = o.getJSONArray("plate"), cr = o.getJSONArray("crop");
                 for (int i = 0; i < 4; i++) {
                     JSONArray pt = q.getJSONArray(i);
-                    plateDst[i * 2] = x0 + (float) pt.getDouble(0) * s;
-                    plateDst[i * 2 + 1] = y0 + (float) pt.getDouble(1) * s;
+                    float x = (float) pt.getDouble(0), y = (float) pt.getDouble(1);
+                    platePainter.quad[i * 2] = x0 + x * s;
+                    platePainter.quad[i * 2 + 1] = y0 + y * s;
+                    platePx += (x - (float) cr.getDouble(0)) / 4;
+                    platePy += (y - (float) cr.getDouble(1)) / 4;
                 }
-                plateOk = plateM.setPolyToPoly(PLATE_SRC, 0, plateDst, 0, 4);
+                plateOk = true;
             } catch (Exception ignored) {
                 // angoli della targa assenti per questa vista: l'auto resta senza targa
             }
         }
-        if (plateOk) c.drawBitmap(plateBitmap(txt), plateM, bp);
+        if (plateOk) platePainter.draw(c, img, platePx, platePy, 255);
     }
 
     /** Targa cambiata nelle impostazioni: si ridisegnano tutte le viste. */

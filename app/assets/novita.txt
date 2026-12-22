@@ -1,6 +1,16 @@
 # Novità mostrate nel popup al primo avvio dopo un aggiornamento.
 # Una sezione per versione («# numero»), una novità per riga («- testo»). Righe brevi: è un popup in auto.
 
+# 1.0.5
+- Targa sull'auto: caratteri della targa italiana come quelli veri e targhe dei 27 paesi UE (Impostazioni › Auto › Targa).
+- La tua MG4: tutti i colori a 72 viste con i nuovi cerchi 3D Luxury 18″, Luxury 17″ e X-Power (si scaricano da soli, circa 6 MB); fasci dei fari più morbidi.
+- Scheda Auto: con le auto Classiche (8 viste) l'auto non copre più le pressioni delle gomme.
+- Messaggi: i vocali di WhatsApp si ascoltano dal riquadro (serve Rivela Notifiche 12 sul telefono).
+- File manager: file dell'auto e chiavetta (copia, sposta, elimina, espelli, formatta, foto, musica, video).
+- Toccando l'orologio si apre «Ora e data».
+- Comandi vocali: «spegni radio» e «accendi radio»; i nomi dei contatti si aggiornano con la rubrica.
+- Lettura batteria OBD più affidabile; corretti la ricerca Wi-Fi all'accensione e lo storico del wallbox Daze.
+
 # 1.0.4
 - Clima rapido: i tasti si accendono di blu se raffredda e di arancio se scalda.
 - Scheda Auto a schermo intero: l'auto resta ferma sugli 8 posti della home (un tocco passa al posto dopo); pressione lunga sull'auto apre Impostazioni › Auto.

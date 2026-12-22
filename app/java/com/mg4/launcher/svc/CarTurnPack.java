@@ -36,8 +36,15 @@ public final class CarTurnPack {
     /** 20/12/2026: Impostazioni › Auto: true = auto classiche (8 viste) anche dove c'è la versione Blender (72 viste). */
     public static volatile boolean classic;
 
-    /** Pacchetti rifatti con Blender (72 viste, versione 7): le classiche stanno in releases/auto/&lt;chiave&gt;_cl.zip. */
-    public static boolean hasBlender(String key) { return "7_1_xp".equals(key) || "1_1_xp".equals(key) || "3_1_xp".equals(key) || "4_1_xp".equals(key); }
+    /** Pacchetti rifatti con Blender (72 viste): le classiche stanno in releases/auto/&lt;chiave&gt;_cl.zip.
+     *  22/12/2026: tutti i colori con i cerchi 3D Luxury 18″ e X-Power (tetto nero), e Luxury 17″. */
+    private static final java.util.Set<String> BLENDER = new java.util.HashSet<>(java.util.Arrays.asList(
+            "0_0", "0_1", "1_1", "2_0", "2_1", "3_0", "3_1", "5_0", "5_1", "6_0", "6_1", "7_0", "7_1",
+            "0_1_xp", "1_1_xp", "2_1_xp", "3_1_xp", "4_1_xp", "5_1_xp", "6_1_xp", "7_1_xp",
+            "0_0_17", "0_1_17", "1_1_17", "2_0_17", "2_1_17", "3_0_17", "3_1_17",
+            "5_0_17", "5_1_17", "6_0_17", "6_1_17", "7_0_17", "7_1_17"));
+
+    public static boolean hasBlender(String key) { return BLENDER.contains(key); }
 
     public static File dir(Context c, String key) { return new File(c.getFilesDir(), "giro/" + key); }
 
@@ -53,13 +60,12 @@ public final class CarTurnPack {
     public static boolean present(Context c, String key) { return new File(dir(c, key), "meta.json").isFile(); }
 
     /**
-     * Versione minima per quel pacchetto. I pacchetti con i cerchi X-Power e le 72 viste rese con Blender (versione 7):
-     * Volcano Orange 7_1_xp (19/12/2026), Pebble Black 1_1_xp, Medal Silver 3_1_xp e Hunter Green 4_1_xp (20/12/2026). Gli altri restano
-     * alla 5, quindi non si riscaricano.
+     * Versione minima per quel pacchetto: chi ne ha uno più vecchio lo riscarica. X-Power a 72 viste: 10 (22/12/2026,
+     * gomma sportiva lucida). Gli altri a 72 viste: 9. Le 8 viste (classiche) restano alla 5.
      */
     public static int minVersion(String key) {
-        if ("1_1_xp".equals(key)) return 8;   // 20/12/2026: Pebble Black rifatto (pavimento come l'argento, fascio che non sbianca il suolo): chi ha la 7 lo riscarica
-        return hasBlender(key) ? 7 : VERSION;
+        if (!hasBlender(key)) return VERSION;
+        return key.endsWith("_xp") ? 10 : 9;
     }
 
     /** Pacchetto completo e aggiornato. */

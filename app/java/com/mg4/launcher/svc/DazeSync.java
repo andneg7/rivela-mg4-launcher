@@ -3,6 +3,8 @@ package com.mg4.launcher.svc;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.mg4.launcher.L;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -23,7 +25,7 @@ import java.util.List;
  * <ul>
  * <li>Accesso: AWS Cognito, {@code USER_PASSWORD_AUTH}. La password serve una volta sola: si tiene solo il
  * <i>refresh token</i> (con l'email) nelle preferenze private; il token di accesso si rinnova da solo.</li>
- * <li>{@code GET /v3/users/<email>/networks}: i siti dell'account (si usa il primo);</li>
+ * <li>{@code GET /v3/users/<email>/networks}: i siti dell'account (il primo che ha delle sessioni);</li>
  * <li>{@code GET /v3/networks/<uid>/rechargeSessions?TotalLimit=1000}: le sessioni (id, inizio, fine, energia in Wh,
  * costo). La risposta è {@code {"data":[…]}}.</li>
  * </ul>
@@ -35,7 +37,7 @@ public final class DazeSync {
     private static final String COGNITO = "https://cognito-idp.eu-central-1.amazonaws.com/";
     private static final String CLIENT_ID = "4m0rp7oqarbrc3hn67ivvonba8";
     private static final String PREFS = "daze", K_EMAIL = "email", K_REFRESH = "refresh", K_NET = "sito",
-            K_NET_NAME = "nome", K_LAST = "ultima", K_RESULT = "esito";
+            K_NET_NAME = "nome", K_LAST = "ultima", K_RESULT = "esito", K_FAILED = "errore";
     private static final float MIN_KWH = 0.2f;
     /** sincronizzazione da sola: non più spesso di così */
     private static final long AUTO_EVERY_MS = 30 * 60_000L;
@@ -57,7 +59,7 @@ public final class DazeSync {
     /** ora dell'ultima lettura (ms), 0 se mai */
     public static long last(Context c) { return sp(c).getLong(K_LAST, 0L); }
 
-    /** esito dell'ultima lettura, in italiano («3 sessioni lette · 1 abbinate»); vuoto se mai */
+    /** esito dell'ultima lettura, nella lingua del momento («3 sessioni lette · 1 abbinate»); vuoto se mai */
     public static String result(Context c) { return sp(c).getString(K_RESULT, ""); }
 
     /** nome del sito Daze (vuoto se non c'è) */
@@ -65,7 +67,8 @@ public final class DazeSync {
 
     /** true se l'ultimo esito è un errore (accesso, rete…) */
     public static boolean failed(Context c) {
-        String r = result(c);
+        if (sp(c).contains(K_FAILED)) return sp(c).getBoolean(K_FAILED, false);
+        String r = result(c);   // esiti salvati da una versione precedente (solo italiano)
         return r.startsWith("Errore") || r.startsWith("Accesso") || r.startsWith("Daze") || r.startsWith("Nessun");
     }
 
@@ -93,7 +96,7 @@ public final class DazeSync {
                 if (res == null) { failLogin(app, r); return; }
                 String refresh = res.optString("RefreshToken", "");
                 if (refresh.isEmpty()) {
-                    save(app, "Accesso Daze: risposta senza token");
+                    error(app, "Accesso Daze: risposta senza token", "Daze login: no token in the reply");
                     Diag.put("daze.errore", "login: manca il refresh token");
                     return;
                 }
@@ -101,7 +104,7 @@ public final class DazeSync {
                 Diag.put("daze.accesso", "fatto (token salvato, password no)");   // mai email, password o token
                 run(app, res.optString("AccessToken", ""));
             } catch (Throwable e) {
-                save(app, "Errore: " + e.getClass().getSimpleName());
+                error(app, "Errore: " + e.getClass().getSimpleName(), "Error: " + e.getClass().getSimpleName());
                 Diag.put("daze.errore", String.valueOf(e));
             } finally {
                 busy = false;
@@ -129,7 +132,7 @@ public final class DazeSync {
                 if (res == null) { failLogin(app, r); return; }
                 run(app, res.optString("AccessToken", ""));
             } catch (Throwable e) {
-                save(app, "Errore: " + e.getClass().getSimpleName());
+                error(app, "Errore: " + e.getClass().getSimpleName(), "Error: " + e.getClass().getSimpleName());
                 Diag.put("daze.errore", String.valueOf(e));
             } finally {
                 busy = false;
@@ -142,32 +145,60 @@ public final class DazeSync {
 
     private static void run(Context app, String token) throws Exception {
         SharedPreferences sp = sp(app);
-        if (token.isEmpty()) { save(app, "Accesso Daze: risposta senza token"); Diag.put("daze.errore", "manca l'access token"); return; }
+        if (token.isEmpty()) { error(app, "Accesso Daze: risposta senza token", "Daze login: no token in the reply"); Diag.put("daze.errore", "manca l'access token"); return; }
+        JSONArray a = null;
+        Http bad = null;   // primo errore diverso da 404
         String net = sp.getString(K_NET, "");
-        if (net.isEmpty()) {
+        if (!net.isEmpty()) {
+            Http r = sessions(net, token);
+            if (r.code == 200) a = array(r.body);
+            else {
+                logSessions(app, r, net, "sito salvato");
+                if (r.code < 0) { fail(app, r, "sessioni"); return; }
+                if (r.code != 404) bad = r;
+            }
+        }
+        if (a == null || a.length() == 0) {   // nessun sito salvato, o non ha più lo storico: si provano tutti
             String email = sp.getString(K_EMAIL, "");
             Http r = get(API + "/users/" + URLEncoder.encode(email, "UTF-8") + "/networks?includeStats=true", token);
             if (r.code != 200) { fail(app, r, "siti"); return; }
-            JSONArray a = array(r.body);
-            if (a == null || a.length() == 0) { save(app, "Nessun sito nell'account Daze"); Diag.put("daze.sito", "nessuno"); return; }
-            JSONObject o = a.getJSONObject(0);
-            net = o.optString("uid", "");
-            if (net.isEmpty()) { save(app, "Errore: sito Daze senza codice"); Diag.put("daze.errore", "sito senza uid"); return; }
-            sp.edit().putString(K_NET, net).putString(K_NET_NAME, o.optString("name", "")).apply();
-            Diag.put("daze.sito", a.length() + " nell'account, uso il primo");
+            JSONArray sites = array(r.body);
+            if (sites == null || sites.length() == 0) { error(app, "Nessun sito nell'account Daze", "No site in the Daze account"); Diag.put("daze.sito", "nessuno"); return; }
+            int n = sites.length();
+            Diag.put("daze.sito", n + " nell'account");
+            for (int i = 0; i < n; i++) {
+                JSONObject o = sites.optJSONObject(i);
+                String uid = o == null ? "" : o.optString("uid", "");
+                String which = "sito " + (i + 1) + " di " + n;   // nel log mai nome o codice del sito
+                if (uid.isEmpty()) { Diag.put("daze.errore", which + ": senza uid"); continue; }
+                if (uid.equals(net)) continue;   // già provato sopra
+                Http s = sessions(uid, token);
+                if (s.code != 200) {
+                    logSessions(app, s, uid, which);
+                    if (s.code < 0) { fail(app, s, "sessioni"); return; }
+                    if (s.code != 404 && bad == null) bad = s;
+                    continue;
+                }
+                JSONArray got = array(s.body);
+                Diag.put("daze.sito", which + ": " + (got == null ? 0 : got.length()) + " sessioni");
+                if (got == null) continue;
+                if (got.length() > 0) {
+                    a = got;
+                    sp.edit().putString(K_NET, uid).putString(K_NET_NAME, o.optString("name", "")).apply();
+                    break;
+                }
+                if (a == null) a = got;   // sito vuoto: non si salva, la prossima volta si riprova
+            }
         }
-        Http r = get(API + "/networks/" + URLEncoder.encode(net, "UTF-8") + "/rechargeSessions?TotalLimit=1000", token);
-        if (r.code == 404) {   // l'account non ha lo storico (alcuni account Daze danno 404)
-            save(app, "Daze: storico sessioni non disponibile");
-            Diag.put("daze.errore", "sessioni: 404 (storico non disponibile per questo account)");
+        if (a == null) {
+            if (bad != null) fail(app, bad, "sessioni");
+            else error(app, "Daze: storico sessioni non disponibile", "Daze: session history unavailable");   // 404 ovunque
             return;
         }
-        if (r.code != 200) { fail(app, r, "sessioni"); return; }
-        JSONArray a = array(r.body);
         List<ChargeHistory.WbSession> all = new ArrayList<>();
         int skipped = 0;
         boolean sample = false;
-        for (int i = 0; a != null && i < a.length(); i++) {
+        for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
             if (!sample) {   // la prima sessione nel log per controllare formato e unità (niente email, niente seriali)
@@ -182,9 +213,11 @@ public final class DazeSync {
             if (!dup) all.add(w);
         }
         int[] res = ChargeHistory.applyWallbox(all);
-        String msg = all.size() + (all.size() == 1 ? " sessione letta" : " sessioni lette")
-                + (res[0] + res[1] == 0 ? " · niente di nuovo" : (res[0] > 0 ? " · " + res[0] + " abbinate" : "") + (res[1] > 0 ? " · " + res[1] + " aggiunte" : ""));
-        save(app, msg);
+        boolean it = L.it();
+        String msg = all.size() + (all.size() == 1 ? (it ? " sessione letta" : " session read") : (it ? " sessioni lette" : " sessions read"))
+                + (res[0] + res[1] == 0 ? (it ? " · niente di nuovo" : " · nothing new")
+                : (res[0] > 0 ? " · " + res[0] + (it ? " abbinate" : " matched") : "") + (res[1] > 0 ? " · " + res[1] + (it ? " aggiunte" : " added") : ""));
+        save(app, msg, false);
         Diag.put("daze.sync", msg + (skipped > 0 ? " · " + skipped + " saltate (non finite o sotto 0,2 kWh)" : ""));
     }
 
@@ -231,28 +264,49 @@ public final class DazeSync {
     private static void failLogin(Context app, Http r) {
         boolean bad = r.code == 400 || r.code == 401;
         // un 200 senza risultato è una richiesta in più di Cognito (MFA, cambio password): non gestita
-        String msg = r.code == 200 ? "Accesso Daze: richiesta in più non gestita (verifica a due passaggi?)"
-                : bad ? "Accesso Daze non riuscito (email o password?)"
-                : r.code < 0 ? "Daze non raggiungibile (rete?)" : "Errore Daze " + r.code;
-        save(app, msg);
+        if (r.code == 200) error(app, "Accesso Daze: richiesta in più non gestita (verifica a due passaggi?)", "Daze login: extra step not supported (two-step verification?)");
+        else if (bad) error(app, "Accesso Daze non riuscito (email o password?)", "Daze login failed (email or password?)");
+        else if (r.code < 0) error(app, "Daze non raggiungibile (rete?)", "Daze unreachable (network?)");
+        else error(app, "Errore Daze " + r.code, "Daze error " + r.code);
         String type = "";
         try { type = new JSONObject(r.body == null ? "{}" : r.body).optString("__type", ""); } catch (Exception ignored) { /* corpo non JSON: resta vuoto */ }
         Diag.put("daze.errore", "accesso: " + r.code + " " + type);   // solo il tipo di errore, mai il corpo (può avere l'email)
         if (bad && linked(app) && type.contains("NotAuthorized")) {   // refresh token scaduto o revocato
             sp(app).edit().remove(K_REFRESH).apply();
-            save(app, "Accesso Daze scaduto: collega di nuovo");
+            error(app, "Accesso Daze scaduto: collega di nuovo", "Daze login expired: link again");
         }
     }
 
     private static void fail(Context app, Http r, String what) {
-        String msg = r.code == 401 || r.code == 403 ? "Accesso Daze rifiutato"
-                : r.code < 0 ? "Daze non raggiungibile (rete?)" : "Errore Daze " + r.code;
-        save(app, msg);
-        Diag.put("daze.errore", what + ": " + r.code + " " + (r.body == null ? "" : r.body.substring(0, Math.min(120, r.body.length()))));
+        if (r.code == 401 || r.code == 403) error(app, "Accesso Daze rifiutato", "Daze access denied");
+        else if (r.code < 0) error(app, "Daze non raggiungibile (rete?)", "Daze unreachable (network?)");
+        else error(app, "Errore Daze " + r.code, "Daze error " + r.code);
+        Diag.put("daze.errore", what + ": " + r.code + " " + (r.body == null ? "" : clean(app, r.body, "")));
     }
 
-    private static void save(Context app, String result) {
-        sp(app).edit().putLong(K_LAST, System.currentTimeMillis()).putString(K_RESULT, result).apply();
+    private static void error(Context app, String it, String en) { save(app, L.it() ? it : en, true); }
+
+    private static void save(Context app, String result, boolean failed) {
+        sp(app).edit().putLong(K_LAST, System.currentTimeMillis()).putString(K_RESULT, result).putBoolean(K_FAILED, failed).apply();
+    }
+
+    private static Http sessions(String net, String token) throws java.io.UnsupportedEncodingException {
+        return get(API + "/networks/" + URLEncoder.encode(net, "UTF-8") + "/rechargeSessions?TotalLimit=1000", token);
+    }
+
+    private static void logSessions(Context app, Http r, String net, String which) {
+        Diag.put("daze.errore", "GET /v3/networks/{sito}/rechargeSessions: " + r.code + " (" + which + ") " + clean(app, r.body, net));
+    }
+
+    /** inizio della risposta per il log, senza email, codice del sito e altri indirizzi */
+    private static String clean(Context app, String body, String net) {
+        if (body == null) return "";
+        String t = body;
+        String email = sp(app).getString(K_EMAIL, "");
+        if (!email.isEmpty()) t = t.replace(email, "<email>");
+        if (!net.isEmpty()) t = t.replace(net, "<sito>");
+        t = t.replaceAll("[\\w.+-]+(@|%40)[\\w.-]+", "<email>").replaceAll("[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}", "<id>");
+        return t.substring(0, Math.min(120, t.length()));
     }
 
     private static final class Http {

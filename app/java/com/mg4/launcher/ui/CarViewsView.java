@@ -11,7 +11,6 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
@@ -57,7 +56,12 @@ public final class CarViewsView extends View {
     private int spinFrom, spinTo = -1, spinSteps;
     private long spinT0;
     private static final long HD_FRAME_MS = 28;
-    private static final String[] HD_LAYERS = {"on", "beam", "turnL", "turnR", "fog"};
+    private static final String[] HD_LAYERS = {"on", "beam", "turnL", "turnR", "fog", "glow", "veil"};
+    // 21/12/2026 (l'utente): fasci morbidi e interi (tools/fasci/luce.py). «glow» = luce nell'aria e a terra, sotto l'auto;
+    // «veil» = luce nell'aria davanti alla carrozzeria, sopra l'auto. Sono rimpiccioliti di hdGlowScale (sfumature lisce).
+    // Dove ci sono, il vecchio «beam» non si disegna; i pacchetti senza restano com'erano.
+    private static final int BEAM = 1, GLOW = 5, VEIL = 6;
+    private float hdGlowScale = 4f;
     private float[][][] hdOff;                // per vista e livello: x, y nella cornice resa (null = livello assente)
     private Bitmap lastBmp;
     private float lastScale = 1f;
@@ -67,6 +71,8 @@ public final class CarViewsView extends View {
     // stesso verso, e si forza col dito (trascinando a sinistra gira nello stesso verso del giro automatico, a destra
     // torna indietro); al rilascio continua per inerzia e riprende il giro lento. Solo con il pacchetto 72 viste.
     private boolean studio;
+    /** 8 viste (auto «Classiche») nella scheda a schermo intero: l'auto sta fra le due colonne, come con le 72 viste */
+    private boolean fitColumns;
     private boolean autoOn;                    // giro lento automatico: vale solo fino al primo tocco (poi ferma finché non lo giri tu)
     // posizione (in viste, con la virgola), velocità (viste al secondo) e punto da raggiungere (l'auto insegue il dito
     // con una velocità massima)
@@ -222,6 +228,7 @@ public final class CarViewsView extends View {
         plate = new float[hdN][];
         plateR = new float[hdN][];
         hdOff = new float[hdN][HD_LAYERS.length][];
+        hdGlowScale = (float) o.optDouble("fasciScala", 4);
         for (int i = 0; i < hdN; i++) {
             JSONObject e = va.getJSONObject(i);
             plate[i] = quad(e.optJSONObject("targaAnt"));
@@ -338,6 +345,11 @@ public final class CarViewsView extends View {
             float ox = 0.487f * w - ST_CX * cw * st, oy = 0.8125f * h - ST_BASE * ch * st;
             return new float[]{st, ox - x * st, oy - y * st};
         }
+        if (fitColumns) {
+            // vista di lato = 0,949–0,96 del ritaglio: larga al massimo 0,49 w, centro 0,487 w, base 0,80 h (almeno 24 px sopra i dati)
+            float st = 0.484f * w / (0.949f * cw);
+            return new float[]{st, 0.487f * w - 0.514f * cw * st - x * st, 0.80f * h - 0.836f * ch * st - y * st};
+        }
         float s = Math.min(w / cw, h / ch) * 0.96f;
         return new float[]{s, (w - cw * s) / 2f - x * s, (h - ch * s) / 2f - y * s};
     }
@@ -382,8 +394,8 @@ public final class CarViewsView extends View {
             }
         }
         if ((litMask & 32) != 0) drawBrakeLights(c, L, view, alpha);
-        drawPlate(c, L, plate, view);
-        drawPlate(c, L, plateR, view);
+        drawPlate(c, L, plate, view, img, 1f);
+        drawPlate(c, L, plateR, view, img, 1f);
         bp.setAlpha(255);
     }
 
@@ -391,7 +403,12 @@ public final class CarViewsView extends View {
 
     /** Accende la modalità studio (solo con il pacchetto 72 viste; auto ferma, 8 posti come la home, tocco = posto dopo). */
     public void setStudio(boolean on) {
-        if (!hd || on == studio) return;
+        if (!hd) {             // 22/12/2026: 8 viste, senza giro, ma a schermo intero non copre le colonne (gomme)
+            fitColumns = on;
+            invalidate();
+            return;
+        }
+        if (on == studio) return;
         studio = on;
         sPos = hdPos;
         sSpeed = STUDIO_SPEED;
@@ -500,6 +517,7 @@ public final class CarViewsView extends View {
         hdPos = studioIdx;
         float s = L[0];
         float ox = L[1] + cropX * s, oy = L[2] + cropY * s;
+        drawGlow(c, L, studioIdx);
         if (studioPrev >= 0) drawIdx(c, s, ox, oy, studioPrev, 255);
         boolean drawn = drawIdx(c, s, ox, oy, studioIdx, studioPrev >= 0 ? Math.round(255 * fa) : 255);
         if (!drawn && lastBmp != null) {          // vista non ancora pronta: resta quella di prima
@@ -511,8 +529,8 @@ public final class CarViewsView extends View {
         }
         bp.setAlpha(255);
         drawHdLights(c, L, studioIdx);      // luci come nella home, anche mentre l'auto gira (prima a schermo intero restava spenta)
-        drawPlate(c, L, plate, hdPos);
-        drawPlate(c, L, plateR, hdPos);
+        drawPlate(c, L, plate, hdPos, lastBmp, 1f / lastScale);
+        drawPlate(c, L, plateR, hdPos, lastBmp, 1f / lastScale);
         if (litMask != 0) for (int k = -2; k <= 3; k++) prefetchLayers(((i0 + k) % hdN + hdN) % hdN);
         // viste pronte in anticipo nel verso del giro (e una indietro per il trascinamento al contrario)
         // come nella home: tante viste a mezza risoluzione (decodifica veloce, 4 volte più leggere) davanti e dietro, e a piena
@@ -564,7 +582,8 @@ public final class CarViewsView extends View {
         final String key = (full ? "h" : "q") + idx;
         if (cache.get(key) != null || !pending.add(key)) return;
         final String file = "v" + fname(idx) + ".webp";
-        final boolean soft = studio;
+        final boolean st = studio;
+        final boolean soft = st || hdOff[idx][GLOW] != null;      // con la luce a terra anche in home si vedrebbe il riquadro dell'ombra
         decoder.post(() -> {
             Bitmap b = null;
             try {
@@ -579,7 +598,7 @@ public final class CarViewsView extends View {
             final Bitmap fb = b;
             post(() -> {
                 pending.remove(key);
-                if (fb != null && soft == studio) cache.put(key, fb);   // letta prima dello schermo intero: si rilegge
+                if (fb != null && st == studio) cache.put(key, fb);   // letta prima dello schermo intero: si rilegge
                 invalidate();
             });
         });
@@ -633,6 +652,7 @@ public final class CarViewsView extends View {
         if (b == null) { b = cache.get("q" + idx); sc = 2f; }
         if (b != null) { lastBmp = b; lastScale = sc; }
         else { b = lastBmp; sc = lastScale; }          // vista non ancora pronta: resta quella di prima
+        if (!spinning) drawGlow(c, L, idx);
         if (b != null) {
             bp.setAlpha(255);
             m.reset();
@@ -643,14 +663,19 @@ public final class CarViewsView extends View {
         if (spinning) { postInvalidateOnAnimation(); return; }
         requestHd(idx, true);
         drawHdLights(c, L, idx);
-        drawPlate(c, L, plate, idx);
-        drawPlate(c, L, plateR, idx);
+        drawPlate(c, L, plate, idx, b, 1f / sc);
+        drawPlate(c, L, plateR, idx, b, 1f / sc);
+    }
+
+    /** Fari accesi: luce nell'aria e a terra della vista idx, da disegnare prima dell'auto (che la copre). */
+    private void drawGlow(Canvas c, float[] L, int idx) {
+        if ((litMask & 1) != 0) drawLayer(c, L, idx, GLOW, beamPaint);
     }
 
     /** Luci vere sopra la vista idx (fari, fascio, frecce, retronebbia, stop): le usa la home e la scheda a schermo intero. */
     private void drawHdLights(Canvas c, float[] L, int idx) {
         if (litMask == 0) return;
-        if ((litMask & 1) != 0) { drawLayer(c, L, idx, 0, bp); drawLayer(c, L, idx, 1, beamPaint); }
+        if ((litMask & 1) != 0) { drawLayer(c, L, idx, 0, bp); drawLayer(c, L, idx, hdOff[idx][GLOW] != null ? VEIL : BEAM, beamPaint); }
         if ((litMask & 4) != 0) drawLayer(c, L, idx, 2, bp);
         if ((litMask & 8) != 0) drawLayer(c, L, idx, 3, bp);
         if ((litMask & 16) != 0) drawLayer(c, L, idx, 4, bp);
@@ -659,8 +684,9 @@ public final class CarViewsView extends View {
 
     /** Studio: legge in sottofondo i livelli luce delle viste vicine, così nel giro non si decodifica sul thread dello schermo. */
     private void prefetchLayers(int idx) {
-        for (int layer = 0; layer < 5; layer++) {
-            boolean need = layer == 0 || layer == 1 ? (litMask & 1) != 0
+        for (int layer = 0; layer < HD_LAYERS.length; layer++) {
+            if (layer == BEAM && hdOff[idx][GLOW] != null) continue;      // non si disegna: c'è il fascio morbido
+            boolean need = layer <= BEAM || layer >= GLOW ? (litMask & 1) != 0
                     : layer == 2 ? (litMask & 36) != 0 : layer == 3 ? (litMask & 40) != 0 : (litMask & 48) != 0;
             if (!need || hdOff[idx][layer] == null) continue;
             final String key = "L" + layer + "_" + idx;
@@ -679,8 +705,9 @@ public final class CarViewsView extends View {
         float[] off = hdOff[idx][layer];
         Bitmap lb = off == null ? null : layerBmp(idx, layer);
         if (lb == null) return;
+        float k = layer >= GLOW ? L[0] * hdGlowScale : L[0];
         m.reset();
-        m.postScale(L[0], L[0]);
+        m.postScale(k, k);
         m.postTranslate(L[1] + off[0] * L[0], L[2] + off[1] * L[0]);
         c.drawBitmap(lb, m, p);
     }
@@ -842,54 +869,12 @@ public final class CarViewsView extends View {
                 20f * getResources().getDisplayMetrics().density, alpha, shadowPaint, shadowRect);
     }
 
-    // ---- targa: numero scritto sopra la targa che si vede (come CarTurnView)
+    // ---- targa: disegnata sopra quella dell'immagine che si vede (anteriore o posteriore), vedi PlateArt
 
-    private static Bitmap plateBmp;
-    private static String plateTxt;
+    private PlateArt.Painter platePainter;
 
-    private static final float[] PLATE_SRC = {0, 0, 1040, 0, 1040, 220, 0, 220};
-    // targa: testo riformattato solo quando cambia, Matrix e float[] riusati (prima: nuovi a ogni disegno)
-    private Prefs prefs;
-    private String plateRaw, plateFmt = "";
-    private final Matrix plateM = new Matrix();
-    private final float[] plateDst = new float[8];
-
-    private String plateNow() {
-        if (prefs == null) prefs = new Prefs(getContext());
-        String raw = prefs.plate();
-        if (raw == null) raw = "";
-        if (!raw.equals(plateRaw)) {
-            plateRaw = raw;
-            plateFmt = formatPlate(raw);
-        }
-        return plateFmt;
-    }
-
-    private static String formatPlate(String p) {
-        String t = p == null ? "" : p.trim().toUpperCase(java.util.Locale.ROOT).replace(" ", "");
-        if (t.matches("[A-Z]{2}\\d{3}[A-Z]{2}")) return t.substring(0, 2) + " " + t.substring(2, 5) + " " + t.substring(5);
-        return t;
-    }
-
-    private static synchronized Bitmap plateBitmap(String text) {
-        if (text.equals(plateTxt) && plateBmp != null) return plateBmp;
-        Bitmap b = Bitmap.createBitmap(1040, 220, Bitmap.Config.ARGB_8888);
-        Canvas cv = new Canvas(b);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0xFF111111);
-        p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        p.setTextAlign(Paint.Align.CENTER);
-        float size = 176;
-        p.setTextSize(size);
-        while (p.measureText(text) > 820 && size > 60) { size -= 4; p.setTextSize(size); }
-        Paint.FontMetrics fm = p.getFontMetrics();
-        cv.drawText(text, 520, 116 - (fm.ascent + fm.descent) / 2f, p);
-        plateBmp = b;
-        plateTxt = text;
-        return b;
-    }
-
-    private void drawPlate(Canvas c, float[] L, float[][] q, int i) {
+    /** {@code car}: immagine della vista i, {@code scale}: suoi pixel per pixel della cornice (0,5 per quelle a mezza risoluzione). */
+    private void drawPlate(Canvas c, float[] L, float[][] q, int i, Bitmap car, float scale) {
         if (q == null || i >= q.length || q[i] == null) return;
         float[] p = q[i];
         // si vede solo se è girata verso di noi (senso orario) e non di taglio
@@ -899,14 +884,16 @@ public final class CarViewsView extends View {
             area += p[k * 2] * p[n * 2 + 1] - p[n * 2] * p[k * 2 + 1];
         }
         if (area < 900) return;
-        String txt = plateNow();
-        if (txt.isEmpty()) return;
-        float[] dst = plateDst;
+        if (platePainter == null) platePainter = new PlateArt.Painter(getContext());
+        float[] dst = platePainter.quad;
+        float px = 0, py = 0;
         for (int k = 0; k < 4; k++) {
             dst[k * 2] = L[1] + p[k * 2] * L[0];
             dst[k * 2 + 1] = L[2] + p[k * 2 + 1] * L[0];
+            px += p[k * 2] / 4;
+            py += p[k * 2 + 1] / 4;
         }
-        if (plateM.setPolyToPoly(PLATE_SRC, 0, dst, 0, 4)) c.drawBitmap(plateBitmap(txt), plateM, bp);
+        platePainter.draw(c, car, (px - cropX) * scale, (py - cropY) * scale, bp.getAlpha());
     }
 
     /** Targa cambiata nelle impostazioni. */

@@ -33,6 +33,13 @@ final class CarLink {
 
     /** ultimo esito, in parole semplici, mostrato nella schermata */
     static volatile String status = "nessun invio da quando il telefono è acceso";
+    /** v11: esito dell'ultimo vocale, per la schermata */
+    static volatile String voiceStatus = "nessun vocale mandato finora";
+    /** vocale non ancora scaricato da WhatsApp: si riprova presto, poche volte; poi basta il giro di ogni minuto */
+    private static final long VOICE_RETRY_MS = 8_000;
+    private static final int VOICE_RETRIES = 4;
+    private static int voiceRetries;   // solo sul thread «auto»
+    private static final long VOICE_TIMEOUT_MS = 60_000;
     private static int seq;
     /** esito dell'ultimo invio, usato solo se il controllo del collegamento non si può fare */
     private static volatile boolean lastOk = true;
@@ -76,6 +83,7 @@ final class CarLink {
             status = "in attesa dell'auto (telefono non collegato)";
             return;
         }
+        if ("cambio".equals(why)) voiceRetries = 0;   // messaggi nuovi: si riparte con i tentativi
         String line = "RIVELA-MSG 1 seq=" + n + " t=" + System.currentTimeMillis()
                 + " whatsapp=" + MsgListener.whatsapp + " telegram=" + MsgListener.telegram + " sms=" + MsgListener.sms + "\n";
         // v6: «txt=N» dice al launcher quante righe di testo seguono (risponde «OK» dopo averle lette tutte)
@@ -91,7 +99,7 @@ final class CarLink {
             s.connect();
             s.getOutputStream().write(line.getBytes(StandardCharsets.UTF_8));
             s.getOutputStream().flush();
-            String reply = readLine(s);
+            String reply = readLine(s, REPLY_TIMEOUT_MS);
             // il launcher risponde «OK <seq>»; i dettagli tecnici restano nei log dell'auto (notifiche.*)
             status = time() + (reply != null && reply.startsWith("OK") ? " · arrivato all'auto" : " · inviato, l'auto non ha risposto");
             // v8: «OK N del=id1,id2» = l'auto chiede di chiudere queste notifiche (tasto centrale sul quadro)
@@ -100,6 +108,8 @@ final class CarLink {
                     if (part.startsWith("del=")) {
                         MsgListener.dismissIds(part.substring(4).split(","));
                         status += " · notifiche chiuse su richiesta dell'auto";
+                    } else if (part.startsWith("voc=")) {   // v11: l'auto chiede questi vocali, sullo stesso collegamento
+                        sendVoices(c, s, part.substring(4).split(","));
                     }
                 }
             }
@@ -119,6 +129,51 @@ final class CarLink {
     }
 
     /**
+     * Manda i vocali chiesti dall'auto: per ognuno {@code RIVELA-VOC 1 id=… len=N}, poi gli N byte del file così com'è, e
+     * aspetta «VOC OK». Un launcher vecchio non li chiede mai. Chi non si trova (non ancora scaricato) si riprova fra poco.
+     */
+    private static void sendVoices(Context c, BluetoothSocket s, String[] ids) {
+        java.util.Map<String, java.io.File> files = VoiceNotes.find(MsgListener.voiceNotes);
+        boolean missing = false;
+        try {
+            for (String id : ids) {
+                java.io.File f = files.get(id);
+                if (f == null) {
+                    missing = true;
+                    voiceStatus = time() + " · file del vocale non trovato (non scaricato, o non sicuro)";
+                    continue;
+                }
+                if (f.length() > VoiceNotes.MAX_BYTES) {
+                    voiceStatus = time() + " · vocale troppo lungo, non mandato";
+                    continue;
+                }
+                byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+                if (b.length == 0 || b.length > VoiceNotes.MAX_BYTES) continue;
+                long t0 = android.os.SystemClock.elapsedRealtime();
+                s.getOutputStream().write(("RIVELA-VOC 1 id=" + id + " len=" + b.length + "\n").getBytes(StandardCharsets.UTF_8));
+                s.getOutputStream().write(b);
+                s.getOutputStream().flush();
+                String reply = readLine(s, VOICE_TIMEOUT_MS);
+                long ms = android.os.SystemClock.elapsedRealtime() - t0;
+                if (reply == null || !reply.startsWith("VOC OK")) {
+                    voiceStatus = time() + " · vocale mandato, l'auto non ha risposto";
+                    missing = true;
+                    break;
+                }
+                voiceStatus = time() + " · vocale arrivato all'auto (" + (b.length + 1023) / 1024 + " KB in "
+                        + String.format(Locale.ITALY, "%.1f", ms / 1000.0) + " s)";
+            }
+        } catch (IOException e) {
+            voiceStatus = time() + " · vocale non mandato: " + e.getClass().getSimpleName();
+            missing = true;
+        }
+        if (missing && voiceRetries < VOICE_RETRIES) {
+            voiceRetries++;
+            sendLater(c, "vocale", VOICE_RETRY_MS);
+        }
+    }
+
+    /**
      * Il telefono è collegato in Bluetooth all'auto? {@code BluetoothDevice.isConnected()} è nascosto: si chiama per
      * reflection (con targetSdk 28 Android lo permette). Se non si può chiamare, vale l'esito dell'ultimo invio, così
      * l'app non smette mai di mandare per colpa del controllo.
@@ -132,11 +187,11 @@ final class CarLink {
         }
     }
 
-    /** legge la risposta dell'auto; si arrende dopo {@link #REPLY_TIMEOUT_MS} chiudendo il socket */
-    private static String readLine(final BluetoothSocket s) throws IOException {
+    /** legge la risposta dell'auto; si arrende dopo {@code timeoutMs} chiudendo il socket */
+    private static String readLine(final BluetoothSocket s, final long timeoutMs) throws IOException {
         Thread guard = new Thread(() -> {
             try {
-                Thread.sleep(REPLY_TIMEOUT_MS);
+                Thread.sleep(timeoutMs);
                 s.close();
             } catch (InterruptedException | IOException e) {
                 // risposta arrivata prima (interrotto) oppure socket già chiuso

@@ -69,6 +69,10 @@ public final class Voce {
     /** grammatica con i nomi dei contatti e, per ogni nome detto, i contatti che lo portano */
     private static String grammatica;
     private static String grammaticaDi;
+    /** quanti numeri aveva la rubrica quando si è fatta la grammatica (il telefono la manda anche minuti dopo) */
+    private static int grammaticaNumeri = -1;
+    /** ultima richiesta della rubrica al telefono (elapsedRealtime), 0 = mai */
+    private static long rubricaChiesta;
     private static final HashMap<String, List<PhoneBook.Entry>> nomi = new HashMap<>();
     /** risposta da dire (app/assets/voce/<chiave>.ogg), scelta da {@link #fai} */
     private static String chiave;
@@ -368,16 +372,25 @@ public final class Voce {
 
     /**
      * Grammatica di Vosk: le frasi fisse più «chiama <nome>» per i contatti del telefono collegato (solo le parole che
-     * il modello conosce). Si rifà quando cambia il telefono o dopo che il modello è stato liberato.
+     * il modello conosce). Si rifà quando cambia il telefono, quando cambia la rubrica (19/12: letta ancora vuota al
+     * primo comando, «chiama Piero» diventava «chiama vero» a ogni tentativo) o dopo che il modello è stato liberato.
      */
     private static String grammatica(Context ctx) {
         String tel = String.valueOf(PhoneBook.connectedPhone());
-        if (grammatica != null && tel.equals(grammaticaDi)) return grammatica;
+        PhoneBook.ensurePermissions(ctx);
+        int numeri = PhoneBook.contactCount(ctx);
+        // rubrica ancora vuota col telefono collegato: la si richiede (al massimo una volta al minuto), serve al prossimo comando
+        long ora = SystemClock.elapsedRealtime();
+        if (numeri == 0 && (rubricaChiesta == 0 || ora - rubricaChiesta > 60_000) && PhoneBook.phoneConnected()) {
+            rubricaChiesta = ora;
+            PhoneBook.sync(ctx);
+        }
+        // -1 = rubrica non leggibile in questo momento: si tiene la grammatica che c'è
+        if (grammatica != null && tel.equals(grammaticaDi) && (numeri < 0 || numeri == grammaticaNumeri)) return grammatica;
         nomi.clear();
         List<String> detti = new ArrayList<>();
         int saltati = 0;
         try {
-            PhoneBook.ensurePermissions(ctx);
             for (PhoneBook.Entry e : PhoneBook.contacts(ctx)) {
                 if (detti.size() >= MAX_NOMI) break;
                 StringBuilder full = new StringBuilder();
@@ -398,8 +411,10 @@ public final class Voce {
         } catch (Throwable e) {
             Diag.put("voce.contatti", "errore: " + e);
         }
-        Diag.put("voce.contatti", detti.size() + " nomi pronunciabili" + (saltati > 0 ? ", " + saltati + " contatti senza parole note" : ""));
+        Diag.put("voce.contatti", detti.size() + " nomi pronunciabili" + (saltati > 0 ? ", " + saltati + " contatti senza parole note" : "")
+                + (numeri == 0 ? " · rubrica vuota: si rilegge al prossimo comando" : ""));
         grammaticaDi = tel;
+        grammaticaNumeri = numeri;
         return grammatica = VoceComandi.grammatica(detti);
     }
 
