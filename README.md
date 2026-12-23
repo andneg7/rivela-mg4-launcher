@@ -25,7 +25,7 @@ Written in plain Java with the Android 9 (API 28) SDK only: no Gradle, no Androi
 > Screenshots were taken on an Android emulator (1920 × 720, 160 dpi) running the launcher's built-in **demo mode**:
 > the car data, radio stations, songs and charging history you see are simulated. Some demo content stays in Italian.
 > On the emulator the Android Auto map, online radio, OBD data and the audio settings are not available. Screenshots of version 1.0.5;
-> the widget animation, YouTube, Service and Data usage are from an earlier version. Video thumbnails in the YouTube picture are blurred; the number plate and the weather city have been removed from the pictures.
+> YouTube and Service are from an earlier version. Video thumbnails in the YouTube picture are blurred; the number plate and the weather city have been removed from the pictures.
 
 ---
 
@@ -180,7 +180,7 @@ settings.
 ![Home with the day theme](docs/img/home-day.webp)
 
 Automatic, day and night themes. In automatic mode the launcher follows the car's lights and the sunset time,
-and the car's own UI follows the launcher's night background. The picture shows the "Tramonto" (sunset) wallpaper; the default one is **Carbon** (day and night, with a diagonal weave), used in the other pictures; the settings explain how to use your own wallpapers.
+and the car's own UI follows the launcher's night background. The pictures use the **Glow** wallpaper, here in its day version; the default one is **Carbon** (day and night, with a diagonal weave); the settings explain how to use your own wallpapers.
 
 ### Your MG4
 

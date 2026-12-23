@@ -25,7 +25,7 @@ Scritto in Java con il solo SDK di Android 9 (API 28): niente Gradle, niente And
 > Le schermate sono prese da un emulatore Android (1920 × 720, 160 dpi) con la **modalità demo** del launcher:
 > i dati dell'auto, le stazioni radio, i brani e lo storico delle ricariche sono simulati. L'interfaccia è in inglese,
 > alcuni contenuti della demo restano in italiano. Sull'emulatore non ci sono la mappa di Android Auto, la radio online,
-> i dati OBD e le impostazioni audio. Schermate della versione 1.0.5; l'animazione dei widget, YouTube, Tagliando e Dati usati
+> i dati OBD e le impostazioni audio. Schermate della versione 1.0.5; YouTube e Tagliando
 > sono di una versione precedente. Nella foto di YouTube le miniature dei video sono sfocate; targa e città del meteo sono state tolte dalle immagini.
 
 ---
@@ -180,7 +180,7 @@ impostazioni dell'auto.
 ![Home col tema giorno](docs/img/home-day.webp)
 
 Temi automatico, giorno e notte. In automatico il launcher segue le luci dell'auto e l'ora del tramonto,
-e l'interfaccia dell'auto segue lo sfondo notte del launcher. Nella foto lo sfondo «Tramonto»; quello di serie è **Carbon** (giorno e notte, con trama diagonale), quello delle altre foto; nelle Impostazioni c'è la guida per usare sfondi personali.
+e l'interfaccia dell'auto segue lo sfondo notte del launcher. Nelle foto c'è lo sfondo **Glow**, qui nella versione giorno; quello di serie è **Carbon** (giorno e notte, con trama diagonale); nelle Impostazioni c'è la guida per usare sfondi personali.
 
 ### La tua MG4
 
