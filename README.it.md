@@ -25,7 +25,8 @@ Scritto in Java con il solo SDK di Android 9 (API 28): niente Gradle, niente And
 > Le schermate sono prese da un emulatore Android (1920 × 720, 160 dpi) con la **modalità demo** del launcher:
 > i dati dell'auto, le stazioni radio, i brani e lo storico delle ricariche sono simulati. L'interfaccia è in inglese,
 > alcuni contenuti della demo restano in italiano. Sull'emulatore non ci sono la mappa di Android Auto, la radio online,
-> i dati OBD e le impostazioni audio. Nella foto di YouTube le miniature dei video sono sfocate; targa e città del meteo sono state tolte dalle immagini.
+> i dati OBD e le impostazioni audio. Schermate della versione 1.0.5; l'animazione dei widget, YouTube, Tagliando e Dati usati
+> sono di una versione precedente. Nella foto di YouTube le miniature dei video sono sfocate; targa e città del meteo sono state tolte dalle immagini.
 
 ---
 
@@ -45,12 +46,9 @@ Widget disponibili: **Batteria**, **Meteo**, **Musica**, **Navigazione** (frecce
 
 | | |
 |---|---|
-| ![Navigazione a 4 colonne](docs/img/layout-1.webp) | ![Auto larga](docs/img/layout-2.webp) |
-| ![Musica a mezza altezza](docs/img/layout-3.webp) | ![Auto e navigazione affiancate](docs/img/layout-4.webp) |
+| ![Auto larga](docs/img/layout-1.webp) | ![Navigazione a 4 colonne](docs/img/layout-2.webp) |
 
-| | |
-|---|---|
-| ![Modifica: tocco su un widget](docs/img/edit-mode.webp) | ![Modifica: bordo tirato](docs/img/edit-resize.webp) |
+![Modifica: tocco su un widget](docs/img/edit-mode.webp)
 
 ### La mappa di Android Auto nella home
 
@@ -105,11 +103,22 @@ Lo storico dei viaggi come appare sull'emulatore con un viaggio della demo.
 *Schermate dall'emulatore, ritagliate sull'auto.*
 
 L'auto in 3D nella home, nelle pagine *Veicolo* e in *Energia* è uguale alla tua MG4: **8 colori della carrozzeria**
-(Dover White, Black Pearl, Camden Grey, Medal Silver, Hunter Green, Brighton Blue, Dynamic Red, Volcano Orange) e
-**3 serie di cerchi** (Luxury/Trophy 18", X-Power, Luxury MY22 17"), più l'interruttore del tetto nero. L'Hunter Green
-esiste solo con i cerchi X-Power e la X-Power ha sempre il tetto nero, quindi il launcher non lascia scegliere altre
-combinazioni. Si scelgono in *Impostazioni › Auto*. I pacchetti di immagini (`releases/auto/`, circa 40 MB per tutte le combinazioni) li
-scarica il launcher da questo repository quando servono, senza token.
+(Dover White, Pebble Black, Camden Grey, Medal Silver, XPOWER Hunter Green, Brighton Blue, Dynamic Red, Fizzy Orange) e
+**3 allestimenti** con i loro cerchi in 3D (Luxury / Trophy 18", X-Power 18" con pinze arancioni, Luxury MY22 17"), più
+l'interruttore del tetto nero. L'Hunter Green esiste solo sull'X-Power e l'X-Power ha sempre il tetto nero, quindi il
+launcher non lascia scegliere altre combinazioni.
+
+Due stili: **Enhanced** (72 viste, l'auto gira in modo fluido) e **Classiche** (8 viste). Fari, frecce, luci freno e
+retronebbia si accendono sul disegno come sull'auto. Tutto si sceglie in *Impostazioni › Auto*. Il pacchetto di immagini
+della combinazione scelta (circa 6 MB) lo scarica il launcher da questo repository (`releases/auto/`), senza token.
+
+### La targa sull'auto
+
+![Impostazioni › Auto › Targa: scelta del paese](docs/img/settings-plate.webp)
+
+L'auto disegnata può avere la sua targa: si sceglie uno dei **27 paesi UE** e si scrive il numero, che resta solo
+nell'auto. La targa italiana ha i caratteri come quelli veri; gli altri stemmi sono semplificati. Senza numero la targa
+resta vuota.
 
 ### I messaggi del telefono nella home
 
@@ -123,8 +132,9 @@ Il codice dell'app è in `sonda-notifiche/` e si compila come il launcher (vedi 
 
 - Accanto all'ora compare un'icona per ogni app con messaggi (bianca, colorata o nel cerchio).
 - Toccando l'icona si leggono mittente e testo degli ultimi messaggi; con uno swipe dall'alto si vedono tutti.
-- Con uno swipe di lato un messaggio si toglie dall'auto (sul telefono resta).
-- Sul quadro strumenti le pagine del joystick mostrano i tre messaggi più recenti.
+- Con uno swipe di lato un messaggio si toglie dall'auto e si chiude la notifica anche sul telefono.
+- I **vocali di WhatsApp** si ascoltano dal riquadro (serve Rivela Notifiche 12 col permesso di leggere i file).
+- Sul quadro strumenti le pagine del joystick mostrano i tre messaggi più recenti; il tasto centrale li segna come letti.
 - Mittenti e testi restano solo in memoria: non vengono mai scritti su file né nei log.
 
 ### YouTube
@@ -146,23 +156,38 @@ video appena l'auto esce da P**.
 La home è una griglia di riquadri che si spostano e cambiano misura (tieni premuto, poi *Sposta*): **Batteria**
 (carica, autonomia, stato della ricarica con un anello che pulsa mentre carica), **Meteo**, **Musica** (in più misure,
 con il cambio sorgente), **Navigazione** (frecce svolta per svolta o la mappa di Android Auto tramite MG4Link),
-l'**Auto** in 3D con porte, gomme e temperature (ricorda la vista scelta a ogni avvio), e **Gomme** con le quattro pressioni. Senza un percorso attivo, il riquadro Navigazione mostra una riga **Casa** con la distanza e la batteria prevista all'arrivo. Toccando la temperatura nella barra si apre il **pannello rapido del clima** con le icone dei flussi d'aria. In alto l'ora, le icone dei
-messaggi (WhatsApp, Telegram, SMS con l'app del telefono) e il tasto per la foto dello schermo. La barra in basso ha
+l'**Auto** in 3D con porte, gomme e temperature (ricorda la vista scelta a ogni avvio), e **Gomme** con le quattro pressioni. Senza un percorso attivo, il riquadro Navigazione mostra una riga **Casa** con la distanza e la batteria prevista all'arrivo. In alto l'ora, i flussi d'aria del
+clima e le icone dei messaggi (WhatsApp, Telegram, SMS con l'app del telefono). La barra in basso ha
 sedili, volante, ventola, clima, musica, telecamera 360°, telefono e Android Auto; ogni tasto si può cambiare.
+
+### Clima rapido
+
+![Pannello rapido del clima](docs/img/climate-panel.webp)
+
+Toccando la temperatura nella barra si apre il **pannello rapido del clima**: AUTO, A/C, ricircolo, ventola (si regola
+con uno swipe sulla barra) e direzione dell'aria. I tasti si accendono di blu se raffredda e di arancio se scalda.
+Tenendo premuta la temperatura si apre il clima completo.
+
+### Ora e data
+
+![Ora e data](docs/img/clock.webp)
+
+Toccando l'orologio si apre **Ora e data**: ora automatica, formato 24 ore, ora, data e fuso orario, come nelle
+impostazioni dell'auto.
 
 ### Tema giorno
 
 ![Home col tema giorno](docs/img/home-day.webp)
 
 Temi automatico, giorno e notte. In automatico il launcher segue le luci dell'auto e l'ora del tramonto,
-e l'interfaccia dell'auto segue lo sfondo notte del launcher. Lo sfondo di serie è **Carbon** (giorno e notte, con trama diagonale); nelle Impostazioni c'è la guida per usare sfondi personali.
+e l'interfaccia dell'auto segue lo sfondo notte del launcher. Nella foto lo sfondo «Tramonto»; quello di serie è **Carbon** (giorno e notte, con trama diagonale), quello delle altre foto; nelle Impostazioni c'è la guida per usare sfondi personali.
 
 ### La tua MG4
 
 ![La tua MG4](docs/img/my-mg4.webp)
 
-Tenendo premuta l'auto nella home si apre **La tua MG4**: carica, autonomia, pressione e temperatura delle gomme
-(treni estivo/invernale), promemoria del tagliando e libretto di uso e manutenzione (PDF in italiano, `releases/manuale/`, scaricato dal launcher al primo uso).
+Tenendo premuta l'auto nella home si apre **La tua MG4** a schermo intero: l'auto si gira trascinandola col dito, con
+dati tecnici, carica, autonomia, pressione e temperatura delle gomme (treni estivo/invernale), promemoria del tagliando e libretto di uso e manutenzione (PDF in italiano, `releases/manuale/`, scaricato dal launcher al primo uso).
 
 ### Veicolo
 
@@ -179,6 +204,10 @@ retromarcia, disegnati sulla MG4 vista dall'alto.
 ![Veicolo › Comfort](docs/img/vehicle-comfort.webp)
 
 **Comfort:** porte e specchietti, modo di sblocco e tasti stella del volante.
+
+![Veicolo › Luci](docs/img/vehicle-lights.webp)
+
+**Luci:** abbaglianti automatici, luci di accompagnamento e di benvenuto, risposta di «trova la mia auto».
 
 ![Tagliando](docs/img/service.webp)
 
@@ -209,7 +238,8 @@ e lo storico dei viaggi.
 
 **Scarica (V2L):** corrente dall'auto verso apparecchi esterni, con lo sblocco della presa.
 
-La scheda **Batteria** legge celle e stato di salute da un dongle OBD Bluetooth LE (solo lettura).
+La scheda **Batteria** legge celle e stato di salute da un dongle OBD Bluetooth LE (solo lettura). Il dongle può essere
+collegato all'auto oppure al telefono, che lo passa all'auto tramite Rivela Notifiche.
 Durante una ricarica, un popup sul quadro strumenti mostra batteria, kW, kWh e tempo al limite.
 
 ### Media
@@ -230,11 +260,26 @@ Spotify e Android Auto in un unico lettore.
 Chiamate in vivavoce, rubrica e chiamate recenti via Bluetooth, con l'abbinamento dentro il launcher. Con MG4Link il banner dell'auto in Android Auto resta nascosto.
 Funziona insieme ad Android Auto (MG4Link) e agli adattatori CarPlay.
 
+### App e File manager
+
+![App](docs/img/apps.webp)
+
+**App:** tutte le app della radio in una pagina, quelle di serie e quelle installate.
+
+![File manager](docs/img/file-manager.webp)
+
+**File manager:** i file dell'auto e della chiavetta USB: copia, sposta, rinomina, elimina, espelli e formatta. Foto,
+musica e video si aprono qui (i video solo ad auto in P).
+
 ### Impostazioni
 
 ![Impostazioni › Auto](docs/img/settings-car.webp)
 
-**Auto:** colore, tetto nero, cerchi e come si vede l'auto nella home.
+**Auto:** colore, tetto nero, allestimento, stile Enhanced o Classiche, targa e come si vede l'auto nella home.
+
+![Impostazioni › Home e barra](docs/img/settings-home.webp)
+
+**Home e barra:** unità di misura, riga in alto, tasti della barra, messaggi e quadro strumenti.
 
 ![Impostazioni › Display](docs/img/settings-display.webp)
 
@@ -248,6 +293,11 @@ Funziona insieme ad Android Auto (MG4Link) e agli adattatori CarPlay.
 
 **Voce:** l'assistente vocale offline (*«Ciao MG»*, basato su Vosk), il tasto voce del volante, i comandi vocali
 e il collegamento con la telemetria in diretta di ABRP.
+
+![Impostazioni › Sistema](docs/img/settings-system.webp)
+
+**Sistema:** aggiornamenti del launcher (di serie solo col Wi-Fi), silenzio durante il clima da remoto, blocco dei video
+in marcia.
 
 **Sistema › Segnala un problema:** rapporto anonimo allo sviluppatore, con due interruttori, entrambi spenti di serie.
 

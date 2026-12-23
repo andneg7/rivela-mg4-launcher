@@ -24,7 +24,8 @@ Written in plain Java with the Android 9 (API 28) SDK only: no Gradle, no Androi
 
 > Screenshots were taken on an Android emulator (1920 × 720, 160 dpi) running the launcher's built-in **demo mode**:
 > the car data, radio stations, songs and charging history you see are simulated. Some demo content stays in Italian.
-> On the emulator the Android Auto map, online radio, OBD data and the audio settings are not available. Video thumbnails in the YouTube picture are blurred; the number plate and the weather city have been removed from the pictures.
+> On the emulator the Android Auto map, online radio, OBD data and the audio settings are not available. Screenshots of version 1.0.5;
+> the widget animation, YouTube, Service and Data usage are from an earlier version. Video thumbnails in the YouTube picture are blurred; the number plate and the weather city have been removed from the pictures.
 
 ---
 
@@ -44,12 +45,9 @@ Available widgets: **Battery**, **Weather**, **Music**, **Navigation** (arrows o
 
 | | |
 |---|---|
-| ![Navigation 4 columns](docs/img/layout-1.webp) | ![Wide car](docs/img/layout-2.webp) |
-| ![Half-height music](docs/img/layout-3.webp) | ![Car and navigation side by side](docs/img/layout-4.webp) |
+| ![Wide car](docs/img/layout-1.webp) | ![Navigation 4 columns](docs/img/layout-2.webp) |
 
-| | |
-|---|---|
-| ![Edit mode: tap a widget](docs/img/edit-mode.webp) | ![Edit mode: pull an edge](docs/img/edit-resize.webp) |
+![Edit mode: tap a widget](docs/img/edit-mode.webp)
 
 ### Android Auto map on the home screen
 
@@ -104,11 +102,23 @@ The trip history, as it appears on the emulator with a demo trip.
 *Screenshots from the emulator, cropped on the car.*
 
 The 3D car on the home screen, in the *Vehicle* pages and in *Energy* matches your MG4: **8 body colours** (Dover White,
-Black Pearl, Camden Grey, Medal Silver, Hunter Green, Brighton Blue, Dynamic Red, Volcano Orange) and **3 sets of
-wheels** (Luxury/Trophy 18", X-Power, Luxury MY22 17"), plus the black roof switch. Hunter Green exists only with the
-X-Power wheels, and the X-Power always has a black roof, so the launcher does not let you pick other combinations.
-Choose them in *Settings › Car*. The image packages (`releases/auto/`, about 40 MB for all combinations) are downloaded
-by the launcher from this repository when needed; no token is needed.
+Pebble Black, Camden Grey, Medal Silver, XPOWER Hunter Green, Brighton Blue, Dynamic Red, Fizzy Orange) and **3 trim
+levels** with their own 3D wheels (Luxury / Trophy 18", X-Power 18" with orange calipers, Luxury MY22 17"), plus the
+black roof switch. Hunter Green comes only on the X-Power, and the X-Power always has a black roof, so the launcher does
+not let you pick other combinations.
+
+Two styles: **Enhanced** (72 views, the car turns smoothly) and **Classic** (8 views). Headlights, indicators, brake
+lights and rear fog light come on in the drawing as they do on the car. Everything is chosen in *Settings › Car*. The
+image package of the chosen combination (about 6 MB) is downloaded by the launcher from this repository
+(`releases/auto/`); no token is needed.
+
+### The number plate on the car
+
+![Settings › Car › Number plate: choosing the country](docs/img/settings-plate.webp)
+
+The drawn car can carry its own number plate: pick one of the **27 EU countries** and type the number, which stays in the
+car only. The Italian plate has true-to-life characters; the emblems of the other countries are simplified. Without a
+number the plate stays blank.
 
 ### Phone messages on the home screen
 
@@ -122,8 +132,9 @@ The app's source is in `sonda-notifiche/` and is built like the launcher (see [s
 
 - An icon for each app appears next to the clock when you have messages (white, coloured or in a circle).
 - Tap an icon to read sender and text of the latest messages; swipe down from the top to see them all.
-- Swipe a message sideways to dismiss it in the car (it stays on the phone).
-- On the instrument cluster the joystick pages show the three most recent messages.
+- Swipe a message sideways to dismiss it in the car and close its notification on the phone too.
+- **WhatsApp voice notes** can be played from the message box (needs Rivela Notifiche 12 with permission to read files).
+- On the instrument cluster the joystick pages show the three most recent messages; the centre key marks them as read.
 - Senders and texts are kept only in memory: they are never written to disk or to the logs.
 
 ### YouTube
@@ -145,23 +156,38 @@ and plays with a native player that works on this head unit. The launcher adds a
 The home screen is a grid of tiles that you can move and resize (long press, then *Move*): **Battery** (state of charge,
 range, charging status with a ring that pulses while charging), **Weather**, **Music** (in several sizes, with source
 switching), **Navigation** (turn-by-turn arrows, or the Android Auto map through MG4Link), the **Car** in 3D with doors,
-tyres and temperatures (it remembers the view you chose at every start), and **Tyres** with the four pressures. When no route is active, the Navigation tile shows a **Home** line with the distance and the expected battery on arrival. Tap the temperature in the bar to open the **quick climate panel** with airflow icons. The top bar shows the time, message icons (WhatsApp,
-Telegram, SMS through the companion phone app) and a screenshot button. The bottom bar holds seats, steering wheel,
+tyres and temperatures (it remembers the view you chose at every start), and **Tyres** with the four pressures. When no route is active, the Navigation tile shows a **Home** line with the distance and the expected battery on arrival. The top bar shows the time, the climate airflow and
+message icons (WhatsApp, Telegram, SMS through the companion phone app). The bottom bar holds seats, steering wheel,
 fan, climate, music, 360° camera, phone and Android Auto; each button can be changed.
+
+### Quick climate
+
+![Quick climate panel](docs/img/climate-panel.webp)
+
+Tap the temperature in the bar to open the **quick climate panel**: AUTO, A/C, recirculation, fan (swipe on the bar) and
+airflow direction. The buttons light up blue when cooling and orange when heating. Long press the temperature to open
+the full climate page.
+
+### Date and time
+
+![Date and time](docs/img/clock.webp)
+
+Tap the clock to open **Date and time**: automatic time, 24-hour format, time, date and time zone, as in the car's own
+settings.
 
 ### Day theme
 
 ![Home with the day theme](docs/img/home-day.webp)
 
 Automatic, day and night themes. In automatic mode the launcher follows the car's lights and the sunset time,
-and the car's own UI follows the launcher's night background. The default wallpaper is **Carbon** (day and night, with a diagonal weave); the settings explain how to use your own wallpapers.
+and the car's own UI follows the launcher's night background. The picture shows the "Tramonto" (sunset) wallpaper; the default one is **Carbon** (day and night, with a diagonal weave), used in the other pictures; the settings explain how to use your own wallpapers.
 
 ### Your MG4
 
 ![Your MG4](docs/img/my-mg4.webp)
 
-Long press the car on the home screen to open **Your MG4**: state of charge, range, tyre pressures and temperatures
-(summer/winter tyre sets), service reminder and the owner's manual (Italian PDF, `releases/manuale/`, downloaded by the launcher on first use).
+Long press the car on the home screen to open **Your MG4** in full screen: drag the car to turn it, with technical data,
+state of charge, range, tyre pressures and temperatures (summer/winter tyre sets), service reminder and the owner's manual (Italian PDF, `releases/manuale/`, downloaded by the launcher on first use).
 
 ### Vehicle
 
@@ -178,6 +204,10 @@ drawn on a top view of the MG4.
 ![Vehicle › Comfort](docs/img/vehicle-comfort.webp)
 
 **Comfort:** doors and mirrors, unlocking behaviour and the steering wheel star buttons.
+
+![Vehicle › Lights](docs/img/vehicle-lights.webp)
+
+**Lights:** automatic high beam, follow-me-home and welcome lights, and the "find my car" response.
 
 ![Service](docs/img/service.webp)
 
@@ -208,7 +238,8 @@ and a trip history.
 
 **Discharge (V2L):** vehicle-to-load (power from the car to external devices) with the charge port unlock.
 
-The **Battery** tab reads cell data and state of health from a Bluetooth LE OBD dongle (read only).
+The **Battery** tab reads cell data and state of health from a Bluetooth LE OBD dongle (read only). The dongle can be
+connected to the car or to the phone, which passes it on through Rivela Notifiche.
 During a charge, a pop-up on the instrument cluster shows battery, kW, kWh and time to the limit.
 
 ### Media
@@ -229,11 +260,27 @@ Spotify and Android Auto in a single player.
 Hands-free calls, contacts and recent calls over Bluetooth, with pairing inside the launcher. Works alongside
 Android Auto (MG4Link) and CarPlay adapters. With MG4Link the car's own banner in Android Auto stays hidden.
 
+### Apps and File manager
+
+![Apps](docs/img/apps.webp)
+
+**Apps:** every app on the head unit in one page, both stock and installed.
+
+![File manager](docs/img/file-manager.webp)
+
+**File manager:** the files of the car and of the USB drive: copy, move, rename, delete, eject and format. Photos, music
+and videos open here (videos only with the car in P).
+
 ### Settings
 
 ![Settings › Car](docs/img/settings-car.webp)
 
-**Car:** paint colour, black roof, rims and how the car is shown on the home screen.
+**Car:** paint colour, black roof, trim level, Enhanced or Classic style, number plate and how the car is shown on the
+home screen.
+
+![Settings › Home and bar](docs/img/settings-home.webp)
+
+**Home and bar:** units, top bar, bar buttons, messages and instrument cluster.
 
 ![Settings › Display](docs/img/settings-display.webp)
 
@@ -247,6 +294,10 @@ Android Auto (MG4Link) and CarPlay adapters. With MG4Link the car's own banner i
 
 **Voice:** the offline voice assistant (*"Ciao MG"*, based on Vosk), the steering wheel voice button,
 voice commands and the ABRP live telemetry link.
+
+![Settings › System](docs/img/settings-system.webp)
+
+**System:** launcher updates (Wi-Fi only by default), silence during remote climate, video block while driving.
 
 **System › Report a problem:** an anonymous report to the developer, with two switches, both off by default.
 
