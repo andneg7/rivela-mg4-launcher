@@ -102,6 +102,12 @@ public final class Confirm {
      * di più vanno in un elenco che scorre. Toccare un valore chiude il popup e lo applica; anche toccare fuori chiude.
      */
     public static void pick(FrameLayout root, Theme t, String title, String msg, String[] options, int selected, String cancel, OnPick onPick) {
+        pick(root, t, title, msg, options, selected, cancel, onPick, null, null);
+    }
+
+    /** come sopra, con in basso a sinistra un tasto in rosso (es. «Elimina»); {@code extra} null = non c'è */
+    public static void pick(FrameLayout root, Theme t, String title, String msg, String[] options, int selected, String cancel,
+                            OnPick onPick, String extra, Runnable onExtra) {
         Sheet s = new Sheet(root, t, 40, 34);
         s.veil.setOnClickListener(v -> s.close());
         s.title(title, 30);
@@ -126,10 +132,10 @@ public final class Confirm {
         } else {
             LinearLayout list = Ui.column(c);
             View current = null;
-            // 14/12/2026: con 6 o 7 voci le righe si stringono un po' (min 52) perché stiano tutte nella lista senza tagliare l'ultima
+            // 14/12/2026: con 6 o 7 voci le righe si stringono un po' (min 50) perché stiano tutte nella lista senza tagliare l'ultima
             int viewH = listHeight(c, hasMsg, 420), gap = Ui.dp(c, 8);
             int rowH = Ui.tp(c, 64);
-            if (options.length > 5 && options.length <= 7) rowH = Math.max(Ui.tp(c, 52), Math.min(rowH, (viewH - gap * (options.length - 1)) / options.length));
+            if (options.length > 5 && options.length <= 7) rowH = Math.max(Ui.tp(c, 50), Math.min(rowH, (viewH - gap * (options.length - 1)) / options.length));
             for (int i = 0; i < options.length; i++) {
                 final int index = i;
                 TextView b = Ui.oneLine(choice(c, t, options[i], 22, i == selected));
@@ -146,7 +152,13 @@ public final class Confirm {
             final View target = current;
             if (target != null) scroll.post(() -> scroll.scrollTo(0, Math.max(0, target.getTop() - Ui.dp(c, 8))));
         }
-        s.addButton(s.buttonBar(24), cancel, false, null);
+        LinearLayout bar = s.buttonBar(24);
+        if (extra != null) {
+            s.addButton(bar, extra, false, onExtra);
+            ((TextView) bar.getChildAt(0)).setTextColor(0xFFFF6B6B);
+            bar.addView(new View(c), new LinearLayout.LayoutParams(0, 0, 1f));   // spinge «Annulla» a destra
+        }
+        s.addButton(bar, cancel, false, null);
         s.show(1080);
     }
 

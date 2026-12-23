@@ -65,6 +65,7 @@ public final class CarViewsView extends View {
     private float[][][] hdOff;                // per vista e livello: x, y nella cornice resa (null = livello assente)
     private Bitmap lastBmp;
     private float lastScale = 1f;
+    private int lastIdx = -1;                 // vista di lastBmp: luci e targa vanno disegnate su questa, non su quella ancora da leggere
     private final Paint beamPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     // ---- modalità studio (19/12/2026, l'utente): scheda «La tua MG4» a schermo intero. L'auto gira piano da sola, nello
@@ -128,6 +129,22 @@ public final class CarViewsView extends View {
     private final java.util.Set<String> pending = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     private static HandlerThread decoderThread;
     private final Handler decoder;
+
+    // ---- 23/12/2026 (l'utente, «i fanali si staccano»): letture delle 72 viste in ordine di utilità, non di richiesta.
+    // Prima la vista che serve adesso, poi le più vicine nel verso del giro; quelle ormai superate non si leggono più.
+    private static final int WANT_HALF = -2, WANT_FULL = -1;   // da 0 in su: livello luce (HD_LAYERS)
+    private static final class Want {
+        final int idx, what;
+        final String key;          // chiave in «pending»
+        final boolean st, soft;
+        Want(int idx, int what, String key, boolean st, boolean soft) {
+            this.idx = idx; this.what = what; this.key = key; this.st = st; this.soft = soft;
+        }
+    }
+    private final java.util.ArrayList<Want> wanted = new java.util.ArrayList<>();   // sempre sotto synchronized (wanted)
+    private int wantIdx, wantDir = 1;         // vista che serve adesso e verso del giro (sotto lo stesso lucchetto)
+    private boolean wantMoving;
+    private final Runnable decodeNext = this::decodeNext;
 
     private final com.mg4.launcher.svc.DriveSignals.Now drv = new com.mg4.launcher.svc.DriveSignals.Now();
     private int litMask;
@@ -419,7 +436,7 @@ public final class CarViewsView extends View {
         if (on) {
             setOnClickListener(null);
             setOnLongClickListener(null);
-            cache.resize(Math.max(cache.maxSize(), 24 << 20));   // 3 viste intere (2,85 MB l'una) + 13 a mezza risoluzione (0,7 MB)
+            cache.resize(Math.max(cache.maxSize(), 28 << 20));   // 3 viste intere + 13 a mezza risoluzione + luci di 6 viste: fino a 25,8 MB (con 24 si rileggevano di continuo)
             cache.evictAll();    // le viste già lette non hanno i bordi sfumati
         }
         invalidate();
@@ -476,8 +493,7 @@ public final class CarViewsView extends View {
         new Prefs(getContext()).setCarView(current);
         int to = slotIdx(current);
         float fwd = (((to - sPos) % hdN) + hdN) % hdN;
-        sTarget = sPos + fwd;
-        prefetchHd(to);
+        sTarget = sPos + fwd;            // le viste lungo la strada le chiede drawStudio, man mano che servono
         invalidate();
     }
 
@@ -517,7 +533,11 @@ public final class CarViewsView extends View {
         hdPos = studioIdx;
         float s = L[0];
         float ox = L[1] + cropX * s, oy = L[2] + cropY * s;
-        drawGlow(c, L, studioIdx);
+        // luci e targa sempre sulla vista che si vede davvero: quella di prima se la nuova non è ancora letta (o nella
+        // prima metà della dissolvenza)
+        boolean ready = hasImage(studioIdx);
+        int shown = studioPrev >= 0 && (!ready || fa < 0.5f) && hasImage(studioPrev) ? studioPrev : ready ? studioIdx : lastIdx;
+        if (shown >= 0) drawGlow(c, L, shown);
         if (studioPrev >= 0) drawIdx(c, s, ox, oy, studioPrev, 255);
         boolean drawn = drawIdx(c, s, ox, oy, studioIdx, studioPrev >= 0 ? Math.round(255 * fa) : 255);
         if (!drawn && lastBmp != null) {          // vista non ancora pronta: resta quella di prima
@@ -528,9 +548,14 @@ public final class CarViewsView extends View {
             c.drawBitmap(lastBmp, m, bp);
         }
         bp.setAlpha(255);
-        drawHdLights(c, L, studioIdx);      // luci come nella home, anche mentre l'auto gira (prima a schermo intero restava spenta)
-        drawPlate(c, L, plate, hdPos, lastBmp, 1f / lastScale);
-        drawPlate(c, L, plateR, hdPos, lastBmp, 1f / lastScale);
+        if (shown >= 0) {
+            drawHdLights(c, L, shown);      // luci come nella home, anche mentre l'auto gira (prima a schermo intero restava spenta)
+            drawPlate(c, L, plate, shown, lastBmp, 1f / lastScale);
+            drawPlate(c, L, plateR, shown, lastBmp, 1f / lastScale);
+        }
+        float left = sTarget - sPos;
+        left -= hdN * Math.round(left / hdN);
+        setWanted(i0, left < 0f ? -1 : 1, autoOn || Math.abs(left) > 0.001f);
         if (litMask != 0) for (int k = -2; k <= 3; k++) prefetchLayers(((i0 + k) % hdN + hdN) % hdN);
         // viste pronte in anticipo nel verso del giro (e una indietro per il trascinamento al contrario)
         // come nella home: tante viste a mezza risoluzione (decodifica veloce, 4 volte più leggere) davanti e dietro, e a piena
@@ -547,13 +572,18 @@ public final class CarViewsView extends View {
         float sc = 1f;
         if (b == null) { b = cache.get("q" + idx); sc = 2f; }
         if (b == null) return false;
-        if (alpha >= 255) { lastBmp = b; lastScale = sc; }
+        if (alpha >= 255) { lastBmp = b; lastScale = sc; lastIdx = idx; }
         bp.setAlpha(alpha);
         m.reset();
         m.postScale(s * sc, s * sc);
         m.postTranslate(ox, oy);
         c.drawBitmap(b, m, bp);
         return true;
+    }
+
+    /** La vista è già letta (a piena o a mezza risoluzione)? */
+    private boolean hasImage(int idx) {
+        return cache.get("h" + idx) != null || cache.get("q" + idx) != null;
     }
 
     // ---- pacchetto 72 viste (Blender)
@@ -566,6 +596,7 @@ public final class CarViewsView extends View {
         spinTo = slotIdx(current);
         spinSteps = ((spinTo - spinFrom) % hdN + hdN) % hdN;
         spinT0 = SystemClock.uptimeMillis();
+        setWanted(spinTo, 1, false);
         requestHd(spinTo, true);
         prefetchHd(spinTo);
         invalidate();
@@ -581,26 +612,81 @@ public final class CarViewsView extends View {
     private void requestHd(int idx, boolean full) {
         final String key = (full ? "h" : "q") + idx;
         if (cache.get(key) != null || !pending.add(key)) return;
-        final String file = "v" + fname(idx) + ".webp";
-        final boolean st = studio;
-        final boolean soft = st || hdOff[idx][GLOW] != null;      // con la luce a terra anche in home si vedrebbe il riquadro dell'ombra
-        decoder.post(() -> {
-            Bitmap b = null;
-            try {
-                BitmapFactory.Options op = new BitmapFactory.Options();
-                if (!full) op.inSampleSize = 2;
-                op.inMutable = soft;
-                b = BitmapFactory.decodeFile(new File(dir, file).getPath(), op);
-                if (soft && b != null) featherShadow(b, full ? 1 : 2);
-            } catch (Throwable t) {
-                com.mg4.launcher.svc.Diag.error("viste.immagine", file + ": " + t);
+        // con la luce a terra anche in home si vedrebbe il riquadro dell'ombra
+        want(new Want(idx, full ? WANT_FULL : WANT_HALF, key, studio, studio || hdOff[idx][GLOW] != null));
+    }
+
+    private void want(Want w) {
+        synchronized (wanted) { wanted.add(w); }
+        decoder.post(decodeNext);
+    }
+
+    /** Vista che serve adesso, verso del giro e se l'auto sta girando: decide l'ordine delle letture. */
+    private void setWanted(int idx, int dir, boolean moving) {
+        synchronized (wanted) {
+            wantIdx = idx;
+            wantDir = dir;
+            wantMoving = moving;
+        }
+    }
+
+    /** Toglie dalla coda le letture non ancora iniziate. */
+    private void clearWanted() {
+        synchronized (wanted) {
+            for (Want w : wanted) pending.remove(w.key);
+            wanted.clear();
+        }
+    }
+
+    /** Lettura più utile fra quelle in attesa (tolta dalla coda); quelle lontane più di un posto si scartano. */
+    private Want takeWanted() {
+        synchronized (wanted) {
+            Want best = null;
+            float bestScore = 0f;
+            for (int i = wanted.size() - 1; i >= 0; i--) {
+                Want w = wanted.get(i);
+                int ahead = (((w.idx - wantIdx) * wantDir) % hdN + hdN) % hdN, behind = hdN - ahead;
+                if (ahead > hdStep && behind >= hdStep) {      // ormai superata (o troppo lontana): se serve si richiede
+                    wanted.remove(i);
+                    pending.remove(w.key);
+                    continue;
+                }
+                float score = ahead <= hdStep ? ahead : hdStep + behind;
+                if (w.what >= 0) score += 0.5f;                // luci: subito dopo l'auto della stessa vista
+                else if (w.what == WANT_FULL) score += wantMoving ? 3 * hdStep : ahead == 0 ? -1f : 2.5f;
+                if (best == null || score < bestScore) { best = w; bestScore = score; }
             }
-            final Bitmap fb = b;
-            post(() -> {
-                pending.remove(key);
-                if (fb != null && st == studio) cache.put(key, fb);   // letta prima dello schermo intero: si rilegge
-                invalidate();
-            });
+            if (best != null) wanted.remove(best);
+            return best;
+        }
+    }
+
+    /** Sul thread che legge le immagini: una lettura per volta, scelta al momento. */
+    private void decodeNext() {
+        final Want w = takeWanted();
+        if (w == null) return;
+        if (w.what >= 0) {
+            layerBmp(w.idx, w.what);
+            post(() -> pending.remove(w.key));
+            return;
+        }
+        final boolean full = w.what == WANT_FULL;
+        final String file = "v" + fname(w.idx) + ".webp";
+        Bitmap b = null;
+        try {
+            BitmapFactory.Options op = new BitmapFactory.Options();
+            if (!full) op.inSampleSize = 2;
+            op.inMutable = w.soft;
+            b = BitmapFactory.decodeFile(new File(dir, file).getPath(), op);
+            if (w.soft && b != null) featherShadow(b, full ? 1 : 2);
+        } catch (Throwable t) {
+            com.mg4.launcher.svc.Diag.error("viste.immagine", file + ": " + t);
+        }
+        final Bitmap fb = b;
+        post(() -> {
+            pending.remove(w.key);
+            if (fb != null && w.st == studio) cache.put(w.key, fb);   // letta prima dello schermo intero: si rilegge
+            invalidate();
         });
     }
 
@@ -650,9 +736,10 @@ public final class CarViewsView extends View {
         Bitmap b = cache.get("h" + idx);
         float sc = 1f;
         if (b == null) { b = cache.get("q" + idx); sc = 2f; }
-        if (b != null) { lastBmp = b; lastScale = sc; }
+        if (b != null) { lastBmp = b; lastScale = sc; lastIdx = idx; }
         else { b = lastBmp; sc = lastScale; }          // vista non ancora pronta: resta quella di prima
-        if (!spinning) drawGlow(c, L, idx);
+        int shown = b != null ? lastIdx : -1;          // luci e targa sulla vista che si vede davvero
+        if (!spinning && shown >= 0) drawGlow(c, L, shown);
         if (b != null) {
             bp.setAlpha(255);
             m.reset();
@@ -661,10 +748,12 @@ public final class CarViewsView extends View {
             c.drawBitmap(b, m, bp);
         }
         if (spinning) { postInvalidateOnAnimation(); return; }
+        setWanted(idx, 1, false);
         requestHd(idx, true);
-        drawHdLights(c, L, idx);
-        drawPlate(c, L, plate, idx, b, 1f / sc);
-        drawPlate(c, L, plateR, idx, b, 1f / sc);
+        if (shown < 0) return;
+        drawHdLights(c, L, shown);
+        drawPlate(c, L, plate, shown, b, 1f / sc);
+        drawPlate(c, L, plateR, shown, b, 1f / sc);
     }
 
     /** Fari accesi: luce nell'aria e a terra della vista idx, da disegnare prima dell'auto (che la copre). */
@@ -692,11 +781,7 @@ public final class CarViewsView extends View {
             final String key = "L" + layer + "_" + idx;
             final String pk = "p" + key;
             if (cache.get(key) != null || !pending.add(pk)) continue;
-            final int fl = layer, fi = idx;
-            decoder.post(() -> {
-                layerBmp(fi, fl);
-                post(() -> pending.remove(pk));
-            });
+            want(new Want(idx, layer, pk, true, false));
         }
     }
 
@@ -935,7 +1020,7 @@ public final class CarViewsView extends View {
         super.onAttachedToWindow();
         try { com.mg4.launcher.svc.DriveSignals.start(getContext().getApplicationContext()); } catch (Throwable ignored) { }
         startPolling();
-        if (hd) prefetchHd(hdPos);
+        if (hd) { setWanted(hdPos, 1, false); prefetchHd(hdPos); }
         else if (ok) request((current + 1) % count);
     }
 
@@ -943,8 +1028,10 @@ public final class CarViewsView extends View {
     protected void onDetachedFromWindow() {
         cancelLong();
         stopPolling();
+        clearWanted();
         cache.evictAll();
         lastBmp = null;
+        lastIdx = -1;
         super.onDetachedFromWindow();
     }
 

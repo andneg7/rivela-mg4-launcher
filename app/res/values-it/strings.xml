@@ -193,6 +193,7 @@ La scelta si può cambiare in ogni momento: Impostazioni › Sistema › Diagnos
     <string name="app_weather" formatted="false">Meteo</string>
     <string name="app_weather_mg" formatted="false">Meteo MG</string>
     <string name="app_chargers" formatted="false">Colonnine</string>
+    <string name="app_tasks" formatted="false">Attività</string>
     <string name="app_manual" formatted="false">Manuale</string>
     <string name="app_account" formatted="false">Account</string>
     <string name="app_sos" formatted="false">Chiamata SOS</string>

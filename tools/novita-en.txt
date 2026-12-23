@@ -1,5 +1,16 @@
-# English release notes for the GitHub Releases (the app's popup uses app/assets/novita.txt, in Italian).
+# English release notes for the GitHub Releases (the app's popup uses the lines with «+» in app/assets/novita.txt).
 # One section per version («# number»), one item per line («- text»), same order as app/assets/novita.txt.
+
+# 1.0.6
+- Home: saved layouts (tiles and bar buttons) in Settings > Home and bar.
+- Wallpapers: automatic rotation, choose how often and which ones.
+- Charges: monthly cost at a glance, delivered kWh entered by hand, single charges can be deleted.
+- Charges: false charges up to 100% no longer appear in the history; those already saved stay and can be deleted by hand.
+- Energy > Battery: large heating button and temperatures on the left.
+- Steering wheel volume: a small pill at the top instead of the MG bar.
+- Daze wallbox (experimental): the charging history is read from Daze's new address.
+- Car on the home screen and Car page: when you turn it quickly, lights and number plate stay on the body; fewer pauses.
+- Fixed some display issues and English texts; these release notes are now shown in English too.
 
 # 1.0.5
 - Number plate on the car: true-to-life Italian plate characters and plates for the 27 EU countries (Settings > Car > Plate).

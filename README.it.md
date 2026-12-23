@@ -24,8 +24,8 @@ Scritto in Java con il solo SDK di Android 9 (API 28): niente Gradle, niente And
 
 > Le schermate sono prese da un emulatore Android (1920 × 720, 160 dpi) con la **modalità demo** del launcher:
 > i dati dell'auto, le stazioni radio, i brani e lo storico delle ricariche sono simulati. L'interfaccia è in inglese,
-> alcuni contenuti della demo restano in italiano. Sull'emulatore non ci sono la mappa di Android Auto, la radio online,
-> i dati OBD e le impostazioni audio. Schermate della versione 1.0.5; YouTube e Tagliando
+> alcuni contenuti della demo restano in italiano. Sull'emulatore non ci sono la mappa di Android Auto, la radio online
+> e le impostazioni audio; i valori della pagina Batteria e il volume nelle foto sono simulati. Schermate della versione 1.0.5 e, per le funzioni più nuove, della versione successiva; YouTube e Tagliando
 > sono di una versione precedente. Nella foto di YouTube le miniature dei video sono sfocate; targa e città del meteo sono state tolte dalle immagini.
 
 ---
@@ -49,6 +49,16 @@ Widget disponibili: **Batteria**, **Meteo**, **Musica**, **Navigazione** (frecce
 | ![Auto larga](docs/img/layout-1.webp) | ![Navigazione a 4 colonne](docs/img/layout-2.webp) |
 
 ![Modifica: tocco su un widget](docs/img/edit-mode.webp)
+
+### Layout salvati
+
+![Impostazioni › Home e barra › Layout della home](docs/img/home-layouts.webp)
+
+Quando la home ti piace, **salvala con un nome** e richiamala con un tocco: per esempio una per tutti i giorni e una per i
+viaggi. Ogni layout ricorda insieme i **widget** (posto e misura) e i **tasti della barra** in basso, e nell'elenco si
+riconosce dalla miniatura. Dai tre puntini si rinomina, si aggiorna con la home di adesso o si elimina. La *Disposizione di
+serie* resta sempre disponibile, e se la home attuale non è salvata il launcher avvisa prima di cambiarla. Si trova in
+*Impostazioni › Home e barra › Layout della home*.
 
 ### La mappa di Android Auto nella home
 
@@ -168,6 +178,14 @@ Toccando la temperatura nella barra si apre il **pannello rapido del clima**: AU
 con uno swipe sulla barra) e direzione dell'aria. I tasti si accendono di blu se raffredda e di arancio se scalda.
 Tenendo premuta la temperatura si apre il clima completo.
 
+### Volume dal volante
+
+![Pillola del volume in alto nella home](docs/img/volume-pill.webp)
+
+Regolando il volume della musica dal joystick del volante compare solo una **piccola pillola in alto** con livello e numero,
+al posto della barra grande dell'auto, e sparisce da sola. Con la manopola, durante una chiamata o mentre parla il
+navigatore resta la barra di prima.
+
 ### Ora e data
 
 ![Ora e data](docs/img/clock.webp)
@@ -181,6 +199,15 @@ impostazioni dell'auto.
 
 Temi automatico, giorno e notte. In automatico il launcher segue le luci dell'auto e l'ora del tramonto,
 e l'interfaccia dell'auto segue lo sfondo notte del launcher. Nelle foto c'è lo sfondo **Glow**, qui nella versione giorno; quello di serie è **Carbon** (giorno e notte, con trama diagonale); nelle Impostazioni c'è la guida per usare sfondi personali.
+
+### Sfondi che cambiano da soli
+
+![Impostazioni › Schermo: rotazione degli sfondi](docs/img/wallpaper-rotation.webp)
+
+Il launcher può **cambiare sfondo da solo**: all'accensione, ogni ora, ogni 6 ore, ogni giorno o ogni settimana. Con una
+spunta sulle miniature si scelgono gli sfondi da far girare, compresi quelli personali. Il cambio avviene solo con la home
+davanti, senza interrompere quello che stai facendo. Di serie è spento; si accende con **Cambia** in
+*Impostazioni › Schermo*, alla voce *Sfondo*.
 
 ### La tua MG4
 
@@ -218,7 +245,7 @@ retromarcia, disegnati sulla MG4 vista dall'alto.
 ![Energia › Ricarica](docs/img/energy-charging.webp)
 
 **Ricarica:** stato del cavo, barra km/% con il limite di carica, ricarica programmata, corrente AC, sblocco della presa.
-Facoltativo: clima da remoto a fine ricarica di casa con la corrente della wallbox (spento di serie). Lo storico della wallbox può arrivare da V2C o da una wallbox Daze.
+Facoltativo: clima da remoto a fine ricarica di casa con la corrente della wallbox (spento di serie). Lo storico della wallbox può arrivare da V2C o, in via **sperimentale**, da una wallbox Daze: usa un accesso non ufficiale al cloud di Daze, aggiornato al suo nuovo servizio ma non ancora provato con un account vero, e può smettere di funzionare se Daze lo cambia.
 
 ![Energia › Consumi](docs/img/energy-consumption.webp)
 
@@ -227,8 +254,18 @@ e lo storico dei viaggi.
 
 ![Storico ricariche](docs/img/charge-history.webp)
 
-**Storico ricariche** per mese: energia, numero di ricariche, giorno, ora, percentuali, kWh e costo (si può anche inserire il costo totale di una ricarica). Salvato in
-`Documenti/RivelaMG4`, quindi resta anche dopo una disinstallazione.
+**Storico ricariche** per mese: la **spesa del mese** in evidenza accanto ai kWh, poi numero di ricariche, giorno, ora,
+percentuali, kWh e costo. Salvato in `Documenti/RivelaMG4`, quindi resta anche dopo una disinstallazione.
+
+![Menu di una ricarica](docs/img/charge-menu.webp)
+
+Toccando una ricarica la si può correggere:
+
+- **kWh erogati:** scrivi quelli segnati dalla colonnina o dalla wallbox, che comprendono le perdite. Valgono per i totali del
+  mese e per il costo calcolato col prezzo al kWh; lasciando vuoto tornano quelli misurati.
+- **Costo totale:** l'importo pagato davvero, al posto di quello calcolato.
+- **Elimina ricarica:** toglie quella sola ricarica dall'elenco e dai totali, dopo una conferma. Non si può recuperare e non
+  ritorna dalla wallbox.
 
 ![Curva DC](docs/img/dc-curve.webp)
 
@@ -238,8 +275,12 @@ e lo storico dei viaggi.
 
 **Scarica (V2L):** corrente dall'auto verso apparecchi esterni, con lo sblocco della presa.
 
-La scheda **Batteria** legge celle e stato di salute da un dongle OBD Bluetooth LE (solo lettura). Il dongle può essere
-collegato all'auto oppure al telefono, che lo passa all'auto tramite Rivela Notifiche.
+![Energia › Batteria](docs/img/energy-battery.webp)
+
+**Batteria:** celle, temperature e stato di salute letti da un dongle OBD Bluetooth LE (solo lettura). Il dongle può essere
+collegato all'auto oppure al telefono, che lo passa all'auto tramite Rivela Notifiche. Un **tasto grande** accende e spegne
+il **riscaldamento della batteria** e diventa arancione quando è acceso; il comando c'è anche senza dongle.
+
 Durante una ricarica, un popup sul quadro strumenti mostra batteria, kW, kWh e tempo al limite.
 
 ### Media
@@ -279,11 +320,11 @@ musica e video si aprono qui (i video solo ad auto in P).
 
 ![Impostazioni › Home e barra](docs/img/settings-home.webp)
 
-**Home e barra:** unità di misura, riga in alto, tasti della barra, messaggi e quadro strumenti.
+**Home e barra:** layout salvati, unità di misura, riga in alto, tasti della barra, messaggi e quadro strumenti.
 
-![Impostazioni › Display](docs/img/settings-display.webp)
+![Impostazioni › Schermo](docs/img/settings-display.webp)
 
-**Display:** tema automatico, giorno o notte e sfondi; lingua (italiano o inglese, oppure come l'auto).
+**Schermo:** tema automatico, giorno o notte, sfondi e loro rotazione; lingua (italiano o inglese, oppure come l'auto).
 
 ![Dati usati](docs/img/data-usage.webp)
 

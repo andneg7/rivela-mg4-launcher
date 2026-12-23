@@ -2232,7 +2232,9 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
 
     /** pubblico dal 16/11: stesso formato per le Impostazioni (pacchetto|etichetta) */
     public static String appId(com.mg4.launcher.apps.AppCatalog.App a) {
-        return (a.packageName == null ? "" : a.packageName) + "|" + a.label.replace(";", ",").replace("=", "-");
+        // il nome salvato di «Attività» resta quello italiano: in inglese la tessera ora si chiama «Tasks»
+        String label = a.component != null && a.component.getClassName().endsWith(".TaskManagerActivity") ? "Attività" : a.label;
+        return (a.packageName == null ? "" : a.packageName) + "|" + label.replace(";", ",").replace("=", "-");
     }
 
     private com.mg4.launcher.apps.AppCatalog.App findApp(java.util.List<com.mg4.launcher.apps.AppCatalog.App> all, String id) {
@@ -2503,6 +2505,7 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         if (heatBox != null) relayKey(heatBox, heatChip, 0);
         if (opdBox != null) relayKey(opdBox, opdBtn, 1);
         if (lkaBox != null) relayKey(lkaBox, lkaBtn, 2);
+        placeKeys();
         if (stateBanner != null) stateBanner.setLayoutParams(bannerLp((FrameLayout.LayoutParams) stateBanner.getLayoutParams()));
         int[] a = carArea();
         for (View cv : new View[]{carFlat, carViews, car3d}) {
@@ -2547,17 +2550,39 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
      */
     private FrameLayout.LayoutParams assistLp(FrameLayout.LayoutParams lp, int n) {
         int box = dp(carHalf ? 54 : 68);   // 12/12 (l'utente, variante B distanziata): tasto 68 (54 a mezza)
-        if (lp == null) lp = new FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM | Gravity.START);
+        if (lp == null) lp = new FrameLayout.LayoutParams(0, 0);
+        lp.gravity = Gravity.BOTTOM | Gravity.START;
         lp.width = lp.height = box;
         lp.leftMargin = dp(carHalf ? 16 + n * 90 : 24 + n * 124);   // distanza tra i tasti 56 (36 a mezza)
         lp.bottomMargin = dp(carHalf ? 16 : 18);
         return lp;
     }
 
-    /** posto del banner: sopra i tasti, a sinistra; larghezza al massimo quella della scheda (456) meno i margini */
+    /**
+     * 23/12 (l'utente): con l'Auto larga (3 o 4 colonne) i tasti stanno al centro, sotto l'auto, contando solo quelli che
+     * si vedono; a 2 colonne restano ai posti fissi di {@link #assistLp}.
+     */
+    private void placeKeys() {
+        View[] boxes = {heatBox, opdBox, lkaBox};
+        int shown = 0, i = 0;
+        for (View b : boxes) if (b != null && b.getVisibility() == VISIBLE) shown++;
+        for (int n = 0; n < boxes.length; n++) {
+            View b = boxes[n];
+            if (b == null) continue;
+            FrameLayout.LayoutParams lp = assistLp((FrameLayout.LayoutParams) b.getLayoutParams(), n);
+            if (carCols > 2 && b.getVisibility() == VISIBLE) {
+                lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                lp.leftMargin = dp((2 * i++ - (shown - 1)) * (carHalf ? 45 : 62));   // metà del passo tra due tasti (90 / 124)
+            }
+            b.setLayoutParams(lp);
+        }
+    }
+
+    /** posto del banner: sopra i tasti (a sinistra, al centro con l'Auto larga); larghezza al massimo quella della scheda */
     private FrameLayout.LayoutParams bannerLp(FrameLayout.LayoutParams lp) {
         if (lp == null) lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        lp.leftMargin = dp(carHalf ? 16 : 24);
+        lp.gravity = Gravity.BOTTOM | (carCols > 2 ? Gravity.CENTER_HORIZONTAL : Gravity.START);
+        lp.leftMargin = carCols > 2 ? 0 : dp(carHalf ? 16 : 24);
         lp.bottomMargin = dp(carHalf ? 16 + 54 + 10 : 18 + 68 + 12);
         return lp;
     }
@@ -2621,12 +2646,14 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
             opdBlocked = blocked;
             com.mg4.launcher.svc.Diag.put("home.onePedal", opd < 0 ? "nascosto" : (opd == 1 ? "acceso" : "spento") + (blocked ? " (bloccato " + s.opdInhibit + ")" : ""));
             opdBox.setVisibility(opd < 0 ? GONE : VISIBLE);
+            placeKeys();
             if (opd >= 0) paintAssist(opdBtn, opd, blocked);
         }
         if (lka != lkaShown) {
             lkaShown = lka;
             com.mg4.launcher.svc.Diag.put("home.lka", lka < 0 ? "nascosto" : lka == 1 ? "acceso (modo " + s.lkaMode + ")" : "spento");
             lkaBox.setVisibility(lka < 0 ? GONE : VISIBLE);
+            placeKeys();
             if (lka >= 0) paintAssist(lkaBtn, lka, false);
         }
     }
@@ -2681,12 +2708,15 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         if (heatBox == null || v == heatChipShown) return;
         heatChipShown = v;
         com.mg4.launcher.svc.Diag.put("home.risc", v < 0 ? "nascosta" : v == 1 ? "acceso" : "spento");
-        if (v < 0) { heatBox.setVisibility(GONE); return; }
+        if (v < 0) {
+            if (heatBox.getVisibility() != GONE) { heatBox.setVisibility(GONE); placeKeys(); }
+            return;
+        }
         boolean on = v == 1;
         heatChip.setOn(on);
         heatChip.setContentDescription(tr("Riscaldamento batteria ", "Battery heating ") + (on ? tr("acceso", "on") : tr("spento", "off")));
         keyOn(heatBox, on);
-        heatBox.setVisibility(VISIBLE);
+        if (heatBox.getVisibility() != VISIBLE) { heatBox.setVisibility(VISIBLE); placeKeys(); }
     }
 
     /** tocco sul tasto: cambia l'impostazione dell'auto (stesso comando della scheda Batteria) */
@@ -3646,6 +3676,8 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
     private FileManagerView fileScreen;
 
     private boolean fullscreen;
+    /** margine in basso di prima dello schermo intero: 0 quando trattini e barra stanno sotto le pagine (takeFooter) */
+    private int padBottom;
 
     /**
      * 19/12/2026 (l'utente): «La tua MG4» a schermo intero, come un'app a parte: via la riga di stato, i trattini di pagina e
@@ -3653,13 +3685,14 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
      * tasto Home dell'auto (goHome) o aprendo un'altra schermata (closeScreen rimette tutto).
      */
     private void setFullscreen(boolean on) {
+        if (on && !fullscreen) padBottom = getPaddingBottom();
         fullscreen = on;
         int vis = on ? GONE : VISIBLE;
         View st = getChildAt(0);                       // riga di stato
         if (st != null && st != content) st.setVisibility(vis);
         if (dots != null) dots.setVisibility(vis);
         if (barView != null) barView.setVisibility(vis);
-        if (on) setPadding(0, 0, 0, 0); else setPadding(dp(24), dp(8), dp(24), dp(10));
+        if (on) setPadding(0, 0, 0, 0); else setPadding(dp(24), dp(8), dp(24), padBottom);
         ViewGroup.LayoutParams lp = content.getLayoutParams();
         if (lp instanceof ViewGroup.MarginLayoutParams) {
             ((ViewGroup.MarginLayoutParams) lp).topMargin = on ? 0 : dp(6);
@@ -4452,11 +4485,12 @@ public final class NewHomeView extends LinearLayout implements HomeScreen {
         if ((msgBox.getVisibility() == VISIBLE) != any) msgBox.setVisibility(any ? VISIBLE : GONE);
     }
 
-    /** «Gio 13 nov»: giorno della settimana con l'iniziale maiuscola, numero, mese corto in minuscolo */
+    /** «Gio 13 nov»: giorno della settimana con l'iniziale maiuscola, numero, mese corto (minuscolo in italiano, «Dec» in inglese) */
     private static String shortDate(java.util.Date d) {
         java.util.Locale l = com.mg4.launcher.L.locale();
         String wd = new java.text.SimpleDateFormat("EEE", l).format(d).replace(".", "");
-        String mo = new java.text.SimpleDateFormat("LLL", l).format(d).replace(".", "").toLowerCase(l);
+        String mo = new java.text.SimpleDateFormat("LLL", l).format(d).replace(".", "");
+        if (com.mg4.launcher.L.it()) mo = mo.toLowerCase(l);
         if (!wd.isEmpty()) wd = wd.substring(0, 1).toUpperCase(l) + wd.substring(1);
         return wd + " " + new java.text.SimpleDateFormat("d", l).format(d) + " " + mo;
     }

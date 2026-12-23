@@ -86,7 +86,7 @@ public final class SettingsView extends FrameLayout {
     private static final int[] WHERE_ORDER = {0, 2, 1};
 
     /** Sotto-pagine di Sistema. */
-    private static final int SUB_NONE = 0, SUB_LAUNCH = 1, SUB_OFFICINA = 2, SUB_DIAG = 3, SUB_OBD = 4, SUB_GPS = 5, SUB_BAR = 6, SUB_VOCE = 7, SUB_ABRP = 8, SUB_CREDITS = 9;   // SUB_BAR: «Barra in basso» dentro «Home e barra» (16/11)
+    private static final int SUB_NONE = 0, SUB_LAUNCH = 1, SUB_OFFICINA = 2, SUB_DIAG = 3, SUB_OBD = 4, SUB_GPS = 5, SUB_BAR = 6, SUB_VOCE = 7, SUB_ABRP = 8, SUB_CREDITS = 9, SUB_LAYOUTS = 10;   // SUB_BAR: «Barra in basso» dentro «Home e barra» (16/11)
 
     /** Sezione da mostrare alla prossima apertura (es. Sistema dal popup degli aggiornamenti). */
     public static void openAt(int s) {
@@ -140,7 +140,7 @@ public final class SettingsView extends FrameLayout {
         switch (s) {
             case SEC_CAR: return it ? "Colore, tetto, auto 3D" : "Colour, roof, 3D car";
             case SEC_LOOK: return it ? "Tema, notte, lingua" : "Theme, night, language";
-            case SEC_HOME: return it ? "Unità, barra in alto, tasti della barra" : "Units, top bar, bar buttons";
+            case SEC_HOME: return it ? "Unità, layout, tasti della barra" : "Units, layouts, bar buttons";
             case SEC_LOGOS: return it ? "DAB, preferiti, loghi" : "DAB, favourites, logos";
             case SEC_AUDIO: return it ? "Equalizzatore, toni, suono 3D" : "Equalizer, tones, 3D sound";
             case SEC_NET: return it ? "Telefoni, Wi-Fi, SIM e dati usati" : "Phones, Wi-Fi, SIM, data usage";
@@ -158,6 +158,7 @@ public final class SettingsView extends FrameLayout {
             case SUB_ABRP: return "ABRP";   // 24/11/2026: prima sezione a sé
             case SUB_VOCE: return it ? "Comandi vocali" : "Voice commands";   // chat C 23/11
             case SUB_BAR: return it ? "Barra in basso" : "Bottom bar";
+            case SUB_LAYOUTS: return it ? "Layout della home" : "Home layouts";   // 23/12/2026 (Chat N)
             case SUB_CREDITS: return it ? "Crediti" : "Credits";   // chat B 11/12: i diritti del modello 3D non stanno più sulla scheda Auto
             default: return it ? "Diagnostica e log" : "Diagnostics and logs";
         }
@@ -273,7 +274,7 @@ public final class SettingsView extends FrameLayout {
 
         watchUpdates(host.updater());
 
-        sub = section == SEC_SYSTEM ? pendingSub : SUB_NONE;
+        sub = section == SEC_SYSTEM || (section == SEC_HOME && pendingSub == SUB_LAYOUTS) ? pendingSub : SUB_NONE;
         pendingSub = SUB_NONE;
         buildMenu();
         showSection(section);
@@ -618,6 +619,7 @@ public final class SettingsView extends FrameLayout {
         else if (sub == SUB_ABRP) buildAbrp(c, col);
         else if (sub == SUB_CREDITS) buildCredits(c, col);
         else if (sub == SUB_BAR) buildBarPage(c, col);
+        else if (sub == SUB_LAYOUTS) buildLayouts(c, head, col);
         else if (sub == SUB_VOCE) com.mg4.launcher.svc.VoceGuida.build(L.it(), new com.mg4.launcher.svc.VoceGuida.Pagina() {   // chat C 23/11
             @Override public void titolo(String t) { addLabel(col, t, true); }
             @Override public void riga(String t, String s) { addRow(col, row(t, s, spacer0(c))); }
@@ -1000,6 +1002,14 @@ public final class SettingsView extends FrameLayout {
     private void buildHome(Context c, LinearLayout col) {
         boolean it = L.it();
         addLabel(col, "Home", true);
+        // 23/12/2026 (l'utente, Chat N): layout salvati (widget e tasti della barra)
+        addRow(col, row(it ? "Layout della home" : "Home layouts",
+                it ? "Salva widget e tasti della barra come sono adesso e richiamali quando vuoi"
+                        : "Save the widgets and bar buttons as they are now and bring them back whenever you want",
+                button((it ? "Apri" : "Open") + "  ›", BT_GLASS, v -> {
+                    sub = SUB_LAYOUTS;
+                    showSection(section);
+                })));
         // 1.0.0 (punto 2): unità distanza (autonomia e distanze)
         String[] distVals = {Prefs.DIST_AUTO, Prefs.DIST_KM, Prefs.DIST_MI};
         String[] distNames = {L.s(R.string.unit_auto), "km", "mi"};
@@ -1358,6 +1368,36 @@ public final class SettingsView extends FrameLayout {
         return v -> pickBarAppFor(k, (it ? "Cosa mettere al posto di «" : "What to put instead of «") + title + "»?");
     }
 
+    /** 23/12/2026 (l'utente, Chat N): «Layout della home», schede con la miniatura; «Salva» nella riga del titolo. */
+    private void buildLayouts(Context c, LinearLayout head, LinearLayout col) {
+        java.util.List<com.mg4.launcher.apps.AppCatalog.App> all = barChoices();
+        boolean no360 = Cam360.resolve(c, prefs).kind == Cam360.HIDDEN;
+        HomeLayoutsPage page = new HomeLayoutsPage(c, new HomeLayoutsPage.Kit() {
+            @Override public Drawable card(boolean selected) {
+                if (!selected) return fill(ROW_D, ROW_N, 22);
+                GradientDrawable g = Ui.round(ROW_D, dp(22));
+                g.setStroke(dp(3), BLUE);
+                return g;
+            }
+            @Override public Drawable ripple(Drawable content, float radiusDp) { return press(content, radiusDp); }
+            @Override public Drawable dotsBg() { return fill(BT_D, BT_N, 18); }
+            @Override public TextView text(String s, float size, boolean sub, Typeface tf) { return SettingsView.this.text(s, size, sub, tf); }
+            @Override public View barGlyph(String key, String app, int sizeDp) {
+                com.mg4.launcher.apps.AppCatalog.App a = app.isEmpty() ? null : findBarApp(all, app);
+                if (a == null && (key.startsWith("app") || (key.equals("360") && no360))) return null;
+                return SettingsView.this.barGlyph(c, key, a, sizeDp);
+            }
+            @Override public void homeChanged() {
+                pendingSub = SUB_LAYOUTS;   // la home si ricostruisce e questa pagina si riapre
+                host.settingsChanged(true);
+            }
+            @Override public void refresh() { showSection(section); }
+        }, prefs, this, gt);
+        col.addView(page, new LinearLayout.LayoutParams(-1, -2));
+        head.addView(button(L.it() ? "Salva layout attuale" : "Save current layout", BT_BLUE, v -> page.saveCurrent()),
+                head.getChildCount() - 1, Ui.margins(new LinearLayout.LayoutParams(-2, dp(62)), dp(18), 0, dp(18), 0));
+    }
+
     private void buildBarPage(Context c, LinearLayout col) {
         boolean it = L.it();
         java.util.List<String> keys = barKeys(c);
@@ -1630,21 +1670,38 @@ public final class SettingsView extends FrameLayout {
         int wsel = prefs.wallpaper();
         // 24/11/2026 (utente): sfondi personali (ui/Walls, ui/WallEditor); wraw ≥ Walls.BASE = uno personale
         int wraw = prefs.wallpaperRaw(), wcust = Walls.customId(c, wraw);
-        String wname = wcust > 0 ? Walls.name(c, wcust) + (it ? " · personalizzato" : " · custom") : Prefs.WALL_NAMES[wsel];
+        String wname = wcust > 0 ? Walls.name(c, wcust) + (it ? " · personalizzato" : " · custom") : Prefs.wallName(wsel);
         LinearLayout wallBox = Ui.column(c);
         wallBox.setPadding(dp(22), dp(14), dp(22), dp(16));
         wallBox.setBackground(fill(ROW_D, ROW_N, 22));
-        wallBox.addView(text(it ? "Sfondo" : "Wallpaper", 23, false, Ui.MEDIUM));
-        wallBox.addView(text(it ? wname + " · a sinistra il giorno, a destra la notte"
-                : wname + " · day on the left, night on the right", 16, true, Ui.REGULAR),
-                Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, dp(5), 0, 0));
+        // 23/12/2026 (l'utente): rotazione. Accesa, il tocco su uno sfondo lo spunta o lo toglie dal giro
+        int every = WallRotation.every(c);
+        boolean turning = every != WallRotation.OFF;
+        LinearLayout wallHead = Ui.row(c);
+        LinearLayout wallTitle = Ui.column(c);
+        wallTitle.addView(text(it ? "Sfondo" : "Wallpaper", 23, false, Ui.MEDIUM));
+        TextView wallSub = text(turning ? rotationSubtitle(c, it)
+                : it ? wname + " · a sinistra il giorno, a destra la notte"
+                : wname + " · day on the left, night on the right", 16, true, Ui.REGULAR);
+        wallTitle.addView(wallSub, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, dp(5), 0, 0));
+        wallHead.addView(wallTitle, Ui.lpWeight(0, -2, 1));
+        String[] everyNames = WallRotation.names(it);
+        String everyLabel = everyNames[every].substring(0, 1).toLowerCase() + everyNames[every].substring(1);
+        wallHead.addView(button((it ? "Cambia: " : "Change: ") + everyLabel + "  ›", BT_GLASS, v ->
+                Confirm.pick(this, gt, it ? "Cambia sfondo da solo" : "Change wallpaper automatically", "",
+                        everyNames, every, L.s(R.string.btn_cancel), i -> {
+                            WallRotation.setEvery(c, i);
+                            rebuildKeepingScroll(v);
+                        })), Ui.margins(new LinearLayout.LayoutParams(-2, dp(62)), dp(20), 0, 0, 0));
+        wallBox.addView(wallHead, new LinearLayout.LayoutParams(-1, -2));
+        java.util.List<Integer> chosen = WallRotation.chosen(c);
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(c);
         hs.setHorizontalScrollBarEnabled(false);
         hs.setOverScrollMode(OVER_SCROLL_NEVER);
         LinearLayout walls = Ui.row(c);
         for (int i = 0; i < Prefs.WALL_DAY.length; i++) {
             final int k = i;
-            boolean on = wcust == 0 && i == wsel;
+            boolean on = turning ? chosen.contains(i) : wcust == 0 && i == wsel;
             LinearLayout card = Ui.column(c);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
             android.widget.FrameLayout f = new android.widget.FrameLayout(c);
@@ -1655,12 +1712,17 @@ public final class SettingsView extends FrameLayout {
             f.setForeground(ring);
             f.setPadding(dp(3), dp(3), dp(3), dp(3));
             card.addView(f, new LinearLayout.LayoutParams(dp(176), dp(100)));
-            TextView nm = text(Prefs.WALL_NAMES[i], 17, !on, on ? Ui.MEDIUM : Ui.REGULAR);
+            TextView nm = text(Prefs.wallName(i), 17, !on && !turning, on ? Ui.MEDIUM : Ui.REGULAR);
             nm.setGravity(Gravity.CENTER);
             card.addView(nm, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, dp(8), 0, 0));
-            card.setContentDescription(Prefs.WALL_NAMES[i]);
+            card.setContentDescription(Prefs.wallName(i));
             card.setClickable(true);
+            TextView check = turning ? rotationCheck(c, f, on) : null;
             card.setOnClickListener(v -> {
+                if (turning) {
+                    toggleRotation(c, k, f, nm, check, wallSub, it);
+                    return;
+                }
                 if (k == prefs.wallpaperRaw()) return;
                 prefs.setWallpaper(k);
                 host.settingsChanged(true);
@@ -1688,7 +1750,7 @@ public final class SettingsView extends FrameLayout {
         Runnable refresh = () -> { host.settingsChanged(true); showSection(section); };
         for (int j = 0; j < ids.length; j++) {
             final int id = ids[j];
-            boolean on = wcust == id;
+            boolean on = turning ? chosen.contains(Walls.BASE + id) : wcust == id;
             LinearLayout card = Ui.column(c);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
             android.widget.FrameLayout f = new android.widget.FrameLayout(c);
@@ -1709,15 +1771,20 @@ public final class SettingsView extends FrameLayout {
             pl.topMargin = pl.rightMargin = dp(6);
             f.addView(pen, pl);
             card.addView(f, new LinearLayout.LayoutParams(dp(176), dp(100)));
-            TextView nm = text(Walls.name(c, id), 17, !on, on ? Ui.MEDIUM : Ui.REGULAR);
+            TextView nm = text(Walls.name(c, id), 17, !on && !turning, on ? Ui.MEDIUM : Ui.REGULAR);
             nm.setGravity(Gravity.CENTER);
             nm.setSingleLine(true);
             nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
             card.addView(nm, Ui.margins(new LinearLayout.LayoutParams(dp(176), -2), 0, dp(8), 0, 0));
             card.setContentDescription(Walls.name(c, id));
             card.setClickable(true);
+            TextView check = turning && Walls.complete(c, id) ? rotationCheck(c, f, on) : null;
             card.setOnClickListener(v -> {
                 if (!Walls.complete(c, id)) { WallEditor.open(this, gt, id, refresh); return; }
+                if (turning) {
+                    toggleRotation(c, Walls.BASE + id, f, nm, check, wallSub, it);
+                    return;
+                }
                 if (prefs.wallpaperRaw() == Walls.BASE + id) return;
                 prefs.setWallpaper(Walls.BASE + id);
                 refresh.run();
@@ -1777,6 +1844,59 @@ public final class SettingsView extends FrameLayout {
                 button((ls >= 0 ? names[ls] : cur) + "  ›", BT_GLASS, v ->
                         Confirm.pick(this, gt, it ? "Lingua" : "Language", "", names, ls, L.s(R.string.btn_cancel),
                                 i -> setLang(codes[i])))));
+    }
+
+    private static String rotationSubtitle(Context c, boolean it) {
+        int n = WallRotation.chosen(c).size();
+        return it ? "Tocca gli sfondi da far ruotare · " + n + (n == 1 ? " scelto" : " scelti")
+                : "Tap the wallpapers to rotate · " + n + " selected";
+    }
+
+    /** spunta in alto a sinistra di una miniatura (a destra c'è la matita degli sfondi personali) */
+    private TextView rotationCheck(Context c, android.widget.FrameLayout thumb, boolean on) {
+        TextView t = Ui.text(c, "", 20, WHITE, Ui.MEDIUM);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        android.widget.FrameLayout.LayoutParams p = new android.widget.FrameLayout.LayoutParams(dp(34), dp(34), Gravity.TOP | Gravity.START);
+        p.topMargin = p.leftMargin = dp(6);
+        thumb.addView(t, p);
+        paintCheck(thumb, t, on);
+        return t;
+    }
+
+    private void paintCheck(android.widget.FrameLayout thumb, TextView check, boolean on) {
+        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dot.setColor(on ? BLUE : 0x99000000);
+        dot.setStroke(dp(2), 0xFFFFFFFF);
+        check.setBackground(dot);
+        check.setText(on ? "✓" : "");
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setCornerRadius(dp(17));
+        ring.setStroke(dp(on ? 4 : 1), on ? 0xFFFFFFFF : 0x59FFFFFF);
+        thumb.setForeground(ring);
+    }
+
+    /** spunta o toglie uno sfondo senza ricostruire la pagina (lo scorrimento resta dov'è) */
+    private void toggleRotation(Context c, int value, android.widget.FrameLayout thumb, TextView name, TextView check,
+                                TextView subtitle, boolean it) {
+        WallRotation.toggle(c, value);
+        boolean on = WallRotation.chosen(c).contains(value);
+        paintCheck(thumb, check, on);
+        name.setTypeface(on ? Ui.MEDIUM : Ui.REGULAR);
+        subtitle.setText(rotationSubtitle(c, it));
+    }
+
+    /** ricostruisce la pagina tornando allo stesso punto */
+    private void rebuildKeepingScroll(View from) {
+        android.view.ViewParent p = from.getParent();
+        while (p != null && !(p instanceof ScrollView)) p = p.getParent();
+        final int y = p == null ? 0 : ((ScrollView) p).getScrollY();
+        showSection(section);
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View v = content.getChildAt(i);
+            if (v instanceof ScrollView) v.post(() -> v.scrollTo(0, y));
+        }
     }
 
     /** Miniatura di uno sfondo: versione giorno e versione notte tagliate in diagonale, angoli arrotondati. */

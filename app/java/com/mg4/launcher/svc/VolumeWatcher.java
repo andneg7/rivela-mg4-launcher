@@ -119,6 +119,7 @@ public final class VolumeWatcher {
                             com.mg4.launcher.ui.VolumeBar.show(appCtx, a.get(0), vm[0], vm[1], a.size() >= 3 ? a.get(2) : -1, false);
                         }
                         if (code == 1 && a.size() >= 2) {
+                            WheelVolume.changed();
                             int g = a.get(0), fl = a.get(1);
                             // 24/11/2026 (chat N): volume girato dal volante o dalla manopola = qualcuno è in auto
                             if ((fl & 0x1000) != 0) RemoteQuiet.userVolumeKey();

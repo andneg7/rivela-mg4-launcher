@@ -43,6 +43,8 @@ import java.util.Locale;
  * Le coordinate stanno solo nel file sull'auto, mai nel log.
  * <p>Lo storico sta in un file fuori dall'app ({@link #FILE}, come quello del tagliando): resta anche se il launcher
  * viene disinstallato; una copia resta nelle preferenze «ricariche», per quando il file non si può scrivere.
+ * <p>Una ricarica si può eliminare (l'utente, 23/12/2026): nel file resta una riga «#eliminata», così non ritorna dalla
+ * wallbox né dalle ricariche iniziali, nemmeno dopo una reinstallazione.
  */
 public final class ChargeHistory {
     public static final float USABLE_KWH = 61.7f;
@@ -120,6 +122,11 @@ public final class ChargeHistory {
          * non scritto. Se c'è vince su tutto: sul costo della wallbox e su kWh × prezzo.
          */
         public final float manualCost;
+        /**
+         * 23/12/2026 (l'utente): kWh erogati dalla colonnina o dalla wallbox scritti a mano, perdite comprese; NaN se non
+         * scritti. {@link #kwh} resta quello misurato e torna a valere se si cancellano.
+         */
+        public final float manualKwh;
 
         Entry(long start, long end, float socFrom, float socTo, float kwh, boolean dc, char how, float kw, double[] pos) {
             this(start, end, socFrom, socTo, kwh, dc, how, kw, Float.NaN, pos == null ? Double.NaN : pos[0],
@@ -133,28 +140,31 @@ public final class ChargeHistory {
 
         Entry(long start, long end, float socFrom, float socTo, float kwh, boolean dc, char how, float kw, float price,
               double lat, double lon, char where, String operator, String wb, float wbCost) {
-            this(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, operator, wb, wbCost, Float.NaN);
+            this(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, operator, wb, wbCost, Float.NaN, Float.NaN);
         }
 
         Entry(long start, long end, float socFrom, float socTo, float kwh, boolean dc, char how, float kw, float price,
-              double lat, double lon, char where, String operator, String wb, float wbCost, float manualCost) {
+              double lat, double lon, char where, String operator, String wb, float wbCost, float manualCost, float manualKwh) {
             this.start = start; this.end = end; this.socFrom = socFrom; this.socTo = socTo; this.kwh = kwh;
             this.dc = dc; this.how = how; this.kw = kw; this.price = price; this.lat = lat; this.lon = lon; this.where = where;
             this.operator = cleanOperator(operator);
             this.wb = wb == null ? "" : wb;
             this.wbCost = wbCost;
             this.manualCost = manualCost;
+            this.manualKwh = manualKwh;
         }
 
-        Entry withPrice(float p) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, p, lat, lon, where, operator, wb, wbCost, manualCost); }
+        Entry withPrice(float p) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, p, lat, lon, where, operator, wb, wbCost, manualCost, manualKwh); }
 
-        Entry withWhere(char w) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, w, operator, wb, wbCost, manualCost); }
+        Entry withWhere(char w) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, w, operator, wb, wbCost, manualCost, manualKwh); }
 
-        Entry withOperator(String o) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, o, wb, wbCost, manualCost); }
+        Entry withOperator(String o) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, o, wb, wbCost, manualCost, manualKwh); }
 
-        Entry withPos(double la, double lo) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, la, lo, where, operator, wb, wbCost, manualCost); }
+        Entry withPos(double la, double lo) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, la, lo, where, operator, wb, wbCost, manualCost, manualKwh); }
 
-        Entry withManualCost(float c) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, operator, wb, wbCost, c); }
+        Entry withManualCost(float c) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, operator, wb, wbCost, c, manualKwh); }
+
+        Entry withManualKwh(float k) { return new Entry(start, end, socFrom, socTo, kwh, dc, how, kw, price, lat, lon, where, operator, wb, wbCost, manualCost, k); }
 
         /** con in più una sessione della wallbox: kWh e costo della wallbox (sommati se più sessioni), fine come sotto */
         Entry withWallbox(String id, long wEnd, float wKwh, float wCost) {
@@ -166,7 +176,7 @@ public final class ChargeHistory {
             long e = end;
             if (how != SEEN && wEnd > start) e = first ? wEnd : Math.max(end, wEnd);
             return new Entry(start, e, socFrom, socTo, k, dc, how, kw, price, lat, lon, where == AUTO ? AT_HOME : where,
-                    operator, first ? id : wb + "+" + id, c, manualCost);
+                    operator, first ? id : wb + "+" + id, c, manualCost, manualKwh);
         }
 
         /** abbinata ad almeno una sessione della wallbox V2C */
@@ -203,8 +213,8 @@ public final class ChargeHistory {
         float calcCost() {
             if (!Float.isNaN(wbCost)) return wbCost;   // il costo calcolato dalla wallbox V2C (24/11/2026)
             // casa: 0 vuol dire prezzo non ancora scritto; fuori casa 0 vuol dire gratis (24/11/2026, Lidl)
-            if (home()) return priceHome > 0f ? kwh * priceHome : Float.NaN;
-            return !Float.isNaN(price) && price >= 0f ? kwh * price : Float.NaN;
+            if (home()) return priceHome > 0f ? billedKwh() * priceHome : Float.NaN;
+            return !Float.isNaN(price) && price >= 0f ? billedKwh() * price : Float.NaN;
         }
 
         /** ricarica fuori casa gratis (prezzo scritto 0) */
@@ -213,6 +223,12 @@ public final class ChargeHistory {
         /** costo totale scritto a mano */
         public boolean hasManualCost() { return !Float.isNaN(manualCost) && manualCost >= 0f; }
 
+        /** kWh erogati scritti a mano */
+        public boolean hasManualKwh() { return !Float.isNaN(manualKwh) && manualKwh > 0f; }
+
+        /** kWh da mostrare e da pagare: quelli erogati se scritti a mano, altrimenti quelli misurati */
+        public float billedKwh() { return hasManualKwh() ? manualKwh : kwh; }
+
         String line() {
             return String.format(Locale.ROOT, "%s|%s|%.1f|%.1f|%.2f|%s|%c|%s|%s|%s|%s|%c|%s", stamp(start), stamp(end), socFrom, socTo, kwh,
                     dc ? "DC" : "AC", how, Float.isNaN(kw) ? "-" : String.format(Locale.ROOT, "%.2f", kw),
@@ -220,7 +236,8 @@ public final class ChargeHistory {
                     hasPos() ? String.format(Locale.ROOT, "%.5f", lat) : "-", hasPos() ? String.format(Locale.ROOT, "%.5f", lon) : "-", where,
                     operator.isEmpty() ? "-" : operator)
                     + "|" + (wb.isEmpty() ? "-" : wb) + "|" + (Float.isNaN(wbCost) ? "-" : String.format(Locale.ROOT, "%.3f", wbCost))
-                    + "|" + (Float.isNaN(manualCost) ? "-" : String.format(Locale.ROOT, "%.2f", manualCost));
+                    + "|" + (Float.isNaN(manualCost) ? "-" : String.format(Locale.ROOT, "%.2f", manualCost))
+                    + "|" + (Float.isNaN(manualKwh) ? "-" : String.format(Locale.ROOT, "%.2f", manualKwh));
         }
 
         /** riga per il log: come quella del file ma senza coordinate (solo se è di casa) */
@@ -246,8 +263,9 @@ public final class ChargeHistory {
                 String wbIds = p.length > 13 && !p[13].trim().equals("-") ? p[13].trim() : "";
                 float wbC = p.length > 14 && !p[14].trim().equals("-") ? Float.parseFloat(p[14]) : Float.NaN;
                 float man = p.length > 15 && !p[15].trim().equals("-") ? Float.parseFloat(p[15]) : Float.NaN;
+                float manKwh = p.length > 16 && !p[16].trim().equals("-") ? Float.parseFloat(p[16]) : Float.NaN;
                 return new Entry(a, b, Float.parseFloat(p[2]), Float.parseFloat(p[3]), Float.parseFloat(p[4]),
-                        "DC".equals(p[5].trim()), p[6].trim().isEmpty() ? OFF : p[6].trim().charAt(0), kw, pr, la, lo, w, op, wbIds, wbC, man);
+                        "DC".equals(p[5].trim()), p[6].trim().isEmpty() ? OFF : p[6].trim().charAt(0), kw, pr, la, lo, w, op, wbIds, wbC, man, manKwh);
             } catch (Exception e) {
                 return null;   // riga rovinata o scritta a mano male: si salta
             }
@@ -258,6 +276,8 @@ public final class ChargeHistory {
     private static Context app;
     private static SharedPreferences sp;
     private static List<Entry> list = new ArrayList<>();
+    /** ricariche eliminate a mano (vedi {@link #delete}) */
+    private static final List<Deleted> deleted = new ArrayList<>();
     private static volatile int version;
     private static volatile float priceHome;
     /** posizione di casa {lat, lon}, null se non ancora nota; homeManual: impostata a mano («Casa qui») */
@@ -361,6 +381,70 @@ public final class ChargeHistory {
         writeAsync();
     }
 
+    /** kWh erogati scritti a mano per una ricarica, riconosciuta dall'inizio; NaN li toglie e tornano quelli misurati */
+    public static void setManualKwh(long start, float kwh) {
+        synchronized (LOCK) {
+            for (int i = 0; i < list.size(); i++) {
+                Entry e = list.get(i);
+                if (e.start != start) continue;
+                list.set(i, e.withManualKwh(kwh));
+                Diag.put("ricariche.kwhManuali", stamp(start) + " → " + (Float.isNaN(kwh) ? "tolti" : kwh + " kWh (misurati " + e.kwh + ")"));
+            }
+            version++;
+        }
+        writeAsync();
+    }
+
+    /** quello che resta di una ricarica eliminata: basta per non rimetterla nello storico */
+    private static final class Deleted {
+        final long start, end;
+        /** può contenere sessioni della wallbox (AC e non «fuori casa»): quelle del suo orario non si riaggiungono */
+        final boolean wallboxTime;
+        final String wb;
+
+        Deleted(long start, long end, boolean wallboxTime, String wb) {
+            this.start = start; this.end = end; this.wallboxTime = wallboxTime; this.wb = wb;
+        }
+
+        boolean covers(WbSession w) {
+            for (String x : wb.split("\\+")) if (x.equals(w.id)) return true;
+            return wallboxTime && wbInside(w.start, w.end, start, end);
+        }
+
+        String line() {
+            return "#eliminata|" + stamp(start) + "|" + stamp(end) + "|" + (wallboxTime ? "w" : "-") + "|" + (wb.isEmpty() ? "-" : wb);
+        }
+
+        static Deleted parse(String line) {
+            String[] p = line.split("\\|");
+            if (p.length < 5) return null;
+            try {
+                return new Deleted(unstamp(p[1]), unstamp(p[2]), "w".equals(p[3]), "-".equals(p[4].trim()) ? "" : p[4].trim());
+            } catch (java.text.ParseException e) {
+                return null;
+            }
+        }
+    }
+
+    /** elimina una ricarica, riconosciuta dall'inizio */
+    public static void delete(long start) {
+        synchronized (LOCK) {
+            boolean found = false;
+            for (int i = list.size() - 1; i >= 0; i--) {
+                Entry e = list.get(i);
+                if (e.start != start) continue;
+                list.remove(i);
+                deleted.add(new Deleted(e.start, e.end, !e.dc && e.where != AWAY, e.wb));
+                Diag.put("ricariche.eliminata", e.logLine());
+                found = true;
+            }
+            if (!found) return;
+            if (!homeManual) learnHome();
+            version++;
+        }
+        writeAsync();
+    }
+
     /** costo calcolato di una ricarica, senza quello scritto a mano (per mostrarlo nel campo) */
     public static float calcCost(Entry e) { return e.calcCost(); }
 
@@ -404,6 +488,7 @@ public final class ChargeHistory {
             outer:
             for (WbSession w : sessions) {
                 for (Entry x : list) if (x.hasWallbox(w.id)) continue outer;   // già abbinata
+                for (Deleted d : deleted) if (d.covers(w)) continue outer;    // eliminata a mano
                 int best = -1;
                 long bestGap = Long.MAX_VALUE;
                 for (int i = 0; i < list.size(); i++) {
@@ -642,6 +727,7 @@ public final class ChargeHistory {
         synchronized (LOCK) {
             sort(l);
             list = l;
+            deleted.clear();
             if (priceHome <= 0f) {
                 priceHome = 0.25f;
                 sp.edit().putFloat(K_HOME, priceHome).apply();
@@ -758,7 +844,7 @@ public final class ChargeHistory {
             Entry x = list.get(i);
             if (x.how != WALLBOX || e.dc || !wbInside(x.start, x.end, e.start, e.end)) continue;
             Entry m = new Entry(e.start, e.end, e.socFrom, e.socTo, x.kwh, false, e.how, e.kw, e.price, e.lat, e.lon,
-                    x.where, e.operator, x.wb, x.wbCost, x.manualCost);
+                    x.where, e.operator, x.wb, x.wbCost, x.manualCost, x.manualKwh);
             list.set(i, m);
             sort(list);
             learnHome();
@@ -808,6 +894,7 @@ public final class ChargeHistory {
             if (e == null) continue;
             int before = list.size();
             for (Entry x : new ArrayList<>(list)) if (x.start < e.end && e.start < x.end) { e = null; break; }
+            for (Deleted d : deleted) if (e != null && d.start < e.end && e.start < d.end) { e = null; break; }   // eliminata
             if (e == null) continue;
             list.add(e);
             if (list.size() > before) n++;
@@ -910,6 +997,12 @@ public final class ChargeHistory {
                 }
                 continue;
             }
+            if (line.startsWith("#eliminata|")) {
+                Deleted d = Deleted.parse(line);
+                if (d != null) deleted.add(d);
+                else Diag.put("ricariche.file", "eliminata non letta: " + line);
+                continue;
+            }
             if (line.isEmpty() || line.startsWith("#")) continue;
             Entry e = Entry.parse(line);
             if (e != null) out.add(e);
@@ -922,12 +1015,15 @@ public final class ChargeHistory {
     private static String text() {
         StringBuilder b = new StringBuilder("# Rivela MG4 Launcher: storico delle ricariche\n"
                 + "# inizio|fine|% da|% a|kWh|AC o DC|m vista tutta, p vista in parte, r ad auto spenta|kW medi|€ al kWh (solo fuori casa)"
-                + "|latitudine|longitudine|H a casa, A fuori casa (scelti a mano), - automatico|operatore|sessioni wallbox V2C|costo wallbox; - se non noti|costo totale a mano in € (vince su tutto); - se non scritto"
+                + "|latitudine|longitudine|H a casa, A fuori casa (scelti a mano), - automatico|operatore|sessioni wallbox V2C|costo wallbox; - se non noti|costo totale a mano in € (vince su tutto); - se non scritto|kWh erogati a mano; - se non scritti"
                 + " (come: m vista, p vista in parte, r ad auto spenta, w solo dalla wallbox)\n");
         b.append(String.format(Locale.ROOT, "#prezzi|%.3f\n", priceHome));
         double[] h = homePos;
         if (homeManual && h != null) b.append(String.format(Locale.ROOT, "#casa|%.5f|%.5f\n", h[0], h[1]));
-        synchronized (LOCK) { for (Entry e : list) b.append(e.line()).append('\n'); }
+        synchronized (LOCK) {
+            for (Deleted d : deleted) b.append(d.line()).append('\n');
+            for (Entry e : list) b.append(e.line()).append('\n');
+        }
         return b.toString();
     }
 

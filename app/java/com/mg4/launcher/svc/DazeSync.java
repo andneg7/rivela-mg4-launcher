@@ -14,8 +14,12 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
 
 /**
  * Sincronizzazione delle ricariche con la wallbox Daze (Dazebox) dell'utente (18/12/2026, l'utente «1»: solo storico
@@ -26,14 +30,17 @@ import java.util.List;
  * <li>Accesso: AWS Cognito, {@code USER_PASSWORD_AUTH}. La password serve una volta sola: si tiene solo il
  * <i>refresh token</i> (con l'email) nelle preferenze private; il token di accesso si rinnova da solo.</li>
  * <li>{@code GET /v3/users/<email>/networks}: i siti dell'account (il primo che ha delle sessioni);</li>
- * <li>{@code GET /v3/networks/<uid>/rechargeSessions?TotalLimit=1000}: le sessioni (id, inizio, fine, energia in Wh,
- * costo). La risposta è {@code {"data":[…]}}.</li>
+ * <li>{@code GET /v4/networks/<uid>/rechargeSessions?chargesEndDate=…&page=0&pageSize=1000}: le sessioni ({@code id},
+ * {@code startDate}, {@code endDate}, {@code totEnergy} in Wh, {@code computedEnergyCost}, {@code currency.code}).
+ * La risposta è {@code {"data":{"items":[…]}}}. Il vecchio indirizzo {@code /v3} dà 404 (23/12/2026).</li>
  * </ul>
  * Non supportati: accesso con Google (non c'è password). Le sessioni lette vanno a {@link ChargeHistory#applyWallbox},
  * lo stesso punto di V2C. Mai nel log né nel repository: password, token, email.
  */
 public final class DazeSync {
     private static final String API = "https://webapi.dazeservice.com/v3";
+    /** solo lo storico delle sessioni: Daze l'ha spostato qui, il resto è rimasto su /v3 */
+    private static final String API_SESSIONS = "https://webapi.dazeservice.com/v4";
     private static final String COGNITO = "https://cognito-idp.eu-central-1.amazonaws.com/";
     private static final String CLIENT_ID = "4m0rp7oqarbrc3hn67ivvonba8";
     private static final String PREFS = "daze", K_EMAIL = "email", K_REFRESH = "refresh", K_NET = "sito",
@@ -203,8 +210,8 @@ public final class DazeSync {
             if (o == null) continue;
             if (!sample) {   // la prima sessione nel log per controllare formato e unità (niente email, niente seriali)
                 sample = true;
-                Diag.put("daze.esempio", "inizio " + o.opt("startDate") + " · fine " + o.opt("endDate") + " · Wh " + o.opt("energyInWh")
-                        + " · costo " + o.opt("totalCost") + " " + o.opt("currency") + " · stato " + o.opt("status"));
+                Diag.put("daze.esempio", "inizio " + o.opt("startDate") + " · fine " + o.opt("endDate") + " · Wh " + o.opt("totEnergy")
+                        + " · costo " + o.opt("computedEnergyCost") + " " + currency(o));
             }
             ChargeHistory.WbSession w = session(o);
             if (w == null) { skipped++; continue; }
@@ -223,28 +230,41 @@ public final class DazeSync {
 
     /** una sessione dalla risposta di Daze, null se non finita, troppo piccola o con i tempi non leggibili */
     private static ChargeHistory.WbSession session(JSONObject o) {
-        long a = V2cSync.time(o.opt("startDate")), b = V2cSync.time(o.opt("endDate"));
+        long a = time(o.opt("startDate")), b = time(o.opt("endDate"));
         if (a <= 0 || b < a) return null;   // senza fine = ancora in corso
-        double wh = o.optDouble("energyInWh", Double.NaN);
+        double wh = o.optDouble("totEnergy", Double.NaN);
         if (Double.isNaN(wh)) return null;
         float kwh = (float) (wh / 1000.0);
         if (kwh < MIN_KWH) return null;
-        double c = o.optDouble("totalCost", Double.NaN);
-        String cur = o.optString("currency", "");
+        double c = o.optDouble("computedEnergyCost", Double.NaN);
+        String cur = currency(o);
         boolean euro = cur.isEmpty() || cur.equalsIgnoreCase("EUR") || cur.equals("€");
         float cost = Double.isNaN(c) || c <= 0 || !euro ? Float.NaN : (float) c;   // 0, altra valuta o niente: costo non noto
-        String id = o.optString("sessionUid", "");
+        String id = o.optString("id", "");
         if (id.isEmpty()) id = "t" + a;
         return new ChargeHistory.WbSession(("d" + id).replace('|', '_').replace('+', '_'), a, b, kwh, cost);
     }
 
-    /** l'elenco nella risposta: dentro «data» oppure un array diretto */
+    /** data e ora di Daze: i decimali dei secondi oltre i millesimi si tolgono, altrimenti verrebbero letti come millisecondi */
+    private static long time(Object v) {
+        return V2cSync.time(v instanceof String ? ((String) v).replaceFirst("(\\.\\d{3})\\d+", "$1") : v);
+    }
+
+    /** codice della valuta della sessione («EUR»), vuoto se manca */
+    private static String currency(JSONObject o) {
+        JSONObject c = o.optJSONObject("currency");
+        return c == null ? "" : c.optString("code", "");
+    }
+
+    /** l'elenco nella risposta: dentro «data», dentro «data.items» (sessioni) oppure un array diretto */
     private static JSONArray array(String body) {
         try {
             String b = body == null ? "" : body.trim();
             if (b.startsWith("[")) return new JSONArray(b);
             if (!b.startsWith("{")) return null;
-            return new JSONObject(b).optJSONArray("data");
+            JSONObject root = new JSONObject(b);
+            JSONObject page = root.optJSONObject("data");
+            return page != null ? page.optJSONArray("items") : root.optJSONArray("data");
         } catch (Exception e) {
             Diag.put("daze.risposta", "non letta: " + e.getMessage());
             return null;
@@ -291,11 +311,14 @@ public final class DazeSync {
     }
 
     private static Http sessions(String net, String token) throws java.io.UnsupportedEncodingException {
-        return get(API + "/networks/" + URLEncoder.encode(net, "UTF-8") + "/rechargeSessions?TotalLimit=1000", token);
+        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
+        iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return get(API_SESSIONS + "/networks/" + URLEncoder.encode(net, "UTF-8") + "/rechargeSessions?chargesEndDate="
+                + URLEncoder.encode(iso.format(new Date()), "UTF-8") + "&page=0&pageSize=1000&includeTelemetries=false", token);
     }
 
     private static void logSessions(Context app, Http r, String net, String which) {
-        Diag.put("daze.errore", "GET /v3/networks/{sito}/rechargeSessions: " + r.code + " (" + which + ") " + clean(app, r.body, net));
+        Diag.put("daze.errore", "GET /v4/networks/{sito}/rechargeSessions: " + r.code + " (" + which + ") " + clean(app, r.body, net));
     }
 
     /** inizio della risposta per il log, senza email, codice del sito e altri indirizzi */

@@ -159,6 +159,8 @@ public final class EnergyMonitor {
     private static int savedSoc = -1;
     private static long savedSeen;
     private static boolean histChecked, histCharging;
+    /** 23/12/2026: la % e lo stato di ricarica valgono solo con la tensione vera (all'accensione l'auto dà 100 % di serie) */
+    private static SocCheck socCheck;
     /**
      * 29/11/2026 (l'utente 21:44): lettura della wallbox V2C da sola dopo una ricarica (prima solo aprendo la schermata
      * delle ricariche). Ora ({@code elapsedRealtime}) dopo cui leggere, 0 = niente da leggere. Si aspetta un po' perché
@@ -198,6 +200,7 @@ public final class EnergyMonitor {
         load();
         FastCharge.init(c);
         ChargeHistory.init(c);
+        socCheck = new SocCheck(app, demo);
         RemoteClimate.init(c);
         GridClimate.init(c);   // 03/12/2026: clima remoto a carica finita con la corrente della wallbox
         PlugHold.init(c);   // 04/12/2026: niente ricarica all'inserimento del cavo (se acceso)
@@ -421,9 +424,14 @@ public final class EnergyMonitor {
 
         // ricarica: inizio di una carica vista, oppure batteria risalita oltre il minimo (carica a sistema spento)
         boolean charging = VehicleClient.isCharging(s);
-        int soc = s.soc >= 0 ? Math.round(s.soc) : -1;
+        // 23/12/2026: per le ricariche contano solo letture vere; finché non lo sono resta tutto com'era
+        float packV = cp == null ? Float.NaN : cp.getFloat(PACK_VOL);
+        if (!(packV >= V_MIN && packV <= V_MAX)) packV = s.batteryV;
+        boolean socTrue = socCheck.update(now, s.soc, s.chargingStatus, packV, wouldChange(charging, s.soc), savedSoc, "avvio " + sessionBoot);
+        boolean chargeSeen = socTrue ? charging : wasCharging;
+        int soc = socTrue ? Math.round(s.soc) : -1;
         synchronized (LOCK) {
-            boolean newCharge = charging && !wasCharging;
+            boolean newCharge = chargeSeen && !wasCharging;
             if (soc > 0 && soc <= 100) {
                 // carica fatta a launcher spento: alla prima lettura dopo l'avvio la batteria è salita di almeno 5 punti
                 if (!socChecked) {
@@ -436,7 +444,7 @@ public final class EnergyMonitor {
                 lastSoc = soc;
                 if (soc0 < 0) soc0 = soc;
             }
-            if (newCharge && charging && !wasCharging) Diag.put("consumi.nuovaRicarica", "ricarica iniziata (stato " + s.chargingStatus + ")");
+            if (newCharge && chargeSeen && !wasCharging) Diag.put("consumi.nuovaRicarica", "ricarica iniziata (stato " + s.chargingStatus + ")");
             if (newCharge) {
                 charge.clear();
                 chargeCurve.clear();
@@ -447,26 +455,26 @@ public final class EnergyMonitor {
                 segParkCharge = 0;
                 if (soc >= 0) { lowSoc = soc; soc0 = soc; }
                 chargeSince = seenWall;
-                if (!(charging && !wasCharging && seenIdle)) { addedKwh = 0; addedOk = false; }   // carica ad auto spenta
+                if (!(chargeSeen && !wasCharging && seenIdle)) { addedKwh = 0; addedOk = false; }   // carica ad auto spenta
                 dirty = true;
             }
         }
         // energia aggiunta: potenza di ricarica dell'auto integrata nel tempo (riparte da zero a ogni nuova ricarica)
-        if (charging && !wasCharging) {
+        if (chargeSeen && !wasCharging) {
             addedKwh = 0;
             addedOk = seenIdle;
             Diag.put("consumi.aggiunta", addedOk ? "si conta da zero (ricarica vista dall'inizio)"
                     : "nascosta (ricarica già in corso all'avvio del launcher)");
         }
-        if (charging && addedOk && dt > ADDED_GAP_MS && dt != now) {   // letture interrotte durante la ricarica
+        if (chargeSeen && addedOk && dt > ADDED_GAP_MS && dt != now) {   // letture interrotte durante la ricarica
             addedOk = false;
             Diag.put("consumi.aggiunta", "nascosta (letture ferme " + (dt / 1000) + " s durante la ricarica)");
         }
-        history(s, charging, soc);
-        if (!charging) seenIdle = true;
-        if (charging && dt > 0 && dt <= MAX_GAP_MS && s.chargeKw > 0.05f && s.chargeKw < 400f) { addedKwh += s.chargeKw * Demo.chargeSpeedup() * dt / 3_600_000.0; dirty = true; }
-        if (wasCharging && !charging) save();
-        wasCharging = charging;
+        history(s, chargeSeen, soc, packV);
+        if (socTrue && !chargeSeen) seenIdle = true;
+        if (chargeSeen && dt > 0 && dt <= MAX_GAP_MS && s.chargeKw > 0.05f && s.chargeKw < 400f) { addedKwh += s.chargeKw * Demo.chargeSpeedup() * dt / 3_600_000.0; dirty = true; }
+        if (wasCharging && !chargeSeen) save();
+        wasCharging = chargeSeen;
 
         // tensione e corrente del pacco: CarService (come MG4Control), poi il servizio di ricarica
         float kw = Float.NaN;
@@ -570,17 +578,24 @@ public final class EnergyMonitor {
         moving = nowMoving;
     }
 
+    /** questa lettura cambierebbe lo storico: batteria salita di colpo, o ricarica rimasta aperta da chiudere all'accensione */
+    private static boolean wouldChange(boolean charging, float soc) {
+        return lastSoc > 0 && Math.round(soc) >= lastSoc + RECHARGE_PCT || !histChecked && !charging && ChargeHistory.isOpen();
+    }
+
     /**
      * 23/11/2026: storico delle ricariche ({@link ChargeHistory}), solo con l'orologio valido.
      * Alla prima lettura: batteria salita di almeno {@value #RECHARGE_PCT} punti dall'ultima volta (o ricarica rimasta
      * aperta) → ricarica ad auto spenta. Poi: inizio e fine delle ricariche viste.
      */
-    private static void history(VehicleClient.State s, boolean charging, int soc) {
+    private static void history(VehicleClient.State s, boolean charging, int soc, float packV) {
         if (seenWall <= 0 || soc <= 0 || soc > 100) return;
         boolean dc = Boolean.TRUE.equals(FastCharge.plugDc());
         if (!histChecked) {
             histChecked = true;
             boolean jump = savedSoc > 0 && soc >= savedSoc + RECHARGE_PCT;
+            socCheck.decided(s.soc, packV, savedSoc, charging ? "in carica" : ChargeHistory.isOpen() ? "chiusa la ricarica rimasta aperta"
+                    : jump ? "ricarica ad auto spenta" : "nessuna ricarica");
             if (!charging && (jump || ChargeHistory.isOpen())) {
                 ChargeHistory.offCharge(savedSeen, seenWall, savedSoc, s.soc);
                 v2cAt = SystemClock.elapsedRealtime() + V2C_AFTER_OFF_MS;

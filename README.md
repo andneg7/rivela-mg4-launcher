@@ -24,7 +24,7 @@ Written in plain Java with the Android 9 (API 28) SDK only: no Gradle, no Androi
 
 > Screenshots were taken on an Android emulator (1920 × 720, 160 dpi) running the launcher's built-in **demo mode**:
 > the car data, radio stations, songs and charging history you see are simulated. Some demo content stays in Italian.
-> On the emulator the Android Auto map, online radio, OBD data and the audio settings are not available. Screenshots of version 1.0.5;
+> On the emulator the Android Auto map, online radio and the audio settings are not available; the values on the Battery page and the volume in the pictures are simulated. Screenshots of version 1.0.5 and, for the newest features, of the version after it;
 > YouTube and Service are from an earlier version. Video thumbnails in the YouTube picture are blurred; the number plate and the weather city have been removed from the pictures.
 
 ---
@@ -48,6 +48,16 @@ Available widgets: **Battery**, **Weather**, **Music**, **Navigation** (arrows o
 | ![Wide car](docs/img/layout-1.webp) | ![Navigation 4 columns](docs/img/layout-2.webp) |
 
 ![Edit mode: tap a widget](docs/img/edit-mode.webp)
+
+### Saved layouts
+
+![Settings › Home and bar › Home layouts](docs/img/home-layouts.webp)
+
+When you like your home screen, **save it with a name** and bring it back with one tap: for example one for every day and
+one for trips. Each layout remembers both the **widgets** (position and size) and the **bottom bar buttons**, and a
+thumbnail shows what it looks like. The three dots let you rename it, update it with the current home or delete it. The
+*Standard layout* is always there, and if the current home is not saved the launcher warns you before changing it. Find it in
+*Settings › Home and bar › Home layouts*.
 
 ### Android Auto map on the home screen
 
@@ -168,6 +178,14 @@ Tap the temperature in the bar to open the **quick climate panel**: AUTO, A/C, r
 airflow direction. The buttons light up blue when cooling and orange when heating. Long press the temperature to open
 the full climate page.
 
+### Volume from the steering wheel
+
+![Volume pill at the top of the home screen](docs/img/volume-pill.webp)
+
+When you change the music volume with the steering wheel joystick, only a **small pill at the top** appears, with level and
+number, instead of the car's large bar, and it goes away by itself. With the volume knob, during a call or while the
+navigation is speaking, the usual bar stays.
+
 ### Date and time
 
 ![Date and time](docs/img/clock.webp)
@@ -181,6 +199,15 @@ settings.
 
 Automatic, day and night themes. In automatic mode the launcher follows the car's lights and the sunset time,
 and the car's own UI follows the launcher's night background. The pictures use the **Glow** wallpaper, here in its day version; the default one is **Carbon** (day and night, with a diagonal weave); the settings explain how to use your own wallpapers.
+
+### Wallpapers that change by themselves
+
+![Settings › Display: wallpaper rotation](docs/img/wallpaper-rotation.webp)
+
+The launcher can **change the wallpaper automatically**: at start-up, every hour, every 6 hours, every day or every week.
+Tick the thumbnails to choose which wallpapers take part, your own included. The change happens only while the home screen
+is in front, so it never interrupts what you are doing. It is off by default; turn it on with **Change** in
+*Settings › Display*, under *Wallpaper*.
 
 ### Your MG4
 
@@ -218,7 +245,7 @@ drawn on a top view of the MG4.
 ![Energy › Charging](docs/img/energy-charging.webp)
 
 **Charging:** cable status, range/percentage bar with the charge limit, scheduled charging, AC current, charge port unlock.
-Optional: remote climate at the end of a home charge using wallbox power (off by default). The wallbox history can come from V2C or from a Daze wallbox.
+Optional: remote climate at the end of a home charge using wallbox power (off by default). The wallbox history can come from V2C or, as an **experimental** feature, from a Daze wallbox: it uses an unofficial login to the Daze cloud, updated to its new service but not yet tested with a real account, and it may stop working if Daze changes it.
 
 ![Energy › Consumption](docs/img/energy-consumption.webp)
 
@@ -227,8 +254,18 @@ and a trip history.
 
 ![Charging history](docs/img/charge-history.webp)
 
-**Charging history** per month: energy, number of charges, day, time, percentages, kWh and cost (you can also enter the total cost of a charge). Stored in
-`Documents/RivelaMG4`, so it survives an uninstall.
+**Charging history** per month: the amount **spent this month** stands out next to the kWh, followed by number of charges,
+day, time, percentages, kWh and cost. Stored in `Documents/RivelaMG4`, so it survives an uninstall.
+
+![Menu of a charge](docs/img/charge-menu.webp)
+
+Tap a charge to correct it:
+
+- **kWh delivered:** type the figure shown by the charger or wallbox, which includes the losses. It is used for the monthly
+  totals and for the cost worked out from the price per kWh; leave it empty to go back to the measured value.
+- **Total cost:** the amount you actually paid, instead of the calculated one.
+- **Delete charge:** removes that single charge from the list and the totals, after a confirmation. It cannot be restored and
+  does not come back from the wallbox.
 
 ![DC charging curve](docs/img/dc-curve.webp)
 
@@ -238,8 +275,12 @@ and a trip history.
 
 **Discharge (V2L):** vehicle-to-load (power from the car to external devices) with the charge port unlock.
 
-The **Battery** tab reads cell data and state of health from a Bluetooth LE OBD dongle (read only). The dongle can be
-connected to the car or to the phone, which passes it on through Rivela Notifiche.
+![Energy › Battery](docs/img/energy-battery.webp)
+
+**Battery:** cell data, temperatures and state of health read from a Bluetooth LE OBD dongle (read only). The dongle can be
+connected to the car or to the phone, which passes it on through Rivela Notifiche. A **large button** turns **battery
+heating** on and off, and is orange when it is on; the control is there even without a dongle.
+
 During a charge, a pop-up on the instrument cluster shows battery, kW, kWh and time to the limit.
 
 ### Media
@@ -280,11 +321,11 @@ home screen.
 
 ![Settings › Home and bar](docs/img/settings-home.webp)
 
-**Home and bar:** units, top bar, bar buttons, messages and instrument cluster.
+**Home and bar:** saved layouts, units, top bar, bar buttons, messages and instrument cluster.
 
 ![Settings › Display](docs/img/settings-display.webp)
 
-**Display:** automatic, day or night theme and wallpapers; language (Italian or English, or the same as the car).
+**Display:** automatic, day or night theme, wallpapers and their rotation; language (Italian or English, or the same as the car).
 
 ![Data usage](docs/img/data-usage.webp)
 

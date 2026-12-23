@@ -231,6 +231,7 @@ public final class BootAccessibility extends AccessibilityService {
         StartGuard.openWindow(this, "accensione");
         StartGuard.onForeground(this, StartGuard.topPackage(this));   // la home MG può essere già davanti
         listenScreenOn();
+        WheelVolume.start(this);   // 23/12/2026: volume dal volante senza la barra MG
         UsbWatch.start(this);   // chat D 28-29/11: chiavetta USB → log e nostri lettori
         h.postDelayed(expiryTick, EXPIRY_CHECK_MS);
         // 0.9.6: avvio sicuro riconfermato a ogni accensione (HomeLock vuole un thread di lavoro)
@@ -379,6 +380,12 @@ public final class BootAccessibility extends AccessibilityService {
             Diag.put("volante.onePedal.errore", t.toString());
         }
         try {
+            // 23/12/2026: volume della musica dal volante, scritto da noi così la barra MG non si apre
+            if (WheelVolume.onKey(this, e)) return true;
+        } catch (Throwable t) {
+            Diag.put("volume.volante.errore", t.toString());
+        }
+        try {
             // chat D 11/12: joystick tenuto premuto con la radio FM = sintonia manuale a passi di 0,1 MHz (tasto consumato)
             int code = e.getKeyCode();
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && (code == SWC_LEFT || code == SWC_RIGHT)
@@ -447,6 +454,7 @@ public final class BootAccessibility extends AccessibilityService {
         unregister(unlockReceiver);
         unlockReceiver = null;
         UsbWatch.stop(this);
+        WheelVolume.stop();
         super.onDestroy();
     }
 }

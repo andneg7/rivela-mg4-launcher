@@ -244,13 +244,20 @@ final class ConsumiView extends LinearLayout {
         cbig.addView(chBigTv);
         cbig.addView(Ui.oneLine(Ui.text(c, it ? "kWh caricati" : "kWh charged", 28, SUB, Ui.REGULAR)),
                 Ui.margins(new LayoutParams(-2, -2), dp(14), 0, 0, dp(14)));
-        chargesLeft.addView(cbig);
+        // 23/12/2026 (l'utente, MAXF-MG4): spesa totale del mese in evidenza a destra dei kWh (prima «Costo», piccolo nella riga sotto)
+        cbig.addView(Ui.spacer(c), Ui.lpWeight(0, 0, 1));
+        LinearLayout spent = Ui.column(c);
+        spent.setGravity(Gravity.END);
+        spent.addView(Ui.oneLine(Ui.text(c, it ? "Spesa del mese" : "Spent this month", 16, DIM, Ui.REGULAR)), new LayoutParams(-2, -2));
+        chCostTv = Ui.oneLine(Ui.text(c, "—", 38, WHITE, Ui.MEDIUM));
+        spent.addView(chCostTv, new LayoutParams(-2, -2));
+        cbig.addView(spent, Ui.margins(new LayoutParams(-2, -2), dp(12), 0, 0, dp(14)));
+        chargesLeft.addView(cbig, new LayoutParams(-1, -2));
         chHintTv = Ui.oneLine(Ui.text(c, "", 18, DIM, Ui.REGULAR));
         chargesLeft.addView(chHintTv, Ui.margins(new LayoutParams(-2, -2), 0, dp(2), 0, 0));
         LinearLayout crow = Ui.row(c);
         chCountTv = stat(c, crow, it ? "Ricariche" : "Charges");
         chSplitTv = stat(c, crow, it ? "Casa · fuori" : "Home · away");
-        chCostTv = stat(c, crow, it ? "Costo" : "Cost");
         chPer100Tv = stat(c, crow, it ? "Ogni 100 km" : "Per 100 km");
         chargesLeft.addView(crow, Ui.margins(new LayoutParams(-1, -2), 0, dp(18), 0, 0));
         chargesLeft.addView(Ui.spacer(c), Ui.margins(Ui.lpWeight(0, 0, 1), 0, dp(18), 0, 0));
@@ -545,7 +552,7 @@ final class ConsumiView extends LinearLayout {
         int known = 0;
         int pctN = 0;
         for (ChargeHistory.Entry e : list) {
-            kwh += e.kwh;
+            kwh += e.billedKwh();
             if (!Float.isNaN(e.socFrom) && !Float.isNaN(e.socTo)) { pct += Math.max(0f, e.socTo - e.socFrom); pctN++; }   // dalla wallbox: % non nota
             if (e.home()) home++; else fast++;
             float c = e.cost();
@@ -578,7 +585,8 @@ final class ConsumiView extends LinearLayout {
         if (builtMonth == shownMonth && builtVersion == ver) return;
         builtMonth = shownMonth;
         builtVersion = ver;
-        listTitleTv.setText((it ? "Ricariche di " : "Charges in ") + monthName(shownMonth, false).toLowerCase(L.locale()));
+        String month = monthName(shownMonth, false);
+        listTitleTv.setText(it ? "Ricariche di " + month.toLowerCase(L.locale()) : "Charges in " + month);
         chargesList.removeAllViews();
         for (int i = 0; i < list.size(); i++) chargesList.addView(chargeRow(list.get(i), i > 0), new LayoutParams(-1, -2));
         listEmptyTv.setText(list.isEmpty() ? (it ? "Nessuna ricarica in questo mese.\nLe ricariche fatte ad auto spenta si vedono alla riaccensione."
@@ -615,8 +623,11 @@ final class ConsumiView extends LinearLayout {
         if (e.how == ChargeHistory.WALLBOX) how = it ? "dalla wallbox" : "from the wallbox";
         else if (e.fromWallbox()) how = how + (DazeSync.linked(getContext()) ? " · Daze" : " · V2C");
         // 23/11/2026 (utente 20:36): potenza media solo per le ricariche rapide (DC), accanto alla durata
-        if (e.dc && !Float.isNaN(e.kw)) how = how + " · " + f1(e.kw) + (it ? " kW medi" : " kW average");
-        r.addView(cell(c, f1(e.kwh) + " kWh", how, WHITE), Ui.lpWeight(0, -2, COLS[2]));
+        // 23/12/2026 (l'utente): con i kWh erogati scritti a mano, al suo posto quelli entrati in batteria (insieme non ci stanno;
+        // con la wallbox non si sanno)
+        if (e.hasManualKwh() && !e.fromWallbox()) how = f1(e.kwh) + (it ? " in batteria · " : " in battery · ") + how;
+        else if (e.dc && !Float.isNaN(e.kw)) how = how + " · " + f1(e.kw) + (it ? " kW medi" : " kW average");
+        r.addView(cell(c, f1(e.billedKwh()) + " kWh", how, WHITE), Ui.lpWeight(0, -2, COLS[2]));
         // costo: casa col prezzo unico; le altre col prezzo di ciascuna, «Prezzo?» finché non è scritto
         boolean noPrice = !e.home() && Float.isNaN(e.price) && !e.hasManualCost();
         // 23/11/2026 (utente 22:56): fuori casa, se è scritto, l'operatore della colonnina al posto di «Rapida» / «Fuori casa»
@@ -870,7 +881,8 @@ final class ConsumiView extends LinearLayout {
         String[] opt = {it ? "A casa" : "At home", it ? "Fuori casa: prezzo…" : "Away: price…", it ? "In automatico" : "Automatic",
                 e.operator.isEmpty() ? (it ? "Operatore della colonnina…" : "Charging operator…") : (it ? "Operatore: " : "Operator: ") + e.operator,
                 e.hasPos() ? (it ? "Luogo: salva di nuovo qui" : "Place: save here again") : (it ? "Luogo: salva la posizione di adesso" : "Place: save the current location"),
-                e.hasManualCost() ? (it ? "Costo totale: " : "Total cost: ") + euro(e.manualCost) : (it ? "Costo totale (€)…" : "Total cost (€)…")};
+                e.hasManualCost() ? (it ? "Costo totale: " : "Total cost: ") + euro(e.manualCost) : (it ? "Costo totale (€)…" : "Total cost (€)…"),
+                e.hasManualKwh() ? (it ? "kWh erogati: " : "kWh delivered: ") + f1(e.manualKwh) : (it ? "kWh erogati dalla colonnina…" : "kWh delivered by the charger…")};
         int sel = e.where == ChargeHistory.AT_HOME ? 0 : e.where == ChargeHistory.AWAY ? 1 : 2;
         Confirm.pick(confirmRoot, t, it ? "Ricarica del " + when : "Charge of " + when,
                 (it ? "Adesso è " : "Now it is ") + (e.home() ? (it ? "a casa" : "at home") : (it ? "fuori casa" : "away"))
@@ -886,10 +898,26 @@ final class ConsumiView extends LinearLayout {
                     }
                     if (i == 3) postDelayed(() -> askOperator(e), 350);
                     if (i == 5) postDelayed(() -> askTotalCost(e), 350);
+                    if (i == 6) postDelayed(() -> askDeliveredKwh(e), 350);
                     if (i == 4) {
                         if (ChargeHistory.setPosHere(e.start)) Confirm.toast(confirmRoot, t, it ? "Luogo della ricarica salvato" : "Charge place saved");
                         else Confirm.toast(confirmRoot, t, it ? "Posizione dell'auto non disponibile" : "Car location not available");
                     }
+                    update();
+                }, it ? "Elimina ricarica" : "Delete charge", () -> postDelayed(() -> askDelete(e), 350));
+    }
+
+    /** conferma prima di eliminare una ricarica (l'utente, 23/12/2026) */
+    private void askDelete(ChargeHistory.Entry e) {
+        if (confirmRoot == null) return;
+        boolean it = L.it();
+        String when = new java.text.SimpleDateFormat(it ? "d MMMM 'alle' HH:mm" : "d MMMM, HH:mm", L.locale()).format(new java.util.Date(e.start));
+        String what = f1(e.billedKwh()) + " kWh" + (Float.isNaN(e.cost()) ? "" : ", " + euro(e.cost()));
+        Confirm.show(confirmRoot, t, it ? "Eliminare questa ricarica?" : "Delete this charge?",
+                (it ? "Ricarica del " + when + ", " + what + ". Sparisce dall'elenco e dai totali del mese e non si può recuperare."
+                        : "Charge of " + when + ", " + what + ". It is removed from the list and from the monthly totals and cannot be restored."),
+                L.s(R.string.btn_cancel), it ? "Elimina" : "Delete", () -> {
+                    ChargeHistory.delete(e.start);
                     update();
                 });
     }
@@ -979,8 +1007,8 @@ final class ConsumiView extends LinearLayout {
         boolean it = L.it();
         String when = new java.text.SimpleDateFormat(it ? "d MMMM 'alle' HH:mm" : "d MMMM, HH:mm", L.locale()).format(new java.util.Date(e.start));
         Confirm.input(confirmRoot, t, it ? "Prezzo di questa ricarica" : "Price of this charge",
-                (it ? "Ricarica del " + when + ", " + f1(e.kwh) + " kWh. Euro al kWh che ti ha chiesto il gestore, per esempio 0,59. Scrivi 0 se era gratis."
-                        : "Charge of " + when + ", " + f1(e.kwh) + " kWh. Euro per kWh charged by the operator, for example 0.59. Type 0 if it was free."),
+                (it ? "Ricarica del " + when + ", " + f1(e.billedKwh()) + " kWh. Euro al kWh che ti ha chiesto il gestore, per esempio 0,59. Scrivi 0 se era gratis."
+                        : "Charge of " + when + ", " + f1(e.billedKwh()) + " kWh. Euro per kWh charged by the operator, for example 0.59. Type 0 if it was free."),
                 Float.isNaN(e.price) ? "" : String.format(L.locale(), "%.2f", e.price), "0,59", L.s(R.string.btn_cancel),
                 it ? "Salva" : "Save", text -> {
                     // 24/11/2026: vuoto toglie il prezzo, 0 vuol dire gratis
@@ -988,6 +1016,29 @@ final class ConsumiView extends LinearLayout {
                     float v = parseEuro(text);
                     if (v < 0f || v > 5f) { Confirm.toast(confirmRoot, t, it ? "Prezzo non valido" : "Invalid price"); return; }
                     ChargeHistory.setPrice(e.start, v);
+                    update();
+                });
+    }
+
+    /**
+     * kWh erogati dalla colonnina o dalla wallbox, scritti a mano (l'utente, 23/12/2026): valgono al posto di quelli misurati
+     * nell'elenco, nel totale del mese e nel costo kWh × prezzo. Vuoto = di nuovo quelli misurati.
+     */
+    private void askDeliveredKwh(ChargeHistory.Entry e) {
+        if (confirmRoot == null) return;
+        boolean it = L.it();
+        String when = new java.text.SimpleDateFormat(it ? "d MMMM 'alle' HH:mm" : "d MMMM, HH:mm", L.locale()).format(new java.util.Date(e.start));
+        String measured = f1(e.kwh) + (e.fromWallbox() ? (it ? " kWh misurati dalla wallbox" : " kWh measured by the wallbox")
+                : (it ? " kWh entrati in batteria" : " kWh into the battery"));
+        Confirm.input(confirmRoot, t, it ? "kWh erogati in questa ricarica" : "kWh delivered in this charge",
+                it ? "Ricarica del " + when + ", " + measured + ". Scrivi i kWh segnati dalla colonnina o dalla wallbox, per esempio 34,5. Vuoto = di nuovo quelli misurati."
+                        : "Charge of " + when + ", " + measured + ". Type the kWh shown by the charger or wallbox, for example 34.5. Empty = back to the measured value.",
+                e.hasManualKwh() ? String.format(L.locale(), "%.2f", e.manualKwh) : "", it ? "34,5" : "34.5", L.s(R.string.btn_cancel),
+                it ? "Salva" : "Save", text -> {
+                    if (text == null || text.trim().isEmpty()) { ChargeHistory.setManualKwh(e.start, Float.NaN); update(); return; }
+                    float v = parseEuro(text.toUpperCase(java.util.Locale.ROOT).replace("KWH", ""));
+                    if (!(v > 0f && v <= 200f)) { Confirm.toast(confirmRoot, t, it ? "kWh non validi" : "Invalid kWh"); return; }
+                    ChargeHistory.setManualKwh(e.start, v);
                     update();
                 });
     }
@@ -1002,9 +1053,9 @@ final class ConsumiView extends LinearLayout {
         String when = new java.text.SimpleDateFormat(it ? "d MMMM 'alle' HH:mm" : "d MMMM, HH:mm", L.locale()).format(new java.util.Date(e.start));
         float calc = e.hasManualCost() ? ChargeHistory.calcCost(e) : e.cost();
         Confirm.input(confirmRoot, t, it ? "Costo totale di questa ricarica" : "Total cost of this charge",
-                (it ? "Ricarica del " + when + ", " + f1(e.kwh) + " kWh" + (Float.isNaN(calc) ? "" : ", calcolato " + euro(calc))
+                (it ? "Ricarica del " + when + ", " + f1(e.billedKwh()) + " kWh" + (Float.isNaN(calc) ? "" : ", calcolato " + euro(calc))
                         + ". Scrivi in euro quanto hai speso davvero, per esempio 12,50. Vuoto = di nuovo il calcolo."
-                        : "Charge of " + when + ", " + f1(e.kwh) + " kWh" + (Float.isNaN(calc) ? "" : ", calculated " + euro(calc))
+                        : "Charge of " + when + ", " + f1(e.billedKwh()) + " kWh" + (Float.isNaN(calc) ? "" : ", calculated " + euro(calc))
                         + ". Type in euro what you really paid, for example 12.50. Empty = back to the calculation."),
                 e.hasManualCost() ? String.format(L.locale(), "%.2f", e.manualCost) : "", "12,50", L.s(R.string.btn_cancel),
                 it ? "Salva" : "Save", text -> {

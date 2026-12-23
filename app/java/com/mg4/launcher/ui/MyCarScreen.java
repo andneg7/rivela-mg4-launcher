@@ -398,11 +398,13 @@ public final class MyCarScreen extends FrameLayout {
     private void openService() {
         if (servicePanel != null) return;
         servicePanel = new TagliandoView(getContext(), tagliando, () -> {
-            body.removeView(servicePanel);
+            removeView(servicePanel);
             servicePanel = null;
+            showTitle(true);
             showService();
         });
-        body.addView(servicePanel, new LayoutParams(-1, -1));
+        addPanel(servicePanel);
+        showTitle(false);
     }
 
     // ---- registro del cambio gomme (chat B, 26/11/2026)
@@ -437,11 +439,13 @@ public final class MyCarScreen extends FrameLayout {
     private void openTyreLog() {
         if (tyrePanel != null) return;
         tyrePanel = new TyreLogView(getContext(), tyreLog, () -> {
-            body.removeView(tyrePanel);
+            removeView(tyrePanel);
             tyrePanel = null;
+            showTitle(true);
             showTyreLog();
         });
-        body.addView(tyrePanel, new LayoutParams(-1, -1));
+        addPanel(tyrePanel);
+        showTitle(false);
     }
 
     // ---- manuale (chat B, 23/11/2026)
@@ -449,16 +453,33 @@ public final class MyCarScreen extends FrameLayout {
     private void openManual() {
         if (manualPanel != null) return;
         manualPanel = new ManualView(getContext(), prefs, () -> {
-            body.removeView(manualPanel);
+            removeView(manualPanel);
             manualPanel = null;
+            showTitle(true);
         });
-        body.addView(manualPanel, new LayoutParams(-1, -1));
+        addPanel(manualPanel);
+        showTitle(false);
+    }
+
+    /**
+     * 23/12/2026: il velo scuro del pannello copre tutto lo schermo (prima solo «body»: si vedeva un rettangolo coi bordi
+     * netti). Il pannello resta dov'era: il margine interno è uguale ai margini di «body».
+     */
+    private void addPanel(FrameLayout p) {
+        LayoutParams b = (LayoutParams) body.getLayoutParams();
+        p.setPadding(b.leftMargin, b.topMargin, b.rightMargin, b.bottomMargin);
+        addView(p, new LayoutParams(-1, -1));
     }
 
     // ---- dati
 
     /** Altri elementi della colonna di sinistra che entrano con essa (titolo e X, messi da fuori). */
     void addLeftEntry(View v) { extraLeft.add(v); }
+
+    /** 23/12 (l'utente): il titolo «La tua MG4» è messo da fuori, sopra ai pannelli: con un pannello aperto si nasconde. */
+    private void showTitle(boolean on) {
+        for (View v : extraLeft) if (v instanceof TextView) v.setVisibility(on ? VISIBLE : INVISIBLE);
+    }
 
     // ---- ingresso dai lati (19/12/2026, l'utente): 0,75 s, rallenta alla fine; la destra parte 0,12 s dopo; la striscia dati sale in dissolvenza
 

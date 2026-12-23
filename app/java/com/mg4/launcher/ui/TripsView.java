@@ -201,7 +201,8 @@ final class TripsView extends LinearLayout {
         costTv.setText(known == 0 ? "—" : TripPopup.euro(cost));
         costTv.setTextColor(known > 0 && !allKnown ? ORANGE : WHITE);
         costKmTv.setText(allKnown && km >= 20f ? TripPopup.euro(cost * 100f / km) : "—");
-        listTitleTv.setText((it ? "Viaggi di " : "Trips in ") + monthName(shownMonth, false).toLowerCase(L.locale()));
+        String month = monthName(shownMonth, false);
+        listTitleTv.setText(it ? "Viaggi di " + month.toLowerCase(L.locale()) : "Trips in " + month);
         list.removeAllViews();
         for (int i = 0; i < trips.size(); i++) list.addView(row(trips.get(i), i > 0), new LayoutParams(-1, -2));
         emptyTv.setText(trips.isEmpty() ? (it ? "Nessun viaggio in questo mese.\nUn viaggio si salva quando metti in P dopo almeno 1 km."

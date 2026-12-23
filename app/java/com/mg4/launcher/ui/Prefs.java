@@ -32,7 +32,7 @@ public final class Prefs {
     public static final String THEME_DAY = "giorno", THEME_NIGHT = "notte", THEME_AUTO = "auto";
 
     /** file delle preferenze del launcher */
-    private static final String FILE = "mg4launcher";
+    static final String FILE = "mg4launcher";   // anche WallRotation
     private final SharedPreferences sp;
 
     public Prefs(Context c) {
@@ -111,6 +111,10 @@ public final class Prefs {
     /** 29/11: cella di ogni riquadro della home («auto:2:0»: chiave, colonna 0–7, 1 = metà sotto; "" = come prima) */
     public String tilePos() { return text("tilePosizioni", ""); }
     public void setTilePos(String c) { setText("tilePosizioni", c == null ? "" : c); }
+
+    /** 23/12/2026 (Chat N): layout salvati della home, elenco JSON (vedi HomeLayouts); "" = nessuno */
+    public String homeLayouts() { return text("homeLayouts", ""); }
+    public void setHomeLayouts(String v) { setText("homeLayouts", v == null ? "" : v); }
 
     /** 1.0.1.109: targa disegnata sull'auto (Impostazioni › Auto). */
     public String plate() {
@@ -392,6 +396,13 @@ public final class Prefs {
 
     /** Impostazioni › Schermo › Sfondo: coppie giorno/notte con lo stesso motivo (0 = Tramonto, l'originale). */
     public static final String[] WALL_NAMES = {"Tramonto", "Aurora", "Oceano", "Lavanda", "Glow", "Seta", "Neon", "Monolite", "Carbon"};
+    private static final String[] WALL_NAMES_EN = {"Sunset", "Aurora", "Ocean", "Lavender", "Glow", "Silk", "Neon", "Monolith", "Carbon"};
+
+    /** nome dello sfondo di serie nella lingua del launcher */
+    public static String wallName(int i) {
+        return (com.mg4.launcher.L.it() ? WALL_NAMES : WALL_NAMES_EN)[i];
+    }
+
     // 21/11/2026: immagini dell'utente; 24/11/2026: tolti Ambra, Eclissi, Smeraldo e Fibra (richiesta dell'utente),
     // chi li aveva scelti passa a Tramonto (vedi migrateWallpaper); 26/11/2026: tolti anche Pesca e Grafite (utente)
     public static final int[] WALL_DAY = {

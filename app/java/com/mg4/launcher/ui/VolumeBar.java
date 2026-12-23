@@ -46,11 +46,16 @@ public final class VolumeBar {
     private static final String[] QUIET = {"com.saicmotor.hmi.aroundview", "com.saicmotor.hmi.engmode", "com.saicmotor.voicevui",
             "com.saicvehicleservice", "com.saicmotor.hmi.setupwizard", "com.abupdate.ota"};
     private static final int TYPE_SYSTEM_ERROR = 2010;
+    /** pillola del volume dal volante (l'utente 23/12/2026, variante A): lì la barra MG non si apre e non c'è da coprirla */
+    private static final int SMALL_W = 440, SMALL_H = 54, SMALL_TOP = 6;
+    private static final long SMALL_MS = 2500;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static Panel panel;
     private static WindowManager wm;
     private static boolean added, failed;
+    private static Small small;
+    private static WindowManager smallWm;
 
     private VolumeBar() {}
 
@@ -70,11 +75,10 @@ public final class VolumeBar {
 
     private static void showNow(Context app, int group, int value, int max, int usage, boolean muted) {
         if (failed) return;
-        String top = StartGuard.topPackage(app);
-        if (top != null) for (String q : QUIET) if (q.equals(top)) return;
-        if (panel == null) panel = new Panel(app);
-        panel.set(group, value, max, usage, muted);
+        if (quietApp(app)) return;
+        hideSmall();
         if (!added && !add(app)) return;
+        panel.set(group, value, max, usage, muted);
         panel.setVisibility(View.VISIBLE);
         MAIN.removeCallbacks(HIDE);
         MAIN.postDelayed(HIDE, SHOW_MS);
@@ -83,6 +87,76 @@ public final class VolumeBar {
     private static final Runnable HIDE = () -> {
         if (panel != null) panel.setVisibility(View.GONE);
     };
+
+    /** true se davanti c'è un'app con cui MG non mostra la barra del volume */
+    public static boolean quietApp(Context c) {
+        String top = StartGuard.topPackage(c);
+        if (top != null) for (String q : QUIET) if (q.equals(top)) return true;
+        return false;
+    }
+
+    /** scatto della musica dal volante, scritto da noi (da qualsiasi thread): pillola, o barra grande se è già aperta */
+    public static void showSmall(Context c, int value, int max) {
+        Context app = c.getApplicationContext();
+        MAIN.post(() -> {
+            // barra grande a schermo (manopola appena girata): sotto c'è ancora quella MG, si aggiorna la grande
+            if (added && panel != null && panel.getVisibility() == View.VISIBLE) {
+                panel.set(0, value, max, 1, false);
+                return;
+            }
+            if (small == null && !addSmall(app)) return;
+            small.set(value, max);
+            small.setVisibility(View.VISIBLE);
+            MAIN.removeCallbacks(HIDE_SMALL);
+            MAIN.postDelayed(HIDE_SMALL, SMALL_MS);
+        });
+    }
+
+    private static final Runnable HIDE_SMALL = VolumeBar::hideSmall;
+
+    /** la finestra piccola si toglie ogni volta: resta solo finché si vede */
+    private static void hideSmall() {
+        MAIN.removeCallbacks(HIDE_SMALL);
+        if (small == null) return;
+        try {
+            smallWm.removeViewImmediate(small);
+        } catch (RuntimeException e) {
+            Diag.put("volume.pillola", "non tolta: " + e);
+        }
+        small = null;
+    }
+
+    private static boolean addSmall(Context app) {
+        smallWm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
+        for (int type : new int[]{TYPE_SYSTEM_ERROR, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY}) {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(Ui.dp(app, SMALL_W), Ui.dp(app, SMALL_H), type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.y = Ui.dp(app, SMALL_TOP);
+            lp.setTitle("RivelaVolumePillola");
+            Small v = new Small(app);   // nuova a ogni prova: quella rifiutata non si può riusare
+            try {
+                smallWm.addView(v, lp);
+                small = v;
+                return true;
+            } catch (RuntimeException e) {
+                Diag.put("volume.pillola", "tipo " + type + " rifiutato: " + e.getClass().getSimpleName());
+                discard(smallWm, v);
+            }
+        }
+        return false;
+    }
+
+    /** 23/12/2026: dopo un rifiuto Android 9 tiene la vista nel suo elenco («has already been added»): si toglie da lì */
+    private static void discard(WindowManager m, View v) {
+        try {
+            m.removeViewImmediate(v);
+        } catch (RuntimeException ignored) {
+            // rifiutata prima di entrare nell'elenco: non c'è niente da togliere
+        }
+    }
 
     /** la finestra resta aggiunta (nascosta tra uno scatto e l'altro): così è sempre sopra quella MG */
     private static boolean add(Context app) {
@@ -99,13 +173,16 @@ public final class VolumeBar {
             lp.gravity = Gravity.TOP;
             lp.y = 0;
             lp.setTitle("RivelaVolume");
+            Panel v = new Panel(app);   // nuova a ogni prova, come la pillola
             try {
-                wm.addView(panel, lp);
+                wm.addView(v, lp);
+                panel = v;
                 added = true;
                 Diag.put("volume.barra", "pronta (" + (type == TYPE_SYSTEM_ERROR ? "sopra la barra MG" : "solo come app, la barra MG resta sopra") + ")");
                 return true;
             } catch (Throwable e) {
                 Diag.put("volume.barra", "tipo " + type + " rifiutato: " + e.getClass().getSimpleName());
+                discard(wm, v);
             }
         }
         failed = true;
@@ -191,6 +268,41 @@ public final class VolumeBar {
             name.setText(muted ? what + (it ? " · MUTO" : " · MUTED") : what);
             number.setText(muted ? "0" : value < 0 ? "–" : String.valueOf(value));
             level.set(muted ? 0 : value, max);
+        }
+    }
+
+    /** la pillola: icona, livello e numero su una riga */
+    private static final class Small extends LinearLayout {
+        private final TextView number;
+        private final Level level;
+
+        Small(Context c) {
+            super(c);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setPadding(Ui.dp(c, 20), 0, Ui.dp(c, 26), 0);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xEB0B111A);
+            bg.setStroke(Math.max(1, Ui.dp(c, 1)), 0x33FFFFFF);
+            bg.setCornerRadius(Ui.dp(c, SMALL_H / 2f));
+            setBackground(bg);
+            ImageView icon = new ImageView(c);
+            icon.setImageResource(R.drawable.ic_music);
+            icon.setColorFilter(0xFF6EDCFF);
+            addView(icon, new LayoutParams(Ui.dp(c, 32), Ui.dp(c, 32)));
+            level = new Level(c);
+            LayoutParams ll = new LayoutParams(0, Ui.dp(c, 12), 1f);
+            ll.leftMargin = Ui.dp(c, 18);
+            ll.rightMargin = Ui.dp(c, 18);
+            addView(level, ll);
+            number = Ui.text(c, "", 30, 0xFFFFFFFF, Ui.MEDIUM);
+            number.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            number.setSingleLine(true);
+            addView(number, new LayoutParams(Ui.dp(c, 42), -2));
+        }
+
+        void set(int value, int max) {
+            number.setText(String.valueOf(value));
+            level.set(value, max);
         }
     }
 

@@ -3,6 +3,7 @@ package com.mg4.launcher.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.SweepGradient;
 import android.graphics.LinearGradient;
@@ -27,13 +28,14 @@ import java.util.Date;
 
 /**
  * 1.0.1.120 – scheda «Batteria» di Energia: salute della batteria letta dal dongle OBD ({@link Obd}).
- * A sinistra lo stato di salute (SoH) nell'anello; al centro le celle (minima, massima, differenza con la scala e il
- * giudizio), tensione e corrente del pacco; a destra temperature, errori della centralina e «Leggi ora».
+ * A destra lo stato di salute (SoH) nell'anello; al centro le celle (minima, massima, differenza con la scala e il
+ * giudizio), tensione e corrente del pacco; a sinistra temperature, errori della centralina e «Leggi ora».
  * Senza dongle: spiegazione e «Scegli il dongle» (Impostazioni › Auto). I valori sono l'ultima lettura salvata.
  */
 final class BatteriaView extends FrameLayout {
     private static final int WHITE = 0xFFFFFFFF, SUB = 0xD9FFFFFF, DIM = 0xB3FFFFFF;
     private static final int GREEN = 0xFF3BEA8F, AMBER = 0xFFFFC98A, RED = 0xFFE0434F, BLUE = 0xFF1F6BFF;
+    private static final int HEAT_ON = 0xFFE87828;
 
     private final Theme t;
     private final HomeHost host;
@@ -44,7 +46,6 @@ final class BatteriaView extends FrameLayout {
     // 19/11/2026: riscaldamento della batteria (spostato qui dalla scheda Ricarica, richiesta dell'utente)
     private final LinearLayout heatRow;
     private final TextView heatState, heatPill;
-    private final Switch heatSw;
     private int heatShown = -2;
     private final Scale scale;
     private final Runnable onBattery = this::update;
@@ -68,7 +69,6 @@ final class BatteriaView extends FrameLayout {
                 "Capacity compared with a new battery,\naccording to the battery controller"), 18, SUB, Ui.REGULAR);
         note.setGravity(Gravity.CENTER_HORIZONTAL);
         left.addView(note, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, dp(14), 0, 0));
-        content.addView(left, new LinearLayout.LayoutParams(dp(520), -1));
 
         LinearLayout mid = card(c);
         mid.addView(caption(c, tr("CELLE", "CELLS")));
@@ -92,41 +92,47 @@ final class BatteriaView extends FrameLayout {
         curTv = tile(c, r2, tr("CORRENTE", "CURRENT"), dp(14));
         mid.addView(r2, new LinearLayout.LayoutParams(-1, -2));
         content.addView(mid, Ui.margins(Ui.lpWeight(0, -1, 1), dp(14), 0, 0, 0));
+        // a destra lo stato di salute (scambiato di posto con temperature e «Leggi ora», 23/12)
+        content.addView(left, Ui.margins(new LinearLayout.LayoutParams(dp(520), -1), dp(14), 0, 0, 0));
 
         LinearLayout right = Ui.column(c);
         LinearLayout temps = card(c);
         temps.addView(caption(c, tr("TEMPERATURE", "TEMPERATURES")));
-        tempTv = tile(temps, c, tr("BATTERIA", "BATTERY"), 0);
-        coolTv = tile(temps, c, tr("LIQUIDO DI RAFFREDDAMENTO", "COOLANT"), dp(12));
+        LinearLayout tr2 = Ui.row(c);
+        tempTv = tile(c, tr2, tr("BATTERIA", "BATTERY"), 0);
+        coolTv = tile(c, tr2, tr("LIQUIDO", "COOLANT"), dp(12));
+        temps.addView(tr2, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout er = Ui.row(c);
         errDot = new View(c);
         er.addView(errDot, new LinearLayout.LayoutParams(dp(12), dp(12)));
         errTv = Ui.oneLine(Ui.text(c, "", 18, WHITE, Ui.REGULAR));
         er.addView(errTv, Ui.margins(Ui.lpWeight(0, -2, 1), dp(10), 0, 0, 0));
         temps.addView(er, Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, dp(14), 0, 0));
-        // riscaldamento batteria: una riga bassa con l'interruttore (impostazione dell'auto, tocco = acceso/spento)
+        // riscaldamento batteria: un tasto grande che prende il resto della scheda (tocco = acceso/spento)
         heatRow = Ui.row(c);
         heatRow.setGravity(Gravity.CENTER_VERTICAL);
-        heatRow.setPadding(dp(18), 0, dp(12), 0);
+        heatRow.setPadding(dp(20), 0, dp(14), 0);
         heatRow.setClickable(true);
         heatRow.setOnClickListener(v -> toggleHeat());
-        TextView hl = Ui.oneLine(Ui.text(c, tr("RISCALDAMENTO", "HEATING"), 14, SUB, Ui.REGULAR));
-        hl.setLetterSpacing(0.09f);
-        heatRow.addView(hl, new LinearLayout.LayoutParams(-2, -2));
-        heatState = Ui.oneLine(Ui.text(c, "", 22, WHITE, Ui.MEDIUM));
-        heatRow.addView(heatState, Ui.margins(Ui.lpWeight(0, -2, 1), dp(12), 0, 0, 0));
-        heatSw = new Switch(c);
-        heatRow.addView(heatSw, new LinearLayout.LayoutParams(dp(64), dp(34)));
+        heatRow.addView(new Waves(c), new LinearLayout.LayoutParams(dp(76), dp(70)));
+        LinearLayout ht = Ui.column(c);
+        ht.addView(Ui.oneLine(Ui.text(c, tr("Riscaldamento batteria", "Battery heating"), 20, WHITE, Ui.REGULAR)));
+        heatState = Ui.oneLine(Ui.text(c, "", 36, WHITE, Ui.MEDIUM));
+        ht.addView(heatState, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, dp(4), 0, 0));
+        heatRow.addView(ht, Ui.margins(Ui.lpWeight(0, -2, 1), dp(16), 0, 0, 0));
         heatRow.setVisibility(GONE);
-        temps.addView(heatRow, Ui.margins(new LinearLayout.LayoutParams(-1, dp(56)), 0, dp(12), 0, 0));
+        temps.addView(heatRow, Ui.margins(Ui.lpWeight(-1, 0, 1), 0, dp(12), 0, 0));
         right.addView(temps, Ui.lpWeight(-1, 0, 1));
         LinearLayout dc = Ui.row(c);
         dc.setBackground(NewHomeView.glass(c, 28));
-        dc.setPadding(dp(22), dp(14), dp(16), dp(14));
+        dc.setPadding(dp(22), dp(9), dp(16), dp(9));
+        dc.setMinimumHeight(dp(86));   // stessa altezza con una o due righe di stato
         LinearLayout dt = Ui.column(c);
         dongleTv = Ui.oneLine(Ui.text(c, "", 19, WHITE, Ui.MEDIUM));
         dt.addView(dongleTv);
-        dongleSub = Ui.oneLine(Ui.text(c, "", 15, DIM, Ui.REGULAR));
+        dongleSub = Ui.text(c, "", 15, DIM, Ui.REGULAR);   // due righe: su una sola le frasi in italiano erano tagliate
+        dongleSub.setMaxLines(2);
+        dongleSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         dt.addView(dongleSub, Ui.margins(new LinearLayout.LayoutParams(-2, -2), 0, dp(3), 0, 0));
         dc.addView(dt, Ui.lpWeight(0, -2, 1));
         readBtn = Ui.oneLine(Ui.text(c, tr("Leggi ora", "Read now"), 20, WHITE, Ui.MEDIUM));
@@ -137,7 +143,7 @@ final class BatteriaView extends FrameLayout {
         readBtn.setOnClickListener(v -> readNow());
         dc.addView(readBtn, Ui.margins(new LinearLayout.LayoutParams(-2, dp(58)), dp(12), 0, 0, 0));
         right.addView(dc, Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, dp(14), 0, 0));
-        content.addView(right, Ui.margins(new LinearLayout.LayoutParams(dp(430), -1), dp(14), 0, 0, 0));
+        content.addView(right, 0, new LinearLayout.LayoutParams(dp(430), -1));
         addView(content, new LayoutParams(-1, -1));
 
         // ---------------- senza dongle
@@ -213,13 +219,6 @@ final class BatteriaView extends FrameLayout {
         return (TextView) b.getChildAt(1);
     }
 
-    /** riquadro con didascalia e valore, uno sotto l'altro */
-    private TextView tile(LinearLayout col, Context c, String label, int marginTop) {
-        LinearLayout b = tileBox(c, label);
-        col.addView(b, Ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, marginTop, 0, 0));
-        return (TextView) b.getChildAt(1);
-    }
-
     private LinearLayout tileBox(Context c, String label) {
         LinearLayout b = Ui.column(c);
         b.setBackground(NewHomeView.chipBg(0x24FFFFFF, dp(20)));
@@ -274,8 +273,7 @@ final class BatteriaView extends FrameLayout {
         heatRow.setVisibility(VISIBLE);
         heatPill.setVisibility(VISIBLE);
         heatState.setText(on ? tr("Acceso", "On") : tr("Spento", "Off"));
-        heatRow.setBackground(NewHomeView.pressChip(getContext(), on ? 0x66B98CFF : 0x24FFFFFF, 20, t));
-        heatSw.set(on);
+        heatRow.setBackground(NewHomeView.pressChip(getContext(), on ? HEAT_ON : 0x24FFFFFF, 24, t));
         heatPill.setText(tr("Risc. batteria · ", "Battery heat · ") + (on ? tr("acceso", "on") : tr("spento", "off")));
         heatPill.setBackground(NewHomeView.pressChip(getContext(), on ? 0x66B98CFF : 0x2EFFFFFF, 22, t));
     }
@@ -295,25 +293,34 @@ final class BatteriaView extends FrameLayout {
         }, "mg4-risc-batteria").start();
     }
 
-    /** interruttore disegnato: pista arrotondata e pallino */
-    private final class Switch extends View {
+    /** tre onde del calore sul tasto del riscaldamento (disegnate una volta: niente oggetti in onDraw) */
+    private final class Waves extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-        private boolean on;
+        private final Path path = new Path();
 
-        Switch(Context c) { super(c); }
-
-        void set(boolean v) { if (v != on) { on = v; invalidate(); } }
+        Waves(Context c) {
+            super(c);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(dp(6));
+            p.setColor(WHITE);
+        }
 
         @Override
-        protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), rad = h / 2f;
-            r.set(0, 0, w, h);
-            p.setColor(on ? 0xFFB98CFF : 0x40FFFFFF);
-            c.drawRoundRect(r, rad, rad, p);
-            p.setColor(WHITE);
-            float k = h / 2f - dp(4);
-            c.drawCircle(on ? w - rad : rad, rad, k, p);
+        protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+            path.reset();
+            float top = dp(6), step = (h - 2 * top) / 2f, wave = dp(9);
+            for (int i = 0; i < 3; i++) {
+                float x = w / 2f + (i - 1) * dp(23);
+                path.moveTo(x, top);
+                path.cubicTo(x + wave, top + step * 0.33f, x + wave, top + step * 0.66f, x, top + step);
+                path.cubicTo(x - wave, top + step * 1.33f, x - wave, top + step * 1.66f, x, top + 2 * step);
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            cv.drawPath(path, p);
         }
     }
 

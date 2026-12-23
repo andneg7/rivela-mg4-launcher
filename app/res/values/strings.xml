@@ -193,6 +193,7 @@ This choice can be changed at any time: Settings › System › Diagnostics and 
     <string name="app_weather" formatted="false">Weather</string>
     <string name="app_weather_mg" formatted="false">MG Weather</string>
     <string name="app_chargers" formatted="false">Chargers</string>
+    <string name="app_tasks" formatted="false">Tasks</string>
     <string name="app_manual" formatted="false">Manual</string>
     <string name="app_account" formatted="false">Account</string>
     <string name="app_sos" formatted="false">SOS call</string>

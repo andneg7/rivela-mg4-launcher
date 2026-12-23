@@ -96,7 +96,7 @@ public final class AppCatalog {
             new Known("Prime Video", OWN, OWN + ".PrimeVideoActivity", "play"),
             new Known("Metrolist", OWN, OWN + ".MetrolistActivity", "music"),     // 27/11/2026: apre Metrolist o la installa da GitHub
             new Known("MG4Link", OWN, OWN + ".Mg4LinkActivity", "projection"), // 01/12/2026 Chat N: versione e installazione di MG4Link
-            new Known("Attività", OWN, OWN + ".TaskManagerActivity", "tasks"),
+            new Known("@app_tasks", OWN, OWN + ".TaskManagerActivity", "tasks"),
             new Known("@app_usb_video", OWN, OWN + ".VideoUsbActivity", "video"), // dal 20/11/2026 (prima com.saicmotor.hmi.video)
             new Known("@app_camera", "com.saicmotor.hmi.aroundview", "com.saicmotor.hmi.aroundview.AVMActivity", "cam360"),
             new Known("@app_settings", "com.saicmotor.hmi.systemsettings", "com.saicmotor.hmi.systemsettings.SettingsActivity", "gear"),

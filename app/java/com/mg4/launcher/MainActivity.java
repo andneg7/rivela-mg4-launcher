@@ -73,6 +73,7 @@ import com.mg4.launcher.ui.HomeHost;
 import com.mg4.launcher.ui.HomeScreen;
 import com.mg4.launcher.ui.NewHomeView;
 import com.mg4.launcher.ui.NightFade;
+import com.mg4.launcher.ui.WallRotation;
 import com.mg4.launcher.ui.Pager;
 import com.mg4.launcher.ui.Prefs;
 import com.mg4.launcher.ui.QuickPanel;
@@ -250,6 +251,7 @@ public final class MainActivity extends Activity implements HomeHost, AppsView.H
         vehicle.setListener(s -> {
             if (home != null) home.onVehicle(s);
             rebuildIfDriveSideChanged();
+            if (WallRotation.track(this, s.ignition)) rotateWallpaper();
         });
     }
 
@@ -619,9 +621,12 @@ public final class MainActivity extends Activity implements HomeHost, AppsView.H
                 L.s(R.string.anon_ask_yes), () -> AnonReport.setBoth(this, true));   // come Rivela 360: «Sì» accende invio e invio automatico
     }
 
-    /** righe «- …» sotto «# versione» in assets/novita.txt; vuoto se la versione non c'è */
+    /**
+     * Righe «- …» sotto «# versione» in assets/novita.txt; vuoto se la versione non c'è. In inglese le righe «+ …» della
+     * stessa sezione (23/12/2026); se mancano, quelle italiane.
+     */
     private String[] newsLines(String version) {
-        List<String> found = new ArrayList<>();
+        List<String> found = new ArrayList<>(), english = new ArrayList<>();
         try (BufferedReader in = new BufferedReader(new InputStreamReader(getAssets().open("novita.txt"), StandardCharsets.UTF_8))) {
             boolean inSection = false;
             String line;
@@ -632,12 +637,14 @@ public final class MainActivity extends Activity implements HomeHost, AppsView.H
                     inSection = line.substring(1).trim().equals(version);
                 } else if (inSection && line.startsWith("-")) {
                     found.add(line.substring(1).trim());
+                } else if (inSection && line.startsWith("+")) {
+                    english.add(line.substring(1).trim());
                 }
             }
         } catch (Exception e) {
             Diag.put("novita", "non lette: " + e.getClass().getSimpleName());
         }
-        return found.toArray(new String[0]);
+        return (L.it() || english.isEmpty() ? found : english).toArray(new String[0]);
     }
 
     // ---- finestra ---------------------------------------------------------------------------
@@ -721,6 +728,7 @@ public final class MainActivity extends Activity implements HomeHost, AppsView.H
             IconStyler.clearCache();
             build();
         }
+        rotateWallpaper();
     }
 
     /** avvio sicuro: si torna in Rivela dopo aver aperto apposta la home MG, la sua schermata si rispegne */
@@ -966,6 +974,18 @@ public final class MainActivity extends Activity implements HomeHost, AppsView.H
         }
     }
 
+    /**
+     * 23/12/2026: rotazione degli sfondi. Solo con la home davanti e libera (niente schermate, riquadri, «sposta»
+     * o impostazioni aperte), così la ricostruzione non interrompe niente; altrimenti si riprova al minuto dopo.
+     */
+    private void rotateWallpaper() {
+        if (!inFront || root == null || theme == null || settings != null || quickPanel != null) return;
+        NewHomeView nh = newHome();
+        if (nh == null || root.getChildCount() != 1 || pager.page() != 0) return;
+        if (nh.openScreenKind() != 0 || nh.editing()) return;
+        if (WallRotation.advance(this, prefs)) build();
+    }
+
     // ---- cielo della home nuova: tramonto di giorno, notte di notte, mescolati nel passaggio graduale ----
 
     /** sfondo e vetri per la miscela giorno/notte di adesso (vedi NightFade) */
@@ -1033,6 +1053,7 @@ public final class MainActivity extends Activity implements HomeHost, AppsView.H
     private void onMinute() {
         HomeScreen h = home;
         if (h != null) h.updateClock();
+        rotateWallpaper();
         // tramonto a fari spenti (auto ferma accesa, clima da remoto): nessun avviso, si guarda ogni minuto
         if (theme == null || root == null || !Prefs.THEME_AUTO.equals(prefs.themeMode())) return;
         if (Theme.wouldBeDay(this, prefs) == theme.day) return;

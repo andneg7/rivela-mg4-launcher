@@ -1,5 +1,25 @@
 # Novità mostrate nel popup al primo avvio dopo un aggiornamento.
-# Una sezione per versione («# numero»), una novità per riga («- testo»). Righe brevi: è un popup in auto.
+# Una sezione per versione («# numero»), una novità per riga («- testo» in italiano, «+ testo» in inglese). Righe brevi: è un popup in auto.
+
+# 1.0.6
+- Home: layout salvati (riquadri e tasti della barra) in Impostazioni › Home e barra.
+- Sfondi: rotazione automatica, scegli ogni quanto e quali sfondi.
+- Ricariche: spesa del mese in evidenza, kWh erogati scritti a mano, eliminazione di una singola ricarica.
+- Ricariche: quelle false fino al 100 % non compaiono più nello storico; quelle già salvate restano e si eliminano a mano.
+- Energia › Batteria: tasto grande del riscaldamento e temperature a sinistra.
+- Volume dal volante: pillola piccola in alto al posto della barra MG.
+- Wallbox Daze (sperimentale): lo storico delle ricariche si legge dal nuovo indirizzo di Daze.
+- Auto in home e scheda Auto: girandola in fretta, fanali e targa restano attaccati alla carrozzeria; meno blocchi.
+- Corretti alcuni difetti grafici e testi in inglese; le novità ora si leggono anche in inglese.
++ Home: saved layouts (tiles and bar buttons) in Settings › Home and bar.
++ Wallpapers: automatic rotation, choose how often and which ones.
++ Charges: monthly cost at a glance, delivered kWh entered by hand, single charges can be deleted.
++ Charges: false charges up to 100% no longer appear in the history; those already saved stay and can be deleted by hand.
++ Energy › Battery: large heating button and temperatures on the left.
++ Steering wheel volume: a small pill at the top instead of the MG bar.
++ Daze wallbox (experimental): the charging history is read from Daze's new address.
++ Car on the home screen and Car page: when you turn it quickly, lights and number plate stay on the body; fewer pauses.
++ Fixed some display issues and English texts; these release notes are now shown in English too.
 
 # 1.0.5
 - Targa sull'auto: caratteri della targa italiana come quelli veri e targhe dei 27 paesi UE (Impostazioni › Auto › Targa).

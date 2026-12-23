@@ -216,6 +216,7 @@ S = {
     "app_weather": ("Meteo", "Weather"),
     "app_weather_mg": ("Meteo MG", "MG Weather"),
     "app_chargers": ("Colonnine", "Chargers"),
+    "app_tasks": ("Attività", "Tasks"),
     "app_manual": ("Manuale", "Manual"),
     "app_account": ("Account", "Account"),
     "app_sos": ("Chiamata SOS", "SOS call"),
